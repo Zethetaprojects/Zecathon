@@ -268,3 +268,11 @@
 - [x] 33.4 ExpandableText for problem statements
 - [x] 33.5 Validation: pytest 74, build, validate_flow
 - [ ] 33.6 Commit and push (awaiting user approval), deploy, browser test
+
+## Phase 39 — New public site, ZeTheta sign-in, assessment games
+- [x] Port mockup public pages; Terms/Privacy; support form backend
+- [x] Sign in with ZeTheta (OIDC + PKCE), account linking, employer role, Terms gate
+- [x] Games: webhook, profile, play hand-off, staff tools, hackathon toggle + team scores
+- [x] ZeTheta repo: Google/LinkedIn/GitHub login, results webhook (branch feat/new-db-schema)
+- [ ] Fill env (docs/zetheta-and-games.md), register Zeckathon client on ZeTheta, add game URLs + client ids in Admin → Games
+- [ ] Password reset pages once an email provider is chosen
