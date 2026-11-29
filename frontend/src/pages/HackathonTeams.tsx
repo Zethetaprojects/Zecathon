@@ -6,6 +6,7 @@ import { roundsApi } from '../api/rounds';
 import { Hackathon, HackathonRound, Team, TeamMember, ProblemStatement, Submission, Evaluation, isFallbackScore } from '../types';
 import { formatError } from '../utils/formatError';
 import { isManagerRole } from '../utils/role';
+import HackathonGameScores from '../components/HackathonGameScores';
 import { formatDateTime, isPast } from '../utils/hackathon';
 import { useAuth } from '../hooks/useAuth';
 import { useConfirm } from '../hooks/useConfirm';
@@ -1083,6 +1084,12 @@ export default function HackathonTeams() {
                 </form>
               </aside>
             )}
+          </div>
+        )}
+
+        {(isManager || isJudge) && hackathon?.game_scores_enabled && (
+          <div className="mt-8">
+            <HackathonGameScores hackathon={hackathon} />
           </div>
         )}
       </div>

@@ -1,55 +1,15 @@
+import { Link } from 'react-router-dom';
 import PageLayout from '../components/PageLayout';
+import { sx } from '../utils/sx';
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="glass-panel p-6 mb-6">
-      <h2 className="font-pixel text-xs text-neon-cyan mb-3">{title}</h2>
-      <div className="text-sm text-slate-300 leading-relaxed space-y-3">{children}</div>
-    </div>
-  );
-}
-
+// "How it works" page, ported from the site mockup.
 export default function DocsPage() {
   return (
-    <PageLayout className="px-4 py-8 sm:px-6 lg:px-8">
-      <div className="max-w-3xl mx-auto">
-        <div className="mb-8">
-          <h1 className="font-pixel text-lg text-white text-shadow-neon mb-2">HOW IT WORKS</h1>
-          <p className="text-slate-400 text-sm">A simple guide to running and competing in a ZECKATHON hackathon.</p>
-        </div>
-
-        <Section title="For Organisers">
-          <p>
-            Create a hackathon, upload your problem statements, and invite teams. You can set custom scoring rubrics or use the platform defaults.
-          </p>
-          <p>
-            Once submissions are in, judges can trigger AI evaluation for tech (GitHub) and non-tech (documents) projects in one click.
-          </p>
-        </Section>
-
-        <Section title="For Participants">
-          <p>Join or create a team, pick the problem statement you want to solve, and submit your project before the deadline.</p>
-          <p>
-            <strong className="text-white">Tech tracks:</strong> submit a public GitHub repository link. Add an optional PPT if you have one.
-          </p>
-          <p>
-            <strong className="text-white">Non-tech tracks:</strong> upload your PDF, DOCX, PPTX, or XLSX document. You can also add a supporting GitHub link or PPT.
-          </p>
-        </Section>
-
-        <Section title="For Judges">
-          <p>
-            Review the leaderboard, inspect evaluation reports, and use the suggested judge questions to guide your final Q&A with each team.
-          </p>
-          <p>If a submission looks off, you can retry the evaluation or override scores manually in your own records.</p>
-        </Section>
-
-        <Section title="Live Leaderboards">
-          <p>
-            Every hackathon gets a public leaderboard link you can share. Scores are automatically spread out so no two teams accidentally tie.
-          </p>
-        </Section>
-      </div>
+    <PageLayout site>
+<div className="pg-hero"><div className="v2-wrap">
+<div className="pg-crumb"><Link to="/">Home</Link><span>/</span><b>How it works</b></div>
+<h1 className="pg-h1">How it works</h1><p className="pg-sub">A simple guide to running and competing in a ZECKATHON hackathon.</p><div className="pg-line"></div>
+</div></div><div className="pg-main"><div className="v2-wrap"><div className="hw-grid"><article className="pg-glass hw-card" style={sx('--c:#d59bff')}><div className="hw-role"><span className="hw-ib"><svg className="pg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13" /><path d="M9 21v-6h6v6" /></svg></span><div><span className="hw-num">01</span><h2>For Organisers</h2></div></div><p>Create a hackathon, upload your problem statements, and invite teams. You can set custom scoring rubrics or use the platform defaults.</p><p>Once submissions are in, judges can trigger AI evaluation for tech (GitHub) and non-tech (documents) projects in one click.</p></article><article className="pg-glass hw-card" style={sx('--c:#34e3b5')}><div className="hw-role"><span className="hw-ib"><svg className="pg-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3" /><circle cx="17" cy="9" r="2.5" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 6 2 6 5.5" /></svg></span><div><span className="hw-num">02</span><h2>For Participants</h2></div></div><p>Join or create a team, pick the problem statement you want to solve, and submit your project before the deadline.</p><div className="hw-sub"><div className="hw-mini" style={sx('color:#6fd3f5')}><svg className="pg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6" /></svg><div><b>Tech tracks</b><span>submit a public GitHub repository link. Add an optional PPT if you have one.</span></div></div><div className="hw-mini" style={sx('color:#ff9a3d')}><svg className="pg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6z" /><path d="M14 2v6h6M9 13h8M9 17h8" /></svg><div><b>Non-tech tracks</b><span>upload your PDF, DOCX, PPTX, or XLSX document. You can also add a supporting GitHub link or PPT.</span></div></div></div></article><article className="pg-glass hw-card" style={sx('--c:#ffd21f')}><div className="hw-role"><span className="hw-ib"><svg className="pg-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M5 7h14M7 7l-3 7a3 3 0 0 0 6 0zM17 7l-3 7a3 3 0 0 0 6 0z" /></svg></span><div><span className="hw-num">03</span><h2>For Judges</h2></div></div><p>Review the leaderboard, inspect evaluation reports, and use the suggested judge questions to guide your final Q&amp;A with each team.</p><p>If a submission looks off, you can retry the evaluation or override scores manually in your own records.</p></article></div><section className="pg-glass hw-lb"><div><span className="hw-tag"><i></i>Live</span><h2>Live Leaderboards</h2><p>Every hackathon gets a public leaderboard link you can share. Scores are automatically spread out so no two teams accidentally tie.</p></div><div className="hw-rows" aria-hidden="true"><div className="hw-r"><b>1</b><div><i style={sx('width:94%;background:linear-gradient(90deg,#ffd21f,#ff9a3d);animation-delay:0.0s')}></i></div><span>96</span></div><div className="hw-r"><b>2</b><div><i style={sx('width:84%;background:linear-gradient(90deg,#34e3b5,#1fb6e8);animation-delay:0.15s')}></i></div><span>88</span></div><div className="hw-r"><b>3</b><div><i style={sx('width:73%;background:linear-gradient(90deg,#d59bff,#973ac6);animation-delay:0.3s')}></i></div><span>79</span></div><div className="hw-r"><b>4</b><div><i style={sx('width:62%;background:linear-gradient(90deg,#a3a7d0,#6b6f9a);animation-delay:0.45s')}></i></div><span>71</span></div></div></section></div></div>
     </PageLayout>
   );
 }

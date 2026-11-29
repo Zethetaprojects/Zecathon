@@ -6,7 +6,7 @@ import PageLayout from '../components/PageLayout';
 import BackButton from '../components/BackButton';
 import LoadingScreen from '../components/LoadingScreen';
 
-const ROLES: UserRole[] = ['superadmin', 'admin', 'organizer', 'judge', 'participant'];
+const ROLES: UserRole[] = ['superadmin', 'admin', 'organizer', 'judge', 'participant', 'employer'];
 
 const FEATURE_META: { key: Feature; label: string; group: string }[] = [
   { key: 'create_hackathon', label: 'Create hackathons', group: 'Hackathons' },

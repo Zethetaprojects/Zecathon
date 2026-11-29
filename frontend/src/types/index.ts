@@ -1,4 +1,4 @@
-export type UserRole = 'superadmin' | 'admin' | 'organizer' | 'judge' | 'participant';
+export type UserRole = 'superadmin' | 'admin' | 'organizer' | 'judge' | 'participant' | 'employer';
 
 export interface User {
   id: number;
@@ -7,6 +7,12 @@ export interface User {
   role: UserRole;
   is_active: boolean;
   created_at: string;
+  display_name?: string | null;
+  /** Signed in with (or connected to) a ZeTheta account; needed for game scores. */
+  zetheta_linked?: boolean;
+  /** False for accounts that only sign in with ZeTheta. */
+  has_password?: boolean;
+  accepted_terms_at?: string | null;
 }
 
 // Feature toggles a superadmin can switch per role (mirrors backend FEATURES).
@@ -57,6 +63,11 @@ export interface Hackathon {
   partner_number?: number | null;
   partner_logo_path?: string | null;
   partner_website?: string | null;
+  /** Staff switched on assessment-game scores for this hackathon. */
+  game_scores_enabled?: boolean | null;
+  game_slugs?: string[] | null;
+  game_window_start?: string | null;
+  game_window_end?: string | null;
   created_by: number;
   created_at: string;
   problem_statements?: ProblemStatement[];
@@ -258,4 +269,88 @@ export interface PublicStats {
   total_teams: number;
   total_submissions: number;
   total_evaluations: number;
+}
+
+// ---------- Assessment games ----------
+
+export interface Game {
+  slug: string;
+  name: string;
+  description?: string | null;
+  skills?: string | null;
+  play_url?: string | null;
+  available: boolean;
+}
+
+export interface GameAdmin extends Game {
+  id: number;
+  zetheta_client_id?: string | null;
+  is_active: boolean;
+  sort_order: number;
+}
+
+export interface GameAttempt {
+  id: number;
+  game_slug?: string | null;
+  game_name?: string | null;
+  activity: string;
+  score?: number | null;
+  max_score?: number | null;
+  percent?: number | null;
+  passed?: boolean | null;
+  completed: boolean;
+  duration_seconds?: number | null;
+  occurred_at: string;
+  voided: boolean;
+  void_reason?: string | null;
+}
+
+export interface GameSummary {
+  slug: string;
+  name: string;
+  skills?: string | null;
+  play_url?: string | null;
+  available: boolean;
+  attempts: number;
+  best?: GameAttempt | null;
+}
+
+export interface PlayerGames {
+  user_id: number;
+  username: string;
+  zetheta_linked: boolean;
+  games: GameSummary[];
+  history: GameAttempt[];
+}
+
+export interface MemberGameScore {
+  user_id: number;
+  username: string;
+  zetheta_linked: boolean;
+  best_percent: Record<string, number | null>;
+  score: number;
+}
+
+export interface TeamGameScore {
+  team_id: number;
+  team_name: string;
+  score: number;
+  members: MemberGameScore[];
+}
+
+export interface HackathonGameScores {
+  hackathon_id: number;
+  games: Game[];
+  window_start?: string | null;
+  window_end?: string | null;
+  teams: TeamGameScore[];
+}
+
+export interface SupportMessage {
+  id: number;
+  email: string;
+  message: string;
+  user_id?: number | null;
+  resolved: boolean;
+  created_at: string;
 }

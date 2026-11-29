@@ -9,8 +9,8 @@ import PageLayout from '../components/PageLayout';
 import BackButton from '../components/BackButton';
 import LoadingScreen from '../components/LoadingScreen';
 
-const ALL_ROLES: UserRole[] = ['superadmin', 'admin', 'organizer', 'judge', 'participant'];
-const ADMIN_ROLES: UserRole[] = ['admin', 'organizer', 'judge', 'participant'];
+const ALL_ROLES: UserRole[] = ['superadmin', 'admin', 'organizer', 'judge', 'participant', 'employer'];
+const ADMIN_ROLES: UserRole[] = ['admin', 'organizer', 'judge', 'participant', 'employer'];
 
 const INITIAL_FORM: CreateUserPayload = {
   username: '',
@@ -159,7 +159,9 @@ export default function AdminDashboard() {
               </div>
               <p className="text-slate-400 text-sm">Manage platform users, roles, and passwords.</p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <Link to="/admin/games" className="text-xs text-neon-cyan hover:text-white transition">Games</Link>
+              <Link to="/admin/support" className="text-xs text-neon-cyan hover:text-white transition">Support inbox</Link>
               {isSuper && (
                 <>
                   <Link
@@ -306,7 +308,12 @@ export default function AdminDashboard() {
                   {users.map((u) => (
                     <tr key={u.id} className="border-b border-white/10 hover:bg-white/5 transition">
                       <td className="py-4 px-4 font-pixel text-neon-cyan text-xs">#{u.id}</td>
-                      <td className="py-4 px-4 text-white font-semibold text-sm">{u.username}</td>
+                      <td className="py-4 px-4 text-white font-semibold text-sm">
+                        {u.username}
+                        <Link to={`/admin/users/${u.id}/games`} className="block text-[11px] font-normal text-neon-cyan hover:underline">
+                          Game scores{u.zetheta_linked ? '' : ' · no ZeTheta'}
+                        </Link>
+                      </td>
                       <td className="py-4 px-4 text-slate-300 text-sm">{u.email}</td>
                       <td className="py-4 px-4">
                         <select

@@ -7,27 +7,46 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Zeckathon palette (site mockup). The space/neon names are kept so
+        // existing pages re-theme without edits.
         space: {
-          900: '#050817',
-          800: '#0a0e27',
-          700: '#11163d',
-          600: '#1a2150',
+          900: '#05060b',
+          800: '#0a0b16',
+          700: '#12132a',
+          600: '#1c1d3a',
         },
         neon: {
-          pink: '#ff2a6d',
-          cyan: '#05d9e8',
-          purple: '#b026ff',
-          yellow: '#f7ff58',
+          pink: '#ff5c8a',
+          cyan: '#34e3b5',
+          purple: '#d59bff',
+          yellow: '#ffd21f',
+        },
+        zk: {
+          bg: '#05060b',
+          text: '#eef0ff',
+          muted: '#9da2c6',
+          dim: '#6f74a0',
+          yellow: '#ffd21f',
+          mint: '#34e3b5',
+          sky: '#6fd3f5',
+          pink: '#ff7ab8',
+          purple: '#973ac6',
+          lilac: '#d59bff',
+          orange: '#ff9a3d',
+          red: '#ff5c8a',
         },
         glass: {
-          DEFAULT: 'rgba(17, 22, 61, 0.72)',
-          light: 'rgba(255, 255, 255, 0.08)',
-          border: 'rgba(255, 255, 255, 0.12)',
+          DEFAULT: 'rgba(14, 15, 30, 0.88)',
+          light: 'rgba(255, 255, 255, 0.06)',
+          border: 'rgba(255, 255, 255, 0.11)',
         }
       },
       fontFamily: {
-        pixel: ['"Press Start 2P"', 'cursive', 'monospace'],
-        mono: ['"Fira Code"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+        sans: ['Inter', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
+        display: ['Orbitron', 'Inter', 'sans-serif'],
+        // "pixel" is used for headings across the app; it now maps to Orbitron.
+        pixel: ['Orbitron', 'Inter', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
       },
       animation: {
         'float': 'float 6s ease-in-out infinite',
@@ -44,8 +63,8 @@ export default {
           '50%': { transform: 'translateY(-12px)' },
         },
         'pulse-glow': {
-          '0%, 100%': { opacity: '1', boxShadow: '0 0 12px rgba(255, 42, 109, 0.4)' },
-          '50%': { opacity: '.85', boxShadow: '0 0 24px rgba(5, 217, 232, 0.6)' },
+          '0%, 100%': { opacity: '1', boxShadow: '0 0 12px rgba(255, 92, 138, 0.4)' },
+          '50%': { opacity: '.85', boxShadow: '0 0 24px rgba(52, 227, 181, 0.6)' },
         },
         twinkle: {
           '0%, 100%': { opacity: '0.3', transform: 'scale(0.8)' },
@@ -72,9 +91,9 @@ export default {
         },
       },
       boxShadow: {
-        'neon': '0 0 12px rgba(255, 42, 109, 0.5), 0 0 24px rgba(5, 217, 232, 0.25)',
-        'neon-pink': '0 0 12px rgba(255, 42, 109, 0.6)',
-        'neon-cyan': '0 0 12px rgba(5, 217, 232, 0.6)',
+        'neon': '0 0 12px rgba(255, 92, 138, 0.5), 0 0 24px rgba(52, 227, 181, 0.25)',
+        'neon-pink': '0 0 12px rgba(255, 92, 138, 0.6)',
+        'neon-cyan': '0 0 12px rgba(52, 227, 181, 0.6)',
       }
     },
   },

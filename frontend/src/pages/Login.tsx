@@ -3,17 +3,19 @@ import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { authApi } from '../api/auth';
 import { useAuth } from '../hooks/useAuth';
 import { formatError } from '../utils/formatError';
-import PageLayout from '../components/PageLayout';
+import AuthShell, { ZethetaButton } from '../components/AuthShell';
 
 export default function Login() {
+  const params = new URLSearchParams(useLocation().search);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  // The ZeTheta sign-in flow redirects back here with ?error=<message> on failure.
+  const [error, setError] = useState(params.get('error') || '');
   const [busy, setBusy] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
   // After signing in, return to the page that sent the visitor here (same-site paths only).
-  const nextParam = new URLSearchParams(useLocation().search).get('next');
+  const nextParam = params.get('next');
   const nextPath = nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : '/dashboard';
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -34,60 +36,76 @@ export default function Login() {
   };
 
   return (
-    <PageLayout className="flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <h1 className="font-pixel text-xl text-white text-shadow-neon mb-2">LOGIN</h1>
-          <p className="text-slate-400 text-sm">Enter the ZECKATHON arena</p>
-        </div>
+    <AuthShell>
+      <form className="au-form" onSubmit={handleSubmit}>
+        <h1 className="au-h">Login</h1>
+        <p className="au-s">Enter the ZECKATHON arena</p>
 
-        <form onSubmit={handleSubmit} className="glass-panel p-8 space-y-5">
-          {error && (
-            <div className="px-4 py-3 rounded bg-neon-pink/10 border border-neon-pink/30 text-neon-pink text-sm">
-              {error}
-            </div>
-          )}
+        <ZethetaButton nextPath={nextPath} />
 
-          <div>
-            <label className="block text-xs pixel-caps text-slate-300 mb-2">Username</label>
+        {error && (
+          <div className="pg-alert" role="alert">
+            {error}
+          </div>
+        )}
+
+        <div className="au-f">
+          <label className="pg-label" htmlFor="login-username">
+            Username
+          </label>
+          <div className="pg-field">
+            <svg className="pg-ic" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" />
+            </svg>
             <input
+              id="login-username"
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               required
-              className="w-full rounded px-4 py-3 neon-input"
+              autoComplete="username"
               placeholder="flowuser"
             />
           </div>
-
-          <div>
-            <label className="block text-xs pixel-caps text-slate-300 mb-2">Password</label>
+        </div>
+        <div className="au-f">
+          <div className="au-lrow">
+            <label className="pg-label" htmlFor="login-password">
+              Password
+            </label>
+            {/* No reset flow yet: send people to Support. */}
+            <Link className="au-fg" to="/support">
+              Forgot password?
+            </Link>
+          </div>
+          <div className="pg-field">
+            <svg className="pg-ic" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="4" y="10" width="16" height="11" rx="2" />
+              <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+            </svg>
             <input
+              id="login-password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              className="w-full rounded px-4 py-3 neon-input"
-              placeholder="••••••••"
+              autoComplete="current-password"
+              placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;"
             />
           </div>
-
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full rounded neon-btn neon-btn-primary micro-lift micro-pop py-3 text-sm disabled:opacity-50"
-          >
-            {busy ? 'Authenticating...' : 'Log in'}
-          </button>
-
-          <p className="text-center text-sm text-slate-400">
-            No account?{' '}
-            <Link to={`/register${nextParam ? `?next=${encodeURIComponent(nextParam)}` : ''}`} className="text-neon-cyan hover:text-white transition micro-shift">
-              Register
-            </Link>
-          </p>
-        </form>
-      </div>
-    </PageLayout>
+        </div>
+        <button className="pg-btn" type="submit" disabled={busy}>
+          {busy ? 'Authenticating...' : 'Log in'}{' '}
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          </svg>
+        </button>
+        <p className="pg-alt">
+          No account?
+          <Link to={`/register${nextParam ? `?next=${encodeURIComponent(nextParam)}` : ''}`}>Register</Link>
+        </p>
+      </form>
+    </AuthShell>
   );
 }

@@ -17,23 +17,23 @@ export interface EggHint {
 
 // All click-based — no typing in forms or secret-code inputs required.
 export const EGG_HINTS: EggHint[] = [
-  { id: 'star-click', name: 'Star Catcher', hint: 'Click a star in the space background', points: 50 },
+  { id: 'star-click', name: 'Star Catcher', hint: 'Click the glowing emblem on the login page', points: 50 },
   { id: 'logo-fan', name: 'Logo Fanatic', hint: 'Click the ZECKATHON logo in the navbar 5 times fast', points: 100 },
   { id: 'controller', name: 'Controller Hunter', hint: 'Find the hidden controller floating near the corner', points: 100 },
-  { id: 'hero-logo', name: 'Logo Watcher', hint: 'Click the big logo on the landing page', points: 25 },
-  { id: 'stat-click', name: 'Stat Nerd', hint: 'Click the numbers in the landing stats', points: 25 },
-  { id: 'github-click', name: 'GitHub Stargazer', hint: 'Click the GitHub icon in the footer', points: 25 },
-  { id: 'twitter-click', name: 'X Marks the Spot', hint: 'Click the X / Twitter icon in the footer', points: 25 },
-  { id: 'linkedin-click', name: 'Networker', hint: 'Click the LinkedIn icon in the footer', points: 25 },
+  { id: 'hero-logo', name: 'Logo Watcher', hint: 'Click the live leaderboard on the landing page', points: 25 },
+  { id: 'stat-click', name: 'Stat Nerd', hint: 'Click the big numbers on the landing page', points: 25 },
+  { id: 'github-click', name: 'GitHub Stargazer', hint: 'Click the GitHub link in the footer', points: 25 },
+  { id: 'twitter-click', name: 'X Marks the Spot', hint: 'Click the X / Twitter link in the footer', points: 25 },
+  { id: 'linkedin-click', name: 'Networker', hint: 'Click the LinkedIn link in the footer', points: 25 },
   { id: 'hidden-teddy', name: 'Teddy Spotter', hint: 'Find the fuzzy bear in the footer', points: 150 },
-  { id: 'copyright-click', name: 'Fine Print Reader', hint: 'Triple-click the copyright year in the footer', points: 75 },
+  { id: 'copyright-click', name: 'Fine Print Reader', hint: 'Triple-click the copyright line in the footer', points: 75 },
   { id: 'command-deck', name: 'Captain on Deck', hint: 'Triple-click the dashboard title', points: 75 },
   { id: 'mascot-click', name: 'Mascot Friend', hint: 'Click the floating Z-bot mascot', points: 100 },
   { id: 'sound-toggle', name: 'Sound Seeker', hint: 'Toggle the space music from the navbar', points: 25 },
-  { id: 'hero-title', name: 'Title Tinker', hint: 'Click the giant ZECKATHON title on the landing page', points: 25 },
+  { id: 'hero-title', name: 'Title Tinker', hint: 'Click the giant headline on the landing page', points: 25 },
   { id: 'status-badge', name: 'Status Checker', hint: 'Click a hackathon status badge', points: 25 },
   { id: 'countdown-click', name: 'Time Traveller', hint: 'Click a live countdown timer', points: 25 },
-  { id: 'empty-state', name: 'Optimist', hint: 'Click an empty-state message like "No arenas yet"', points: 25 },
+  { id: 'empty-state', name: 'Optimist', hint: 'Click an empty-state message like "No open contests"', points: 25 },
   { id: 'rubric-toggle', name: 'Rubric Curious', hint: 'Click the Edit rubric button on a hackathon detail page', points: 25 },
 ];
 

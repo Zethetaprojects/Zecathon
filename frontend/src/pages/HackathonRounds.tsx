@@ -11,6 +11,7 @@ import PageLayout from '../components/PageLayout';
 import BackButton from '../components/BackButton';
 import LoadingScreen from '../components/LoadingScreen';
 import DateTimeInput from '../components/DateTimeInput';
+import HackathonGameScores from '../components/HackathonGameScores';
 
 interface Draft {
   name: string;
@@ -572,6 +573,10 @@ export default function HackathonRounds() {
           >
             {busy.add ? 'Adding...' : `+ Add round ${lastNumber + 1}`}
           </button>
+        </div>
+
+        <div className="mt-8">
+          <HackathonGameScores hackathon={hackathon} onChanged={load} />
         </div>
       </div>
     </PageLayout>

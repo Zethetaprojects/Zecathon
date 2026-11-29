@@ -22,6 +22,7 @@ import LoadingScreen from '../components/LoadingScreen';
 import RubricEditor from '../components/RubricEditor';
 import ExpandableText from '../components/ExpandableText';
 import SubmissionGuidelines from '../components/SubmissionGuidelines';
+import { HackathonGamesNotice } from '../components/HackathonGameScores';
 import PartnerBadge from '../components/PartnerBadge';
 import CopyButton from '../components/CopyButton';
 import RubricPair, { RubricPairState, rubricPairFrom, rubricPairToRubric } from '../components/RubricPair';
@@ -761,6 +762,12 @@ export default function HackathonDetail() {
         <div className="mb-8">
           <SubmissionGuidelines hackathon={hackathon} />
         </div>
+
+        {hackathon.game_scores_enabled && (
+          <div className="mb-8">
+            <HackathonGamesNotice hackathon={hackathon} />
+          </div>
+        )}
 
         {/* Organiser lock bar */}
         {hasOrganiserTools && (

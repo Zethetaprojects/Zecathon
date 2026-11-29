@@ -1,16 +1,41 @@
-@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Fira+Code:wght@400;600&display=swap');
+/* Self-hosted fonts (SIL Open Font License), files in public/fonts. */
+@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonts/orbitron-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 600; font-display: swap; src: url('/fonts/orbitron-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/orbitron-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 800; font-display: swap; src: url('/fonts/orbitron-latin-800-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 900; font-display: swap; src: url('/fonts/orbitron-latin-900-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/inter-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonts/inter-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 600; font-display: swap; src: url('/fonts/inter-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/inter-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url('/fonts/jetbrains-mono-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/jetbrains-mono-latin-700-normal.woff2') format('woff2'); }
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  --space-bg: #050817;
-  --space-panel: rgba(17, 22, 61, 0.72);
-  --neon-pink: #ff2a6d;
-  --neon-cyan: #05d9e8;
-  --neon-purple: #b026ff;
-  --neon-yellow: #f7ff58;
+  /* Zeckathon palette (from the site mockup). Older --neon-* names are kept
+     so existing internal pages pick the new colours up automatically. */
+  --zk-bg: #05060b;
+  --zk-text: #eef0ff;
+  --zk-muted: #9da2c6;
+  --zk-yellow: #ffd21f;
+  --zk-mint: #34e3b5;
+  --zk-sky: #6fd3f5;
+  --zk-pink: #ff7ab8;
+  --zk-purple: #973ac6;
+  --zk-lilac: #d59bff;
+  --zk-orange: #ff9a3d;
+  --zk-red: #ff5c8a;
+  --space-bg: var(--zk-bg);
+  --space-panel: rgba(14, 15, 30, 0.88);
+  --neon-pink: var(--zk-red);
+  --neon-cyan: var(--zk-mint);
+  --neon-purple: var(--zk-lilac);
+  --neon-yellow: var(--zk-yellow);
 }
 
 * {
@@ -24,10 +49,11 @@ html, body, #root {
 }
 
 body {
-  background: var(--space-bg);
-  color: #e2e8f0;
-  font-family: 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  background: var(--zk-bg);
+  color: var(--zk-text);
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
 }
 
 /* Starfield background layer */
@@ -67,21 +93,21 @@ body {
   content: '';
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 50% 120%, rgba(176, 38, 255, 0.18), transparent 60%);
+  background: radial-gradient(circle at 50% 120%, rgba(151, 58, 198, 0.18), transparent 60%);
   pointer-events: none;
 }
 
 /* Pixel/text utilities */
 .text-shadow-neon {
-  text-shadow: 0 0 8px rgba(255, 42, 109, 0.6), 0 0 16px rgba(5, 217, 232, 0.3);
+  text-shadow: 0 0 8px rgba(255, 92, 138, 0.6), 0 0 16px rgba(52, 227, 181, 0.3);
 }
 
 .text-shadow-pink {
-  text-shadow: 0 0 10px rgba(255, 42, 109, 0.8);
+  text-shadow: 0 0 10px rgba(255, 92, 138, 0.8);
 }
 
 .text-shadow-cyan {
-  text-shadow: 0 0 10px rgba(5, 217, 232, 0.8);
+  text-shadow: 0 0 10px rgba(52, 227, 181, 0.8);
 }
 
 .pixel-caps {
@@ -95,14 +121,14 @@ body {
    text spans the whole banner. */
 .banner-scrim {
   background:
-    linear-gradient(90deg, rgba(5, 8, 23, 0.9) 0%, rgba(5, 8, 23, 0.78) 40%, rgba(5, 8, 23, 0.35) 72%, rgba(5, 8, 23, 0.12) 100%),
-    linear-gradient(0deg, rgba(5, 8, 23, 0.85) 0%, rgba(5, 8, 23, 0) 55%);
+    linear-gradient(90deg, rgba(5, 6, 11, 0.9) 0%, rgba(5, 6, 11, 0.78) 40%, rgba(5, 6, 11, 0.35) 72%, rgba(5, 6, 11, 0.12) 100%),
+    linear-gradient(0deg, rgba(5, 6, 11, 0.85) 0%, rgba(5, 6, 11, 0) 55%);
 }
 
 @media (max-width: 640px) {
   .banner-scrim {
     background:
-      linear-gradient(0deg, rgba(5, 8, 23, 0.92) 0%, rgba(5, 8, 23, 0.72) 60%, rgba(5, 8, 23, 0.55) 100%);
+      linear-gradient(0deg, rgba(5, 6, 11, 0.92) 0%, rgba(5, 6, 11, 0.72) 60%, rgba(5, 6, 11, 0.55) 100%);
   }
 }
 
@@ -111,24 +137,24 @@ body {
    browser to re-blur each panel on every frame, which made the whole site sluggish.
    A more opaque background gives the same look at no cost. */
 .glass-panel {
-  background: rgba(17, 22, 61, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 0.75rem;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015)), rgba(10, 11, 22, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 1rem;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
 }
 
 /* Neon inputs */
 .neon-input {
-  background: rgba(5, 8, 23, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: #e2e8f0;
+  background: rgba(5, 6, 11, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--zk-text);
   transition: all 0.2s ease;
 }
 
 .neon-input:focus {
   outline: none;
-  border-color: var(--neon-cyan);
-  box-shadow: 0 0 0 3px rgba(5, 217, 232, 0.15);
+  border-color: var(--zk-yellow);
+  box-shadow: 0 0 0 3px rgba(255, 210, 31, 0.12);
 }
 
 .neon-input::placeholder {
@@ -156,8 +182,8 @@ body {
 .neon-select {
   appearance: none;
   -webkit-appearance: none;
-  background-color: rgba(5, 8, 23, 0.6);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2305d9e8' stroke-width='2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+  background-color: rgba(5, 6, 11, 0.6);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%23ffd21f' stroke-width='2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.75rem center;
   background-size: 1rem;
@@ -169,8 +195,8 @@ body {
 
 .neon-select:focus {
   outline: none;
-  border-color: var(--neon-cyan);
-  box-shadow: 0 0 0 3px rgba(5, 217, 232, 0.15);
+  border-color: var(--zk-yellow);
+  box-shadow: 0 0 0 3px rgba(255, 210, 31, 0.12);
 }
 
 /* Custom range slider for sound mixer */
@@ -192,14 +218,14 @@ body {
   height: 16px;
   border-radius: 50%;
   background: var(--neon-cyan);
-  box-shadow: 0 0 10px rgba(5, 217, 232, 0.6);
+  box-shadow: 0 0 10px rgba(52, 227, 181, 0.6);
   border: 2px solid #fff;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .neon-slider::-webkit-slider-thumb:hover {
   transform: scale(1.15);
-  box-shadow: 0 0 14px rgba(5, 217, 232, 0.9);
+  box-shadow: 0 0 14px rgba(52, 227, 181, 0.9);
 }
 
 .neon-slider::-moz-range-thumb {
@@ -207,7 +233,7 @@ body {
   height: 16px;
   border-radius: 50%;
   background: var(--neon-cyan);
-  box-shadow: 0 0 10px rgba(5, 217, 232, 0.6);
+  box-shadow: 0 0 10px rgba(52, 227, 181, 0.6);
   border: 2px solid #fff;
   cursor: pointer;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
@@ -252,47 +278,49 @@ body {
 }
 
 /* Neon button base */
+/* Buttons, restyled to the Zeckathon look (Orbitron caps, yellow primary). */
 .neon-btn {
   position: relative;
   overflow: hidden;
   transition: all 0.2s ease;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-weight: 600;
+  letter-spacing: 0.12em;
+  font-family: 'Orbitron', 'Inter', sans-serif;
+  font-weight: 700;
 }
 
 .neon-btn-primary {
-  background: linear-gradient(135deg, var(--neon-pink) 0%, var(--neon-purple) 100%);
-  color: #fff;
-  box-shadow: 0 0 12px rgba(255, 42, 109, 0.4);
+  background: linear-gradient(135deg, #ffe680, var(--zk-yellow));
+  color: var(--zk-bg);
+  box-shadow: 0 0 24px rgba(255, 210, 31, 0.3);
 }
 
 .neon-btn-primary:hover {
-  box-shadow: 0 0 20px rgba(255, 42, 109, 0.6);
+  box-shadow: 0 0 40px rgba(255, 210, 31, 0.5);
   transform: translateY(-2px);
 }
 
 .neon-btn-cyan {
-  background: linear-gradient(135deg, var(--neon-cyan) 0%, var(--neon-purple) 100%);
-  color: #050817;
-  box-shadow: 0 0 12px rgba(5, 217, 232, 0.4);
+  background: linear-gradient(135deg, #7ff0d2, var(--zk-mint));
+  color: var(--zk-bg);
+  box-shadow: 0 0 20px rgba(52, 227, 181, 0.3);
 }
 
 .neon-btn-cyan:hover {
-  box-shadow: 0 0 20px rgba(5, 217, 232, 0.6);
+  box-shadow: 0 0 34px rgba(52, 227, 181, 0.5);
   transform: translateY(-2px);
 }
 
 .neon-btn-ghost {
   background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: var(--zk-text);
 }
 
 .neon-btn-ghost:hover {
-  border-color: var(--neon-cyan);
-  color: var(--neon-cyan);
-  box-shadow: 0 0 12px rgba(5, 217, 232, 0.2);
+  border-color: var(--zk-yellow);
+  color: var(--zk-yellow);
+  box-shadow: 0 0 12px rgba(255, 210, 31, 0.2);
 }
 
 /* Scrollbar */
@@ -302,7 +330,7 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: #0a0e27;
+  background: #0a0b16;
 }
 
 ::-webkit-scrollbar-thumb {
@@ -316,7 +344,7 @@ body {
 
 /* Selection */
 ::selection {
-  background: rgba(255, 42, 109, 0.35);
+  background: rgba(255, 210, 31, 0.35);
   color: #fff;
 }
 
@@ -329,7 +357,7 @@ body {
     20% 0, 80% 0, 100% 20%, 100% 80%, 80% 100%, 20% 100%, 0 80%, 0 20%
   );
   position: relative;
-  box-shadow: 0 0 30px rgba(255, 42, 109, 0.5);
+  box-shadow: 0 0 30px rgba(255, 92, 138, 0.5);
 }
 
 .pixel-hero::before,
@@ -391,8 +419,8 @@ label[for],
   transition: box-shadow 0.25s ease, border-color 0.25s ease;
 }
 .micro-glow:hover {
-  box-shadow: 0 0 18px rgba(176, 38, 255, 0.35), 0 0 8px rgba(5, 217, 232, 0.2);
-  border-color: rgba(176, 38, 255, 0.5);
+  box-shadow: 0 0 18px rgba(151, 58, 198, 0.35), 0 0 8px rgba(52, 227, 181, 0.2);
+  border-color: rgba(151, 58, 198, 0.5);
 }
 
 .micro-tilt {

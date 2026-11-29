@@ -4,7 +4,6 @@ import { ConfirmProvider } from './hooks/useConfirm';
 import { MusicProvider } from './components/MusicProvider';
 import { EasterEggProvider } from './hooks/useEasterEggs';
 import ErrorBoundary from './components/ErrorBoundary';
-import SpaceBackground from './components/SpaceBackground';
 import EasterEggOverlay from './components/EasterEggOverlay';
 import ConsoleEasterEgg from './components/ConsoleEasterEgg';
 import TabAttention from './components/TabAttention';
@@ -27,6 +26,8 @@ import DocsPage from './pages/DocsPage';
 import ApiDocsPage from './pages/ApiDocsPage';
 import RubricsPage from './pages/RubricsPage';
 import SupportPage from './pages/SupportPage';
+import TermsPage from './pages/TermsPage';
+import PrivacyPage from './pages/PrivacyPage';
 import PrivateRoute from './components/PrivateRoute';
 import PermissionRoute from './components/PermissionRoute';
 import SuperAdminRoute from './components/SuperAdminRoute';
@@ -34,18 +35,25 @@ import ReportsPage from './pages/ReportsPage';
 import HackathonReportPage from './pages/HackathonReportPage';
 import TeamReportPage from './pages/TeamReportPage';
 
+import ZethetaDone from './pages/ZethetaDone';
+import ProfilePage from './pages/ProfilePage';
+import PlayGame from './pages/PlayGame';
+import AdminGames from './pages/AdminGames';
+import AdminSupport from './pages/AdminSupport';
+import AdminUserGames from './pages/AdminUserGames';
+import TermsGate from './components/TermsGate';
+
 function App() {
   return (
     <ErrorBoundary>
       <MusicProvider>
         <EasterEggProvider>
-          {/* Mounted once for the whole app so page changes don't rebuild it. */}
-          <SpaceBackground />
           <AuthProvider>
             <ConfirmProvider>
               <EasterEggOverlay />
               <ConsoleEasterEgg />
               <TabAttention />
+              <TermsGate />
               <Routes>
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/login" element={<Login />} />
@@ -57,8 +65,13 @@ function App() {
                 <Route path="/docs" element={<DocsPage />} />
                 <Route path="/rubrics" element={<RubricsPage />} />
                 <Route path="/support" element={<SupportPage />} />
+                <Route path="/terms" element={<TermsPage />} />
+                <Route path="/privacy" element={<PrivacyPage />} />
+                <Route path="/auth/zetheta/done" element={<ZethetaDone />} />
                 <Route element={<PrivateRoute />}>
                   <Route path="/dashboard" element={<Dashboard />} />
+                  <Route path="/profile" element={<ProfilePage />} />
+                  <Route path="/play/:slug" element={<PlayGame />} />
                   <Route element={<PermissionRoute feature="view_api_docs" />}>
                     <Route path="/api-docs" element={<ApiDocsPage />} />
                   </Route>
@@ -76,6 +89,9 @@ function App() {
                   </Route>
                   <Route path="/admin" element={<PermissionRoute feature="view_admin_panel" />}>
                     <Route index element={<AdminDashboard />} />
+                    <Route path="games" element={<AdminGames />} />
+                    <Route path="support" element={<AdminSupport />} />
+                    <Route path="users/:id/games" element={<AdminUserGames />} />
                     <Route element={<SuperAdminRoute />}>
                       <Route path="settings" element={<SuperadminSettings />} />
                     </Route>

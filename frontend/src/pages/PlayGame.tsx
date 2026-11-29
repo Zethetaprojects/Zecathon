@@ -1,0 +1,84 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { authApi } from '../api/auth';
+import { gamesApi } from '../api/games';
+import { useAuth } from '../hooks/useAuth';
+import { Game } from '../types';
+import { formatError } from '../utils/formatError';
+import PageLayout from '../components/PageLayout';
+import LoadingScreen from '../components/LoadingScreen';
+
+/**
+ * Hand-off to a game's own site. The game signs the player in with ZeTheta (usually
+ * instantly, since they already have a ZeTheta session) and reports results to ZeTheta,
+ * which forwards them to us. Scores only reach the player's profile when their
+ * Zeckathon account is connected to the same ZeTheta account.
+ */
+export default function PlayGame() {
+  const { slug } = useParams<{ slug: string }>();
+  const { user } = useAuth();
+  const [game, setGame] = useState<Game | null | undefined>(undefined);
+  const [error, setError] = useState('');
+  const [linking, setLinking] = useState(false);
+
+  useEffect(() => {
+    gamesApi.list()
+      .then((r) => setGame(r.data.find((g) => g.slug === slug) ?? null))
+      .catch((err) => setError(formatError(err, 'Could not load the game')));
+  }, [slug]);
+
+  // Connected players go straight to the game.
+  useEffect(() => {
+    if (game?.available && game.play_url && user?.zetheta_linked) window.location.assign(game.play_url);
+  }, [game, user]);
+
+  const connect = async () => {
+    setLinking(true);
+    try {
+      const { data } = await authApi.zethetaLinkStart();
+      window.location.href = data.url;
+    } catch (err) {
+      setError(formatError(err, 'Could not start connecting ZeTheta'));
+      setLinking(false);
+    }
+  };
+
+  if (game === undefined && !error) return <LoadingScreen message="Loading game…" />;
+  if (game?.available && user?.zetheta_linked) return <LoadingScreen message={`Opening ${game.name}…`} />;
+
+  return (
+    <PageLayout className="px-4 py-16">
+      <div className="max-w-lg mx-auto glass-panel p-8 text-center">
+        {error ? (
+          <p className="text-sm text-neon-pink mb-6">{error}</p>
+        ) : !game ? (
+          <>
+            <h1 className="font-pixel text-lg text-white mb-3">Game not found</h1>
+            <p className="text-sm text-slate-400 mb-6">That game doesn't exist or has been retired.</p>
+          </>
+        ) : !game.available ? (
+          <>
+            <h1 className="font-pixel text-lg text-white mb-3">{game.name}</h1>
+            {game.skills && <p className="text-xs text-slate-500 mb-3">{game.skills}</p>}
+            <p className="text-sm text-slate-300 mb-6">Coming soon. We'll open it here as soon as it launches.</p>
+          </>
+        ) : (
+          <>
+            <h1 className="font-pixel text-lg text-white mb-3">{game.name}</h1>
+            <p className="text-sm text-slate-300 mb-6 leading-relaxed">
+              Games use your ZeTheta login. Connect your ZeTheta account first so your score shows on your
+              Zeckathon profile.
+            </p>
+            <div className="flex flex-wrap gap-3 justify-center mb-4">
+              <button type="button" className="neon-btn neon-btn-primary px-5 py-2" onClick={connect} disabled={linking}>
+                {linking ? 'Opening ZeTheta…' : 'Connect ZeTheta and play'}
+              </button>
+              <a href={game.play_url!} className="neon-btn px-5 py-2">Play without saving to Zeckathon</a>
+            </div>
+          </>
+        )}
+        <Link to="/profile" className="text-xs text-neon-cyan">← My game scores</Link>
+      </div>
+    </PageLayout>
+  );
+}

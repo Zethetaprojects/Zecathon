@@ -1,5 +1,6 @@
 import { useRef, useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { scrollToSection } from '../utils/scrollToSection';
 import { useAuth } from '../hooks/useAuth';
 import { useMusic } from './MusicProvider';
 import { useEasterEggs } from '../hooks/useEasterEggs';
@@ -146,12 +147,43 @@ function SoundMixer() {
   );
 }
 
+type NavItem = { key: string; label: string; to: string; section?: boolean };
+
+// Logged-out nav (the site mockup). Section links scroll on the home page and
+// jump to /#section from other pages.
+const PUBLIC_LINKS: NavItem[] = [
+  { key: 'arenas', label: 'Arenas', to: '/#arenas', section: true },
+  { key: 'formats', label: 'Formats', to: '/#formats', section: true },
+  { key: 'features', label: 'Features', to: '/#features', section: true },
+  { key: 'how', label: 'How it Works', to: '/docs' },
+  { key: 'rubrics', label: 'Rubrics', to: '/rubrics' },
+  { key: 'support', label: 'Support', to: '/support' },
+];
+
+const PAGE_LIT: Record<string, string> = { '/docs': 'how', '/rubrics': 'rubrics', '/support': 'support' };
+
 export default function Navbar() {
   const { user, logout, can } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { discover, setMode } = useEasterEggs();
   const logoClicksRef = useRef<number[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [lit, setLit] = useState<string>('');
+  const isHome = pathname === '/';
+
+  useEffect(() => {
+    setLit(PAGE_LIT[pathname] || '');
+    setMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 40);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -167,7 +199,7 @@ export default function Navbar() {
     navigate('/');
   };
 
-  const handleLogoClick = () => {
+  const handleLogoClick = (e: React.MouseEvent) => {
     const now = Date.now();
     logoClicksRef.current = logoClicksRef.current.filter((t) => now - t < 2000);
     logoClicksRef.current.push(now);
@@ -176,161 +208,108 @@ export default function Navbar() {
       discover('logo-fan', 'Logo fanatic! Disco mode unlocked 🎉', 'pink');
       setMode('disco');
     }
+    if (isHome) {
+      e.preventDefault();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
-  const navLinks = user
+  const publicLinks = PUBLIC_LINKS.map((l) => (isHome && l.key === 'how' ? { ...l, to: '/#how', section: true } : l));
+
+  const userLinks: NavItem[] = user
     ? [
-        { to: '/dashboard', label: 'Dashboard' },
-        { to: '/hackathons', label: 'Hackathons' },
-        ...(can('view_admin_panel') ? [{ to: '/admin', label: 'Admin' }] : []),
-        ...(can('view_reports') ? [{ to: '/reports', label: 'Reports' }] : []),
+        { key: '/hackathons', label: 'Hackathons', to: '/hackathons' },
+        ...(can('view_admin_panel') ? [{ key: '/admin', label: 'Admin', to: '/admin' }] : []),
+        ...(can('view_reports') ? [{ key: '/reports', label: 'Reports', to: '/reports' }] : []),
+        { key: '/profile', label: 'Profile', to: '/profile' },
       ]
     : [];
 
+  const onItemClick = (e: React.MouseEvent, item: NavItem) => {
+    setLit(item.key);
+    setMenuOpen(false);
+    if (item.section && isHome) {
+      e.preventDefault();
+      scrollToSection(item.to.split('#')[1]);
+    }
+  };
+
+  const isOn = (item: NavItem) =>
+    user ? pathname === item.to || pathname.startsWith(item.to + '/') : lit === item.key;
+
   return (
-    <nav className="sticky top-4 z-50 mx-4 sm:mx-8">
-      <div className="max-w-7xl mx-auto glass-panel rounded-2xl px-4 sm:px-6 py-3 border border-white/10">
-        <div className="flex items-center justify-between gap-6">
-          {/* Logo */}
-          <Link to="/" onClick={handleLogoClick} className="flex items-center gap-3 group">
-            <img
-              src="/ZeTheta%20Logo.png"
-              alt="Zetheta logo"
-              className="w-9 h-9 object-contain transition group-hover:scale-110 group-hover:rotate-6"
-            />
-            <div className="flex flex-col leading-none">
-              <span className="font-pixel text-xs sm:text-sm tracking-widest text-white group-hover:text-neon-cyan transition">
-                ZECKATHON
-              </span>
-              <span className="text-[10px] text-slate-400 tracking-wide hidden sm:inline">
-                by Zetheta
-              </span>
-            </div>
-          </Link>
+    <header className={`v2-nav${scrolled ? ' scrolled' : ''}`}>
+      <div className="v2-wrap v2-navin">
+        <Link to="/" onClick={handleLogoClick} className="v2-brand">
+          <img src="/zeckathon-emblem.png" alt="Zeckathon logo" />
+          <span>
+            <b className="v2-bt">ZECKATHON</b>
+            <small>by Zetheta</small>
+          </span>
+        </Link>
 
-          {/* Center nav — logged-in only (desktop) */}
-          {user && (
-            <div className="hidden md:flex items-center gap-1">
-              {navLinks.map((link) => (
-                <Link
-                  key={link.to}
-                  to={link.to}
-                  className="px-4 py-2 rounded-lg text-sm text-slate-300 hover:text-white hover:bg-white/5 transition micro-lift"
-                >
-                  {link.label}
-                </Link>
-              ))}
-            </div>
-          )}
-
-          {/* Right auth + sound mixer + mobile menu */}
-          <div className="flex items-center gap-3">
-            <EasterEggHunt />
-            <SoundMixer />
-            {user ? (
-              <>
-                <Link
-                  to="/dashboard"
-                  className="micro-lift hidden sm:block text-sm text-slate-300 hover:text-white transition"
-                >
-                  {user.username}
-                </Link>
-                <button
-                  onClick={handleLogout}
-                  className="micro-lift micro-pop px-4 py-2 rounded-lg text-sm font-medium text-white bg-white/10 hover:bg-white/20 border border-white/10 transition"
-                >
-                  Log out
-                </button>
-              </>
-            ) : (
-              <>
-                <Link
-                  to="/login"
-                  className="micro-lift hidden sm:block px-4 py-2 rounded-lg text-sm text-slate-300 hover:text-white transition"
-                >
-                  Log in
-                </Link>
-                <Link
-                  to="/register"
-                  className="micro-lift micro-pop px-4 py-2 rounded-lg text-sm font-medium text-white bg-gradient-to-r from-neon-pink to-neon-purple hover:opacity-90 transition shadow-neon-pink"
-                >
-                  Register
-                </Link>
-              </>
-            )}
-
-            {/* Mobile hamburger */}
-            <button
-              type="button"
-              onClick={() => setMenuOpen((prev) => !prev)}
-              className="md:hidden w-9 h-9 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white flex items-center justify-center transition"
-              aria-label="Toggle menu"
-              aria-expanded={menuOpen}
+        <nav className={`v2-menu${menuOpen ? ' open' : ''}`} aria-label="Main">
+          {(user ? userLinks : publicLinks).map((item) => (
+            <Link
+              key={item.key}
+              to={item.to}
+              onClick={(e) => onItemClick(e, item)}
+              className={`v2-mi${isOn(item) ? ' on' : ''}`}
+              aria-current={isOn(item) ? 'page' : undefined}
             >
-              {menuOpen ? (
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              ) : (
-                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-              )}
-            </button>
-          </div>
-        </div>
+              {item.label}
+            </Link>
+          ))}
+          {user && (
+            <>
+              <span className="zk-mobile zk-who">Signed in as {user.username}</span>
+              <button type="button" className="zk-mobile zk-out" onClick={() => { setMenuOpen(false); handleLogout(); }}>
+                Log out
+              </button>
+            </>
+          )}
+        </nav>
 
-        {/* Mobile nav dropdown */}
-        {menuOpen && (
-          <div className="md:hidden mt-3 pt-3 border-t border-white/10">
-            <div className="flex flex-col gap-1">
-              {user ? (
-                <>
-                  {navLinks.map((link) => (
-                    <Link
-                      key={link.to}
-                      to={link.to}
-                      onClick={() => setMenuOpen(false)}
-                      className="px-4 py-3 rounded-lg text-sm text-slate-300 hover:text-white hover:bg-white/5 transition"
-                    >
-                      {link.label}
-                    </Link>
-                  ))}
-                  <div className="border-t border-white/10 my-1" />
-                  <span className="px-4 py-2 text-xs text-slate-500 uppercase tracking-wider">Signed in as {user.username}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      handleLogout();
-                    }}
-                    className="px-4 py-3 rounded-lg text-sm text-left text-neon-pink hover:bg-neon-pink/10 transition"
-                  >
-                    Log out
-                  </button>
-                </>
-              ) : (
-                <>
-                  <Link
-                    to="/login"
-                    onClick={() => setMenuOpen(false)}
-                    className="px-4 py-3 rounded-lg text-sm text-slate-300 hover:text-white hover:bg-white/5 transition"
-                  >
-                    Log in
-                  </Link>
-                  <Link
-                    to="/register"
-                    onClick={() => setMenuOpen(false)}
-                    className="px-4 py-3 rounded-lg text-sm text-neon-cyan hover:bg-neon-cyan/10 transition"
-                  >
-                    Register
-                  </Link>
-                </>
-              )}
-            </div>
-          </div>
-        )}
+        <div className="v2-navr">
+          {user ? (
+            <>
+              <div className="zk-tools">
+                <EasterEggHunt />
+                <SoundMixer />
+              </div>
+              <Link to="/profile" className="v2-user" title={`Signed in as ${user.username}`}>
+                {user.username}
+              </Link>
+              <Link className="v2-reg" to="/dashboard">
+                Dashboard
+              </Link>
+              <button type="button" onClick={handleLogout} className="v2-login zk-desk-out">
+                Log out
+              </button>
+            </>
+          ) : (
+            <>
+              <Link className="v2-login" to="/login">
+                Log in
+              </Link>
+              <Link className="v2-reg" to="/register">
+                Register
+              </Link>
+            </>
+          )}
+          <button
+            type="button"
+            className={`v2-burger${menuOpen ? ' open' : ''}`}
+            onClick={() => setMenuOpen((o) => !o)}
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={menuOpen}
+          >
+            <span />
+            <span />
+            <span />
+          </button>
+        </div>
       </div>
-    </nav>
+    </header>
   );
 }

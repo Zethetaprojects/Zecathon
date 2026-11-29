@@ -2,7 +2,7 @@ import api from './client';
 import { Permissions, User, UserRole } from '../types';
 
 export const authApi = {
-  register: (data: { username: string; email: string; password: string; role?: UserRole }) =>
+  register: (data: { username: string; email: string; password: string; role?: UserRole; accept_terms: boolean }) =>
     api.post<User>('/auth/register', data),
   login: (data: { username: string; password: string }) => {
     const form = new URLSearchParams();
@@ -14,4 +14,20 @@ export const authApi = {
   },
   me: () => api.get<User>('/auth/me'),
   myPermissions: () => api.get<{ role: UserRole; permissions: Permissions }>('/auth/me/permissions'),
+  acceptTerms: () => api.post<User>('/auth/me/accept-terms'),
+
+  // Sign in with ZeTheta. Starting a sign-in is a full-page navigation to
+  // /api/auth/zetheta/start; these are the XHR parts of the flow.
+  zethetaConfig: () => api.get<{ enabled: boolean }>('/auth/zetheta/config'),
+  zethetaExchange: (code: string) =>
+    api.post<{ access_token: string; token_type: string }>('/auth/zetheta/exchange', { code }),
+  /** Signed-in users connecting their ZeTheta account; returns the URL to send the browser to. */
+  zethetaLinkStart: () => api.post<{ url: string }>('/auth/zetheta/link-start'),
 };
+
+/** Full-page navigation into the ZeTheta sign-in flow. */
+export function startZethetaSignIn(next = '/dashboard', prompt?: 'create' | 'login') {
+  const params = new URLSearchParams({ next });
+  if (prompt) params.set('prompt', prompt);
+  window.location.href = `/api/auth/zetheta/start?${params.toString()}`;
+}

@@ -27,6 +27,7 @@ export interface RolePermissions {
   organizer: Record<string, boolean>;
   judge: Record<string, boolean>;
   participant: Record<string, boolean>;
+  employer: Record<string, boolean>;
 }
 
 export interface GlobalSettings {
