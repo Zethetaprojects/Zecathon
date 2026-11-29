@@ -10,7 +10,7 @@ from app.services.scoring.llm_client import LLMUnavailableError, MOCK_REVIEW_FLA
 
 
 def _register(client, username, role=None, db=None):
-    r = client.post("/api/auth/register", json={
+    r = client.post("/api/auth/register", json={"accept_terms": True, 
         "username": username, "email": f"{username}@example.com", "password": "Secret123!",
     })
     assert r.status_code == 201, r.text
@@ -381,7 +381,7 @@ def test_one_account_is_still_limited(client):
 
 def test_many_registrations_from_one_ip(client):
     for i in range(8):
-        r = client.post("/api/auth/register", json={
+        r = client.post("/api/auth/register", json={"accept_terms": True, 
             "username": f"campus{i}", "email": f"campus{i}@example.com", "password": "Secret123!",
         })
         assert r.status_code == 201, (i, r.text)

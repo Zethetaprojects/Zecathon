@@ -32,6 +32,16 @@ MIGRATION_SPECS = {
         ("partner_number", "INTEGER"),
         ("partner_logo_path", "VARCHAR"),
         ("partner_website", "VARCHAR"),
+        ("game_scores_enabled", "BOOLEAN"),
+        ("game_slugs", "JSON"),
+        ("game_window_start", "TIMESTAMP"),
+        ("game_window_end", "TIMESTAMP"),
+    ],
+    "users": [
+        ("zetheta_issuer", "VARCHAR"),
+        ("zetheta_sub", "VARCHAR"),
+        ("display_name", "VARCHAR"),
+        ("accepted_terms_at", "TIMESTAMP"),
     ],
     "problem_statements": [
         ("rubric", "JSON"),
@@ -102,6 +112,15 @@ def ensure_columns(engine):
             conn.execute(text("UPDATE submissions SET round_number = 1 WHERE round_number IS NULL"))
     except Exception:
         logging.getLogger(__name__).exception("Could not backfill submission round numbers")
+
+    # One Zeckathon account per ZeTheta identity (the column may have been added by ALTER above).
+    try:
+        with engine.begin() as conn:
+            conn.execute(text(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_zetheta_sub ON users(zetheta_sub)"
+            ))
+    except Exception:
+        logging.getLogger(__name__).exception("Could not create the zetheta_sub index")
 
     # Each partner's hackathons are numbered 1, 2, 3... with no duplicates.
     try:
@@ -180,7 +199,8 @@ def _ensure_user_role_enum():
             ).fetchone()
             if row:
                 enum_name = row[0]
-                conn.execute(text(f"ALTER TYPE {enum_name} ADD VALUE IF NOT EXISTS 'superadmin'"))
+                for value in ("superadmin", "employer"):
+                    conn.execute(text(f"ALTER TYPE {enum_name} ADD VALUE IF NOT EXISTS '{value}'"))
     except Exception:
         pass
 

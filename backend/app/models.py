@@ -12,6 +12,7 @@ class UserRole(str, enum.Enum):
     organizer = "organizer"
     judge = "judge"
     participant = "participant"
+    employer = "employer"
 
 
 # Granular features that can be toggled per role by a superadmin.
@@ -94,6 +95,12 @@ def _default_role_permissions():
             "view_api_docs": False,
             "participate": True,
         },
+        # Employers can browse public contests and play the assessment games;
+        # everything else is off until a superadmin switches it on.
+        "employer": {
+            **{f: False for f in FEATURES},
+            "view_leaderboard": True,
+        },
     }
 
 
@@ -129,6 +136,19 @@ class User(Base):
     role = Column(Enum(UserRole), default=UserRole.participant, nullable=False)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=dt.datetime.utcnow)
+    # "Sign in with ZeTheta": the account is keyed on (issuer, sub), never on email.
+    zetheta_issuer = Column(String, nullable=True)
+    zetheta_sub = Column(String, nullable=True, unique=True, index=True)
+    display_name = Column(String, nullable=True)
+    accepted_terms_at = Column(DateTime, nullable=True)
+
+    @property
+    def zetheta_linked(self) -> bool:
+        return bool(self.zetheta_sub)
+
+    @property
+    def has_password(self) -> bool:
+        return bool(self.hashed_password) and not self.hashed_password.startswith("!")
 
 
 class GlobalSettings(Base):
@@ -165,6 +185,11 @@ class Hackathon(Base):
     partner_number = Column(Integer, nullable=True)
     partner_logo_path = Column(String, nullable=True)
     partner_website = Column(String, nullable=True)
+    # Assessment-game scores can count towards this hackathon (staff toggle, off by default).
+    game_scores_enabled = Column(Boolean, nullable=True, default=False)
+    game_slugs = Column(JSON, nullable=True)  # which games count; empty/None = none
+    game_window_start = Column(DateTime, nullable=True)  # only attempts in this window count
+    game_window_end = Column(DateTime, nullable=True)
     created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
     created_at = Column(DateTime, default=dt.datetime.utcnow)
 
@@ -371,3 +396,79 @@ class RateLimitEvent(Base):
     key = Column(String, nullable=False, index=True)
     action = Column(String, nullable=False, index=True)
     created_at = Column(DateTime, default=dt.datetime.utcnow, nullable=False, index=True)
+
+
+class Game(Base):
+    """An assessment game hosted on its own site. Players sign in there with ZeTheta;
+    results reach us through ZeTheta's signed results webhook and are matched to the
+    game by the game's ZeTheta OAuth client id."""
+
+    __tablename__ = "games"
+
+    id = Column(Integer, primary_key=True)
+    slug = Column(String, unique=True, nullable=False, index=True)
+    name = Column(String, nullable=False)
+    description = Column(Text, nullable=True)
+    skills = Column(String, nullable=True)
+    play_url = Column(String, nullable=True)  # None = not launched yet ("coming soon")
+    zetheta_client_id = Column(String, nullable=True, unique=True, index=True)
+    is_active = Column(Boolean, nullable=False, default=True)
+    sort_order = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, default=dt.datetime.utcnow)
+
+
+class GameAttempt(Base):
+    """One game result forwarded by ZeTheta. Keyed on the player's ZeTheta `sub`, so
+    results played before the player linked their Zeckathon account still show up."""
+
+    __tablename__ = "game_attempts"
+
+    id = Column(Integer, primary_key=True)
+    zetheta_result_id = Column(String, unique=True, nullable=False, index=True)
+    zetheta_sub = Column(String, nullable=False, index=True)
+    client_id = Column(String, nullable=False, index=True)
+    client_name = Column(String, nullable=True)
+    activity = Column(String, nullable=False)
+    score = Column(Float, nullable=True)
+    max_score = Column(Float, nullable=True)
+    passed = Column(Boolean, nullable=True)
+    completed = Column(Boolean, nullable=False, default=True)
+    duration_seconds = Column(Integer, nullable=True)
+    occurred_at = Column(DateTime, nullable=False, index=True)
+    received_at = Column(DateTime, default=dt.datetime.utcnow, nullable=False)
+    voided = Column(Boolean, nullable=False, default=False)
+    void_reason = Column(Text, nullable=True)
+
+    @property
+    def percent(self) -> float | None:
+        if self.score is None or not self.max_score:
+            return None
+        return round(max(0.0, min(100.0, self.score / self.max_score * 100)), 2)
+
+    @property
+    def counts(self) -> bool:
+        return self.completed and not self.voided and self.percent is not None
+
+
+class LoginCode(Base):
+    """Single-use, short-lived code handed to the SPA after a ZeTheta sign-in. The SPA
+    swaps it for an access token, so tokens never travel in a URL."""
+
+    __tablename__ = "login_codes"
+
+    id = Column(Integer, primary_key=True)
+    code_hash = Column(String, unique=True, nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    used = Column(Boolean, nullable=False, default=False)
+
+
+class SupportMessage(Base):
+    __tablename__ = "support_messages"
+
+    id = Column(Integer, primary_key=True)
+    email = Column(String, nullable=False)
+    message = Column(Text, nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    resolved = Column(Boolean, nullable=False, default=False)
+    created_at = Column(DateTime, default=dt.datetime.utcnow, nullable=False)

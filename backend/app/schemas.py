@@ -67,6 +67,7 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str
     role: UserRole = UserRole.participant
+    accept_terms: bool = False
 
     @field_validator("password")
     @classmethod
@@ -118,6 +119,10 @@ class UserOut(BaseModel):
     role: UserRole
     is_active: bool
     created_at: datetime
+    display_name: Optional[str] = None
+    zetheta_linked: bool = False
+    has_password: bool = True
+    accepted_terms_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -265,6 +270,11 @@ class HackathonOut(HackathonBase):
     partner_logo_path: Optional[str] = None
     problem_statement_count: int = 0
     team_count: int = 0
+    # Assessment games that count towards this hackathon (set by staff; shown to participants).
+    game_scores_enabled: Optional[bool] = False
+    game_slugs: Optional[List[str]] = None
+    game_window_start: Optional[datetime] = None
+    game_window_end: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -632,6 +642,11 @@ class HackathonPublicDetail(HackathonPublicOut):
     max_team_members: Optional[int] = None
     problem_statements: List[PublicProblemStatement] = []
     problem_statements_hidden: bool = False
+    # Assessment games that count towards this hackathon (set by staff; shown to participants).
+    game_scores_enabled: Optional[bool] = False
+    game_slugs: Optional[List[str]] = None
+    game_window_start: Optional[datetime] = None
+    game_window_end: Optional[datetime] = None
 
 
 class HackathonPublicStats(BaseModel):
@@ -648,6 +663,8 @@ class RolePermissions(BaseModel):
     organizer: Dict[str, bool]
     judge: Dict[str, bool]
     participant: Dict[str, bool]
+    # Optional so clients that predate the employer role can still save settings.
+    employer: Dict[str, bool] = {}
 
 
 class GlobalSettingsOut(BaseModel):

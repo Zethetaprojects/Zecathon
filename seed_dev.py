@@ -69,7 +69,7 @@ def wait_for(url, timeout=30):
 
 
 def register_and_login(base, username, email, password):
-    r = requests.post(f"{base}/auth/register", json={"username": username, "email": email, "password": password})
+    r = requests.post(f"{base}/auth/register", json={"accept_terms": True, "username": username, "email": email, "password": password})
     if r.status_code != 201:
         # If the user already exists, just log in.
         r = requests.post(f"{base}/auth/login", data={"username": username, "password": password})

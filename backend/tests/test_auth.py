@@ -5,7 +5,7 @@ def test_health(client):
 
 
 def test_register_and_login(client):
-    r = client.post("/api/auth/register", json={
+    r = client.post("/api/auth/register", json={"accept_terms": True, 
         "username": "alice",
         "email": "alice@example.com",
         "password": "Secret123!"
@@ -28,7 +28,7 @@ def test_register_and_login(client):
 
 
 def test_login_wrong_password(client):
-    client.post("/api/auth/register", json={
+    client.post("/api/auth/register", json={"accept_terms": True, 
         "username": "alice",
         "email": "alice@example.com",
         "password": "Secret123!"
@@ -38,7 +38,7 @@ def test_login_wrong_password(client):
 
 
 def test_register_organizer_role(client):
-    r = client.post("/api/auth/register", json={
+    r = client.post("/api/auth/register", json={"accept_terms": True, 
         "username": "org1",
         "email": "org1@example.com",
         "password": "Secret123!",
@@ -49,7 +49,7 @@ def test_register_organizer_role(client):
 
 
 def test_register_admin_blocked(client):
-    r = client.post("/api/auth/register", json={
+    r = client.post("/api/auth/register", json={"accept_terms": True, 
         "username": "hacker",
         "email": "hacker@example.com",
         "password": "Secret123!",
@@ -59,7 +59,7 @@ def test_register_admin_blocked(client):
 
 
 def test_register_superadmin_blocked(client):
-    r = client.post("/api/auth/register", json={
+    r = client.post("/api/auth/register", json={"accept_terms": True, 
         "username": "superhacker",
         "email": "superhacker@example.com",
         "password": "Secret123!",
@@ -104,7 +104,7 @@ def test_admin_cannot_create_superadmin(admin_client):
 
 def test_admin_cannot_promote_user_to_superadmin(admin_client, db):
     # create a participant user via regular registration
-    r = admin_client.post("/api/auth/register", json={
+    r = admin_client.post("/api/auth/register", json={"accept_terms": True, 
         "username": "promoteme",
         "email": "promoteme@example.com",
         "password": "Secret123!"

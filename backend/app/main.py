@@ -10,6 +10,18 @@ from app.config import settings
 from app.database import engine, Base, ensure_columns, _ensure_user_role_enum
 from app.logger import setup_logging
 from app.routers import auth, hackathons, problem_statements, teams, submissions, evaluate, leaderboard, reports, rounds
+from app.routers import games, support, zetheta_auth
+
+
+def _seed_games():
+    from app.database import SessionLocal
+    from app.services.games import seed_games
+
+    db = SessionLocal()
+    try:
+        seed_games(db)
+    finally:
+        db.close()
 
 
 @asynccontextmanager
@@ -19,6 +31,7 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     ensure_columns(engine)
     _ensure_user_role_enum()
+    _seed_games()
     os.makedirs(settings.upload_dir, exist_ok=True)
     logger = logging.getLogger("app.main")
     logger.info("ZECKATHON backend startup complete (environment=%s)", settings.environment)
@@ -62,7 +75,10 @@ async def upload_security_headers(request: Request, call_next):
     return response
 
 
+app.include_router(zetheta_auth.router, prefix="/api/auth/zetheta", tags=["auth"])
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
+app.include_router(games.router, prefix="/api/games", tags=["games"])
+app.include_router(support.router, prefix="/api/support", tags=["support"])
 app.include_router(hackathons.router, prefix="/api/hackathons", tags=["hackathons"])
 app.include_router(rounds.router, prefix="/api/hackathons", tags=["rounds"])
 app.include_router(problem_statements.router, prefix="/api/problem-statements", tags=["problem-statements"])

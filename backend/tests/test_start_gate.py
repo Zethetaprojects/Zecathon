@@ -16,7 +16,7 @@ def _setup(owner, participant, start: datetime):
 
 
 def _judge_headers(client, db):
-    client.post("/api/auth/register", json={"username": "judgey", "email": "judgey@example.com", "password": "Secret123!"})
+    client.post("/api/auth/register", json={"accept_terms": True, "username": "judgey", "email": "judgey@example.com", "password": "Secret123!"})
     from app.models import User
     user = db.query(User).filter(User.username == "judgey").first()
     user.role = UserRole.judge

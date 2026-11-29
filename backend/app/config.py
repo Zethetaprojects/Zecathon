@@ -29,6 +29,24 @@ class Settings(BaseSettings):
     # Comma-separated list of allowed CORS origins, or "*".
     cors_origins: str = "*"
 
+    # Public address of this site (scheme + host, no trailing slash). Used to build the
+    # ZeTheta redirect URI and to send users back to the app after signing in.
+    # Empty in development = derive it from the incoming request.
+    public_base_url: str = ""
+
+    # "Sign in with ZeTheta" (OpenID Connect). Empty client id = button disabled.
+    zetheta_issuer: str = ""  # e.g. https://34.100.229.153.sslip.io (no trailing slash)
+    zetheta_client_id: str = ""  # zt_...
+    zetheta_client_secret: str = ""  # zts_... (server-side only)
+    # ZeTheta account type -> Zeckathon role for NEW accounts. ZeTheta admins are never
+    # made Zeckathon admins automatically; a superadmin promotes people by hand.
+    zetheta_role_map: str = "candidate:participant,employer:employer,college:organizer,admin:participant"
+
+    # Game results pushed by ZeTheta (X-Zetheta-Signature). Empty = webhook disabled.
+    zetheta_results_webhook_secret: str = ""
+    # Accepted alongside the current secret while rotating it.
+    zetheta_results_webhook_secret_previous: str = ""
+
     # ZECATHON_ENV_FILE points at a different (or nonexistent) .env file. Scripts use it to
     # ignore backend/.env, because on Windows an env var set to "" is dropped, not blanked.
     model_config = SettingsConfigDict(

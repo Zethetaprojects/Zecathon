@@ -72,7 +72,7 @@ def test_join_team_by_code(auth_client, participant_client, client):
     assert join_code
 
     # register another user
-    r = client.post("/api/auth/register", json={"username": "bob", "email": "bob@example.com", "password": "Secret123!"})
+    r = client.post("/api/auth/register", json={"accept_terms": True, "username": "bob", "email": "bob@example.com", "password": "Secret123!"})
     assert r.status_code == 201
     r = client.post("/api/auth/login", data={"username": "bob", "password": "Secret123!"})
     token = r.json()["access_token"]
@@ -97,7 +97,7 @@ def test_add_team_member(auth_client, participant_client, client):
     team_id = r.json()["id"]
 
     # register a new user to add
-    r = client.post("/api/auth/register", json={"username": "carol", "email": "carol@example.com", "password": "Secret123!"})
+    r = client.post("/api/auth/register", json={"accept_terms": True, "username": "carol", "email": "carol@example.com", "password": "Secret123!"})
     assert r.status_code == 201
 
     r = participant_client.post(f"/api/teams/{team_id}/members", json={"username": "carol"})
@@ -184,7 +184,7 @@ def test_other_organizer_cannot_access_teams_or_submissions(auth_client, client,
     sub_id = r.json()["id"]
 
     # another organizer cannot list teams, view submissions, or submit on behalf of the team
-    r = client.post("/api/auth/register", json={"username": "scopedother", "email": "scopedother@example.com", "password": "Secret123!", "role": "organizer"})
+    r = client.post("/api/auth/register", json={"accept_terms": True, "username": "scopedother", "email": "scopedother@example.com", "password": "Secret123!", "role": "organizer"})
     assert r.status_code == 201
     r = client.post("/api/auth/login", data={"username": "scopedother", "password": "Secret123!"})
     other_token = r.json()["access_token"]
@@ -228,7 +228,7 @@ def test_manage_team_members_and_change_leader(auth_client, participant_client, 
     original_leader_member_id = team["members"][0]["id"]
 
     # add a new member
-    r = client.post("/api/auth/register", json={"username": "bob", "email": "bob@example.com", "password": "Secret123!"})
+    r = client.post("/api/auth/register", json={"accept_terms": True, "username": "bob", "email": "bob@example.com", "password": "Secret123!"})
     assert r.status_code == 201
     r = auth_client.post(f"/api/teams/{team_id}/members", json={"username": "bob"})
     assert r.status_code == 200
@@ -264,7 +264,7 @@ def test_team_leader_can_change_leader_and_remove_member(auth_client, participan
     team = r.json()
     team_id = team["id"]
 
-    r = client.post("/api/auth/register", json={"username": "carol", "email": "carol@example.com", "password": "Secret123!"})
+    r = client.post("/api/auth/register", json={"accept_terms": True, "username": "carol", "email": "carol@example.com", "password": "Secret123!"})
     assert r.status_code == 201
     r = participant_client.post(f"/api/teams/{team_id}/members", json={"username": "carol"})
     assert r.status_code == 200

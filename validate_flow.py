@@ -73,7 +73,7 @@ def start_process(cmd, cwd, shell=False):
 
 
 def _register_and_login(base, username, email, password):
-    r = requests.post(f"{base}/auth/register", json={"username": username, "email": email, "password": password})
+    r = requests.post(f"{base}/auth/register", json={"accept_terms": True, "username": username, "email": email, "password": password})
     assert r.status_code == 201, r.text
     r = requests.post(f"{base}/auth/login", data={"username": username, "password": password})
     assert r.status_code == 200, r.text

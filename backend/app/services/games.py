@@ -1,0 +1,138 @@
+"""Assessment games: catalogue, webhook signature checks and best-attempt scoring.
+
+Games live on their own sites. Players sign in there with ZeTheta, games post results to
+ZeTheta's Results API, and ZeTheta forwards each new result here through a signed
+webhook. Results are matched to a game by the game's ZeTheta OAuth client id, and to a
+player by their ZeTheta `sub`.
+"""
+
+import datetime as dt
+import hashlib
+import hmac
+import logging
+import time
+from collections import defaultdict
+from typing import Iterable
+
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.models import Game, GameAttempt
+
+log = logging.getLogger(__name__)
+
+SIGNATURE_MAX_AGE = 300  # seconds
+
+DEFAULT_GAMES = [
+    ("bug-hunt-60", "Bug Hunt 60", "Debugging and attention to detail",
+     "Find and fix as many bugs as you can in 60 seconds."),
+    ("spot-the-phish", "Spot the Phish", "Fraud and risk detection",
+     "Tell genuine messages from phishing attempts before they cost you."),
+    ("two-truths-and-ai", "Two Truths and AI", "Domain expertise, quick thinking",
+     "Two statements are true, one was made up by an AI. Spot it."),
+    ("prompt-war-games", "Prompt War Games", "Prompting, AI-assisted analysis",
+     "Out-prompt the competition to get the best answer from an AI."),
+    ("virtual-risk-analyzer", "Virtual Risk Analyzer", "Probability, risk judgement",
+     "Size up risky scenarios and make the call."),
+    ("zone-in", "Zone In", "Workplace judgement, prioritisation",
+     "Juggle a busy workday and prioritise what matters."),
+    ("escape-theta", "Escape Theta", "Logical analysis, problem solving",
+     "Solve logic puzzles to escape the room."),
+    ("portfolio-tetris", "Portfolio Tetris", "Investment judgement, decision making",
+     "Fit the right assets into a portfolio under pressure."),
+]
+
+
+def seed_games(db: Session) -> None:
+    """Insert any catalogue games that are missing. Never overwrites staff edits."""
+    existing = {slug for (slug,) in db.query(Game.slug).all()}
+    added = False
+    for order, (slug, name, skills, description) in enumerate(DEFAULT_GAMES):
+        if slug not in existing:
+            db.add(Game(slug=slug, name=name, skills=skills, description=description, sort_order=order))
+            added = True
+    if added:
+        db.commit()
+
+
+def webhook_enabled() -> bool:
+    return bool(settings.zetheta_results_webhook_secret)
+
+
+def verify_signature(raw_body: bytes, timestamp: str | None, signature: str | None, now: float | None = None) -> bool:
+    """X-Zetheta-Signature: sha256=hex(HMAC_SHA256(secret, f"{timestamp}.{body}"))."""
+    if not timestamp or not signature or not signature.startswith("sha256="):
+        return False
+    try:
+        ts = int(timestamp)
+    except ValueError:
+        return False
+    if abs((now or time.time()) - ts) > SIGNATURE_MAX_AGE:
+        return False
+    given = signature[len("sha256="):].strip().lower()
+    message = timestamp.encode() + b"." + raw_body
+    for secret in (settings.zetheta_results_webhook_secret, settings.zetheta_results_webhook_secret_previous):
+        if secret:
+            expected = hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
+            if hmac.compare_digest(expected, given):
+                return True
+    return False
+
+
+def parse_time(value: str | None) -> dt.datetime:
+    """ISO 8601 (any offset) -> naive UTC, like every other timestamp we store."""
+    if not value:
+        return dt.datetime.utcnow()
+    parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo:
+        parsed = parsed.astimezone(dt.timezone.utc).replace(tzinfo=None)
+    return parsed
+
+
+def games_by_client(db: Session) -> dict[str, Game]:
+    return {g.zetheta_client_id: g for g in db.query(Game).filter(Game.zetheta_client_id.isnot(None)).all()}
+
+
+def attempts_for(db: Session, subs: Iterable[str]) -> list[GameAttempt]:
+    subs = [s for s in subs if s]
+    if not subs:
+        return []
+    return (
+        db.query(GameAttempt)
+        .filter(GameAttempt.zetheta_sub.in_(subs))
+        .order_by(GameAttempt.occurred_at.desc())
+        .all()
+    )
+
+
+def best_by_game(
+    attempts: Iterable[GameAttempt],
+    client_map: dict[str, Game],
+    *,
+    window_start: dt.datetime | None = None,
+    window_end: dt.datetime | None = None,
+) -> dict[tuple[str, str], GameAttempt]:
+    """Best counting attempt per (sub, game slug). Best = highest percent; ties go to the earlier attempt."""
+    best: dict[tuple[str, str], GameAttempt] = {}
+    for a in attempts:
+        game = client_map.get(a.client_id)
+        if not game or not a.counts:
+            continue
+        if window_start and a.occurred_at < window_start:
+            continue
+        if window_end and a.occurred_at > window_end:
+            continue
+        key = (a.zetheta_sub, game.slug)
+        cur = best.get(key)
+        if cur is None or a.percent > cur.percent or (a.percent == cur.percent and a.occurred_at < cur.occurred_at):
+            best[key] = a
+    return best
+
+
+def attempt_counts(attempts: Iterable[GameAttempt], client_map: dict[str, Game]) -> dict[tuple[str, str], int]:
+    counts: dict[tuple[str, str], int] = defaultdict(int)
+    for a in attempts:
+        game = client_map.get(a.client_id)
+        if game and not a.voided:
+            counts[(a.zetheta_sub, game.slug)] += 1
+    return counts

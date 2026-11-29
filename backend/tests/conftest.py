@@ -27,6 +27,11 @@ def _emit_begin(conn):
 def setup_db():
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
+    from app.services.games import seed_games
+
+    seed_session = sessionmaker(bind=engine)()
+    seed_games(seed_session)
+    seed_session.close()
     yield
     Base.metadata.drop_all(bind=engine)
 
@@ -63,7 +68,7 @@ def _make_authenticated_client(db, username: str, email: str, role: UserRole = N
 
     app.dependency_overrides[get_db] = override_get_db
     c = TestClient(app)
-    r = c.post("/api/auth/register", json={
+    r = c.post("/api/auth/register", json={"accept_terms": True, 
         "username": username,
         "email": email,
         "password": "Secret123!"

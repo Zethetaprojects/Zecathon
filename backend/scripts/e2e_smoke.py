@@ -50,7 +50,7 @@ FAKE_LLM_RESPONSE = {
 
 
 def _register_and_login(client: TestClient, username: str, email: str, password: str):
-    r = client.post("/api/auth/register", json={"username": username, "email": email, "password": password})
+    r = client.post("/api/auth/register", json={"accept_terms": True, "username": username, "email": email, "password": password})
     assert r.status_code == 201, r.text
     r = client.post("/api/auth/login", data={"username": username, "password": password})
     assert r.status_code == 200, r.text

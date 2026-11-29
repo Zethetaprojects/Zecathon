@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status, Request
@@ -52,6 +53,8 @@ def register(
 ):
     if not registration_open(db):
         raise HTTPException(status_code=403, detail="New registrations are currently closed")
+    if not payload.accept_terms:
+        raise HTTPException(status_code=400, detail="Please accept the Terms of Service and Privacy Policy")
     if db.query(User).filter((User.username == payload.username) | (User.email == payload.email)).first():
         raise HTTPException(status_code=400, detail="Username or email already registered")
     user = User(
@@ -59,6 +62,7 @@ def register(
         email=payload.email,
         hashed_password=get_password_hash(payload.password),
         role=payload.role,
+        accepted_terms_at=datetime.utcnow(),
     )
     db.add(user)
     db.commit()
@@ -75,6 +79,11 @@ def login(
 ):
     LOGIN_PER_ACCOUNT.hit(db, f"{_client_ip(request)}|{form_data.username.strip().lower()}")
     user = db.query(User).filter(User.username == form_data.username).first()
+    if user and not user.has_password:
+        raise HTTPException(
+            status_code=400,
+            detail="This account signs in with ZeTheta. Use \"Continue with ZeTheta\".",
+        )
     if not user or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(status_code=400, detail="Incorrect username or password")
     if not user.is_active:
@@ -85,6 +94,20 @@ def login(
 
 @router.get("/me", response_model=UserOut)
 def me(current_user: User = Depends(get_current_active_user)):
+    return current_user
+
+
+@router.post("/me/accept-terms", response_model=UserOut)
+def accept_terms(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Record that the user accepted the current Terms and Privacy Policy (ZeTheta
+    sign-ups and accounts created before the Terms existed are asked once)."""
+    if not current_user.accepted_terms_at:
+        current_user.accepted_terms_at = datetime.utcnow()
+        db.commit()
+        db.refresh(current_user)
     return current_user
 
 

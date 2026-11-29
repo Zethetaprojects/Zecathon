@@ -82,6 +82,7 @@ def _public_detail(db: Session, hackathon: Hackathon) -> HackathonPublicDetail:
                 "id", "name", "description", "start_date", "end_date", "duration_hours", "banner_path",
                 "submission_deadline", "partner_name", "partner_slug", "partner_number", "partner_logo_path",
                 "partner_website", "submission_guidelines", "one_statement_per_team", "max_team_members",
+                "game_scores_enabled", "game_slugs", "game_window_start", "game_window_end",
             )
         },
         **counts,

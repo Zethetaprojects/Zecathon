@@ -62,6 +62,13 @@ services:
       MAX_UPLOAD_SIZE: 20971520
       ACCESS_TOKEN_EXPIRE_MINUTES: 60
       DISABLE_API_DOCS: ${DISABLE_API_DOCS:-true}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      ZETHETA_ISSUER: ${ZETHETA_ISSUER:-}
+      ZETHETA_CLIENT_ID: ${ZETHETA_CLIENT_ID:-}
+      ZETHETA_CLIENT_SECRET: ${ZETHETA_CLIENT_SECRET:-}
+      ZETHETA_ROLE_MAP: ${ZETHETA_ROLE_MAP:-candidate:participant,employer:employer,college:organizer,admin:participant}
+      ZETHETA_RESULTS_WEBHOOK_SECRET: ${ZETHETA_RESULTS_WEBHOOK_SECRET:-}
+      ZETHETA_RESULTS_WEBHOOK_SECRET_PREVIOUS: ${ZETHETA_RESULTS_WEBHOOK_SECRET_PREVIOUS:-}
     volumes:
       - zecathon_uploads:/data/uploads
       - zecathon_logs:/app/logs
