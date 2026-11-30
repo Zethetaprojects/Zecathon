@@ -16,7 +16,7 @@ import LoadingScreen from '../components/LoadingScreen';
  */
 export default function PlayGame() {
   const { slug } = useParams<{ slug: string }>();
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const [game, setGame] = useState<Game | null | undefined>(undefined);
   const [error, setError] = useState('');
   const [linking, setLinking] = useState(false);
@@ -43,7 +43,7 @@ export default function PlayGame() {
     }
   };
 
-  if (game === undefined && !error) return <LoadingScreen message="Loading game…" />;
+  if ((game === undefined && !error) || loading) return <LoadingScreen message="Loading game…" />;
   if (game?.available && user?.zetheta_linked) return <LoadingScreen message={`Opening ${game.name}…`} />;
 
   return (
@@ -66,23 +66,38 @@ export default function PlayGame() {
           <>
             <h1 className="font-pixel text-lg text-white mb-3">{game.name}</h1>
             <p className="text-sm text-slate-300 mb-6 leading-relaxed">
-              Games use your ZeTheta login. Connect your ZeTheta account first so your score shows on your
-              Zeckathon profile.
+              {user
+                ? 'Connect your ZeTheta account so your score shows on your Zeckathon profile, or just play.'
+                : 'Play now, or log in first so your score is saved to your Zeckathon profile.'}
             </p>
             <div className="flex flex-wrap gap-3 justify-center mb-4">
-              <button type="button" className="neon-btn neon-btn-primary px-5 py-2" onClick={connect} disabled={linking}>
-                {linking ? 'Opening ZeTheta…' : 'Connect ZeTheta and play'}
-              </button>
-              {game.guest_url && (
-                <a href={game.guest_url} className="neon-btn px-5 py-2">Play as guest (score not saved)</a>
+              {game.guest_url ? (
+                <a href={game.guest_url} className="neon-btn neon-btn-primary px-5 py-2">Play as guest</a>
+              ) : (
+                <a href={game.play_url!} className="neon-btn neon-btn-primary px-5 py-2">Play (sign in on the game)</a>
+              )}
+              {user ? (
+                <button type="button" className="neon-btn px-5 py-2" onClick={connect} disabled={linking}>
+                  {linking ? 'Opening ZeTheta…' : 'Connect ZeTheta to save score'}
+                </button>
+              ) : (
+                <Link to={`/login?next=${encodeURIComponent(`/play/${game.slug}`)}`} className="neon-btn px-5 py-2">
+                  Log in to save score
+                </Link>
               )}
             </div>
-            {!game.guest_url && (
-              <p className="text-xs text-slate-500 mb-4">This game has no guest mode; it needs a ZeTheta sign-in.</p>
-            )}
+            <p className="text-xs text-slate-500 mb-4">
+              {game.guest_url
+                ? 'Guest scores stay on the game and are not saved to Zeckathon.'
+                : 'This game has no guest mode: it asks you to sign in with ZeTheta. Scores are saved to Zeckathon only when your account is connected.'}
+            </p>
           </>
         )}
-        <Link to="/profile" className="text-xs text-neon-cyan">← My game scores</Link>
+        {user ? (
+          <Link to="/profile" className="text-xs text-neon-cyan">← My game scores</Link>
+        ) : (
+          <Link to="/#games" className="text-xs text-neon-cyan">← All games</Link>
+        )}
       </div>
     </PageLayout>
   );

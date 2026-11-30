@@ -68,10 +68,11 @@ function App() {
                 <Route path="/terms" element={<TermsPage />} />
                 <Route path="/privacy" element={<PrivacyPage />} />
                 <Route path="/auth/zetheta/done" element={<ZethetaDone />} />
+                {/* Public: anyone can play as a guest; signed-in players can also save scores. */}
+                <Route path="/play/:slug" element={<PlayGame />} />
                 <Route element={<PrivateRoute />}>
                   <Route path="/dashboard" element={<Dashboard />} />
                   <Route path="/profile" element={<ProfilePage />} />
-                  <Route path="/play/:slug" element={<PlayGame />} />
                   <Route element={<PermissionRoute feature="view_api_docs" />}>
                     <Route path="/api-docs" element={<ApiDocsPage />} />
                   </Route>
