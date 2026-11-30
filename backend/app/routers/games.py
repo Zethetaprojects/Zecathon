@@ -35,12 +35,14 @@ class GameOut(BaseModel):
     description: Optional[str] = None
     skills: Optional[str] = None
     play_url: Optional[str] = None
+    guest_url: Optional[str] = None
     available: bool
 
     @classmethod
     def of(cls, g: Game) -> "GameOut":
         return cls(slug=g.slug, name=g.name, description=g.description, skills=g.skills,
-                   play_url=g.play_url, available=bool(g.play_url and g.is_active))
+                   play_url=g.play_url, guest_url=g.guest_url,
+                   available=bool(g.play_url and g.is_active))
 
 
 class GameAdminOut(GameOut):
@@ -55,17 +57,18 @@ class GameAdminUpdate(BaseModel):
     description: Optional[str] = Field(None, max_length=2000)
     skills: Optional[str] = Field(None, max_length=200)
     play_url: Optional[str] = Field(None, max_length=500)
+    guest_url: Optional[str] = Field(None, max_length=500)
     zetheta_client_id: Optional[str] = Field(None, max_length=200)
     is_active: Optional[bool] = None
     sort_order: Optional[int] = None
 
-    @field_validator("play_url")
+    @field_validator("play_url", "guest_url")
     @classmethod
     def https_url(cls, v: Optional[str]) -> Optional[str]:
         if v in (None, ""):
             return v
         if not (v.startswith("https://") or v.startswith("http://localhost") or v.startswith("http://127.0.0.1")):
-            raise ValueError("play_url must be an https:// address")
+            raise ValueError("must be an https:// address")
         return v
 
 
@@ -214,7 +217,7 @@ def admin_update_game(slug: str, payload: GameAdminUpdate, db: Session = Depends
     if not game:
         raise HTTPException(status_code=404, detail="Game not found")
     data = payload.model_dump(exclude_unset=True)
-    for field in ("play_url", "zetheta_client_id"):
+    for field in ("play_url", "guest_url", "zetheta_client_id"):
         if field in data and data[field] == "":
             data[field] = None
     for k, v in data.items():

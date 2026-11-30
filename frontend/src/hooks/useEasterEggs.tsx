@@ -195,7 +195,8 @@ export function EasterEggProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
-      <ConfettiBurst key={confettiKey} />
+      {/* Only after a trigger; 0 means none yet (it used to burst on every page load). */}
+      {confettiKey > 0 && <ConfettiBurst key={confettiKey} />}
     </EasterEggContext.Provider>
   );
 }

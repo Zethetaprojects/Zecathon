@@ -73,8 +73,13 @@ export default function PlayGame() {
               <button type="button" className="neon-btn neon-btn-primary px-5 py-2" onClick={connect} disabled={linking}>
                 {linking ? 'Opening ZeTheta…' : 'Connect ZeTheta and play'}
               </button>
-              <a href={game.play_url!} className="neon-btn px-5 py-2">Play without saving to Zeckathon</a>
+              {game.guest_url && (
+                <a href={game.guest_url} className="neon-btn px-5 py-2">Play as guest (score not saved)</a>
+              )}
             </div>
+            {!game.guest_url && (
+              <p className="text-xs text-slate-500 mb-4">This game has no guest mode; it needs a ZeTheta sign-in.</p>
+            )}
           </>
         )}
         <Link to="/profile" className="text-xs text-neon-cyan">← My game scores</Link>

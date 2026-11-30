@@ -411,6 +411,8 @@ class Game(Base):
     description = Column(Text, nullable=True)
     skills = Column(String, nullable=True)
     play_url = Column(String, nullable=True)  # None = not launched yet ("coming soon")
+    # Where "Play without saving" goes: the game's guest entry. None = the game has no guest mode.
+    guest_url = Column(String, nullable=True)
     zetheta_client_id = Column(String, nullable=True, unique=True, index=True)
     is_active = Column(Boolean, nullable=False, default=True)
     sort_order = Column(Integer, nullable=False, default=0)

@@ -279,6 +279,8 @@ export interface Game {
   description?: string | null;
   skills?: string | null;
   play_url?: string | null;
+  /** The game's guest entry; null = no guest mode. */
+  guest_url?: string | null;
   available: boolean;
 }
 

@@ -53,9 +53,17 @@ DEFAULT_PLAY_URLS = {
     "portfolio-tetris": "https://portfolio-tetris.zetheta.me",
 }
 
+# Each game's guest entry, for "Play without saving to Zeckathon". Prompt War Games and
+# Portfolio Tetris have no guest mode (they need a ZeTheta / school sign-in), so none.
+DEFAULT_GUEST_URLS = {
+    "bug-hunt-60": "https://bughunt-60.zetheta.me",            # plays without signing in
+    "spot-the-phish": "https://spot-the-phish.zetheta.me/auth/login",  # "Continue as Guest"
+    "escape-theta": "https://escaperoom.zetheta.me",           # opens on the Guest tab
+}
+
 
 def seed_games(db: Session) -> None:
-    """Insert missing catalogue games and fill empty play URLs. Never overwrites staff edits."""
+    """Insert missing catalogue games and fill empty play / guest URLs. Never overwrites staff edits."""
     existing = {g.slug: g for g in db.query(Game).all()}
     changed = False
     for order, (slug, name, skills, description) in enumerate(DEFAULT_GAMES):
@@ -66,6 +74,9 @@ def seed_games(db: Session) -> None:
             changed = True
         if not game.play_url and DEFAULT_PLAY_URLS.get(slug):
             game.play_url = DEFAULT_PLAY_URLS[slug]
+            changed = True
+        if not game.guest_url and DEFAULT_GUEST_URLS.get(slug):
+            game.guest_url = DEFAULT_GUEST_URLS[slug]
             changed = True
     if changed:
         db.commit()

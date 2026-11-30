@@ -391,3 +391,13 @@ def test_seed_fills_empty_play_urls_but_keeps_staff_edits(db):
     assert db.query(Game).filter_by(slug="bug-hunt-60").one().play_url == DEFAULT_PLAY_URLS["bug-hunt-60"]
     assert db.query(Game).filter_by(slug="portfolio-tetris").one().play_url == "https://staff-choice.example"
     assert db.query(Game).filter_by(slug="zone-in").one().play_url in (None, "")
+
+
+def test_guest_url_defaults_and_admin_edit(client, admin_client, db):
+    games = {g["slug"]: g for g in client.get("/api/games").json()}
+    assert games["spot-the-phish"]["guest_url"].endswith("/auth/login")
+    assert games["prompt-war-games"]["guest_url"] is None  # no guest mode
+    r = admin_client.put("/api/games/admin/games/prompt-war-games", json={"guest_url": "https://pwg.test/guest"})
+    assert r.status_code == 200 and r.json()["guest_url"] == "https://pwg.test/guest"
+    assert admin_client.put("/api/games/admin/games/prompt-war-games", json={"guest_url": "javascript:x"}).status_code == 422
+    assert admin_client.put("/api/games/admin/games/prompt-war-games", json={"guest_url": ""}).json()["guest_url"] is None

@@ -6,10 +6,10 @@ import PageLayout from '../components/PageLayout';
 import BackButton from '../components/BackButton';
 import LoadingScreen from '../components/LoadingScreen';
 
-type Draft = { play_url: string; zetheta_client_id: string; name: string; skills: string; description: string; is_active: boolean };
+type Draft = { play_url: string; guest_url: string; zetheta_client_id: string; name: string; skills: string; description: string; is_active: boolean };
 
 const draftOf = (g: GameAdmin): Draft => ({
-  play_url: g.play_url ?? '', zetheta_client_id: g.zetheta_client_id ?? '', name: g.name,
+  play_url: g.play_url ?? '', guest_url: g.guest_url ?? '', zetheta_client_id: g.zetheta_client_id ?? '', name: g.name,
   skills: g.skills ?? '', description: g.description ?? '', is_active: g.is_active,
 });
 
@@ -76,6 +76,9 @@ export default function AdminGames() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="text-xs text-slate-400">Play URL
                     <input className="w-full rounded px-3 py-2 neon-input mt-1" placeholder="https://…" value={d.play_url} onChange={(e) => set(g.slug, { play_url: e.target.value })} />
+                  </label>
+                  <label className="text-xs text-slate-400">Guest URL <span className="text-slate-500">("Play without saving"; empty = no guest mode)</span>
+                    <input className="w-full rounded px-3 py-2 neon-input mt-1" placeholder="https://…" value={d.guest_url} onChange={(e) => set(g.slug, { guest_url: e.target.value })} />
                   </label>
                   <label className="text-xs text-slate-400">ZeTheta client id
                     <input className="w-full rounded px-3 py-2 neon-input mt-1 font-mono" placeholder="zt_…" value={d.zetheta_client_id} onChange={(e) => set(g.slug, { zetheta_client_id: e.target.value })} />
