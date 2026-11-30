@@ -1,4 +1,7 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
+import PageLayout from './components/PageLayout';
+import LoadingScreen from './components/LoadingScreen';
 import { AuthProvider } from './hooks/useAuth';
 import { ConfirmProvider } from './hooks/useConfirm';
 import { MusicProvider } from './components/MusicProvider';
@@ -10,20 +13,7 @@ import TabAttention from './components/TabAttention';
 import LandingPage from './pages/LandingPage';
 import Login from './pages/Login';
 import Register from './pages/Register';
-import Dashboard from './pages/Dashboard';
-import Hackathons from './pages/Hackathons';
-import CreateHackathon from './pages/CreateHackathon';
-import HackathonDetail from './pages/HackathonDetail';
-import HackathonTeams from './pages/HackathonTeams';
-import EditHackathon from './pages/EditHackathon';
-import HackathonRounds from './pages/HackathonRounds';
-import Submit from './pages/Submit';
-import Leaderboard from './pages/Leaderboard';
-import PublicLeaderboard from './pages/PublicLeaderboard';
-import AdminDashboard from './pages/AdminDashboard';
-import SuperadminSettings from './pages/SuperadminSettings';
 import DocsPage from './pages/DocsPage';
-import ApiDocsPage from './pages/ApiDocsPage';
 import RubricsPage from './pages/RubricsPage';
 import SupportPage from './pages/SupportPage';
 import TermsPage from './pages/TermsPage';
@@ -31,19 +21,41 @@ import PrivacyPage from './pages/PrivacyPage';
 import PrivateRoute from './components/PrivateRoute';
 import PermissionRoute from './components/PermissionRoute';
 import SuperAdminRoute from './components/SuperAdminRoute';
-import ReportsPage from './pages/ReportsPage';
-import HackathonReportPage from './pages/HackathonReportPage';
-import TeamReportPage from './pages/TeamReportPage';
 
 import ZethetaDone from './pages/ZethetaDone';
-import ProfilePage from './pages/ProfilePage';
-import PlayGame from './pages/PlayGame';
-import AdminGames from './pages/AdminGames';
-import AdminSupport from './pages/AdminSupport';
-import AdminUserGames from './pages/AdminUserGames';
 import TermsGate from './components/TermsGate';
 import NotFound from './pages/NotFound';
 import RouteHead from './seo/RouteHead';
+
+// Signed-in screens load on demand, so the home page and other public pages
+// download only the code they need.
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Hackathons = lazy(() => import('./pages/Hackathons'));
+const CreateHackathon = lazy(() => import('./pages/CreateHackathon'));
+const HackathonDetail = lazy(() => import('./pages/HackathonDetail'));
+const HackathonTeams = lazy(() => import('./pages/HackathonTeams'));
+const EditHackathon = lazy(() => import('./pages/EditHackathon'));
+const HackathonRounds = lazy(() => import('./pages/HackathonRounds'));
+const Submit = lazy(() => import('./pages/Submit'));
+const Leaderboard = lazy(() => import('./pages/Leaderboard'));
+const PublicLeaderboard = lazy(() => import('./pages/PublicLeaderboard'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
+const SuperadminSettings = lazy(() => import('./pages/SuperadminSettings'));
+const ApiDocsPage = lazy(() => import('./pages/ApiDocsPage'));
+const ReportsPage = lazy(() => import('./pages/ReportsPage'));
+const HackathonReportPage = lazy(() => import('./pages/HackathonReportPage'));
+const TeamReportPage = lazy(() => import('./pages/TeamReportPage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const PlayGame = lazy(() => import('./pages/PlayGame'));
+const AdminGames = lazy(() => import('./pages/AdminGames'));
+const AdminSupport = lazy(() => import('./pages/AdminSupport'));
+const AdminUserGames = lazy(() => import('./pages/AdminUserGames'));
+
+const pageFallback = (
+  <PageLayout className="flex items-center justify-center">
+    <LoadingScreen message="Loading..." />
+  </PageLayout>
+);
 
 function App() {
   return (
@@ -57,6 +69,7 @@ function App() {
               <TabAttention />
               <RouteHead />
               <TermsGate />
+              <Suspense fallback={pageFallback}>
               <Routes>
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/login" element={<Login />} />
@@ -109,6 +122,7 @@ function App() {
                 </Route>
                 <Route path="*" element={<NotFound />} />
               </Routes>
+              </Suspense>
             </ConfirmProvider>
           </AuthProvider>
         </EasterEggProvider>
