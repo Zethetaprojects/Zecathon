@@ -102,7 +102,7 @@ export default function Footer() {
               <h4>Get started</h4>
               <Link to="/register">Create account</Link>
               <Link to="/login">Log in</Link>
-              <Link to="/docs">How it works</Link>
+              <Link to="/#games">Play a game</Link>
             </div>
           )}
           <div>
