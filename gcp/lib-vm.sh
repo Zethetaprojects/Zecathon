@@ -184,6 +184,34 @@ patch_nginx_caching() {
   fi
 }
 
+# Page routing (canonical host, prerendered pages, noindex, real 404s) lives in
+# gcp/nginx-site-routes.conf. Swap the site's old SPA catch-all for an include of it
+# once, keeping certbot/SSL edits; reload on every update so changes to it apply.
+patch_nginx_routes() {
+  local site="/etc/nginx/sites-available/zecathon"
+  local routes="${APP_DIR}/gcp/nginx-site-routes.conf"
+  [[ -f "$site" ]] || return 0
+  if ! grep -q "nginx-site-routes.conf" "$site"; then
+    cp "$site" "${site}.bak"
+    ROUTES="$routes" perl -0pi -e 's|\n([ \t]*)location / \{\s*try_files \$uri \$uri/ /index.html;\s*\}|\n$1include $ENV{ROUTES};|' "$site"
+    if ! grep -q "nginx-site-routes.conf" "$site"; then
+      mv "${site}.bak" "$site"
+      log_warn "nginx: could not find the SPA catch-all block; page routing not installed."
+      return 0
+    fi
+  fi
+  if nginx -t 2>/dev/null; then
+    systemctl reload nginx
+    log_ok "nginx: page routing (www redirect, prerendered pages, noindex, 404s) is active."
+  elif [[ -f "${site}.bak" ]]; then
+    mv "${site}.bak" "$site"
+    nginx -t 2>/dev/null && systemctl reload nginx
+    log_warn "nginx rejected the page routing; restored the previous site config."
+  else
+    log_warn "nginx config test failed; check: sudo nginx -t"
+  fi
+}
+
 # Behind Cloudflare, restore each visitor's real IP (needed for per-IP rate limits).
 install_cloudflare_realip() {
   local target="/etc/nginx/conf.d/cloudflare-realip.conf"

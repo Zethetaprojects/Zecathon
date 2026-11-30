@@ -39,6 +39,7 @@ MIGRATION_SPECS = {
         ("game_slugs", "JSON"),
         ("game_window_start", "TIMESTAMP"),
         ("game_window_end", "TIMESTAMP"),
+        ("updated_at", "TIMESTAMP"),
     ],
     "users": [
         ("zetheta_issuer", "VARCHAR"),

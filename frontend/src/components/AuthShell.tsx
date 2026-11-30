@@ -21,7 +21,7 @@ export default function AuthShell({ children }: { children: ReactNode }) {
                 <div className="au-ring"></div>
                 <div className="au-ring au-ring2"></div>
                 <div className="au-ring au-ring3"></div>
-                <img src="/zeckathon-emblem.png" alt="" />
+                <img src="/zeckathon-emblem.png" alt="Zeckathon emblem" />
               </div>
               <div className="au-copy">
                 <h2>One arena. Every online contest.</h2>
@@ -48,7 +48,7 @@ export function ZethetaButton({ nextPath, create = false }: { nextPath: string; 
   return (
     <>
       <button type="button" className="zk-sso" onClick={start}>
-        <img src="/zetheta-logo.png" alt="" />
+        <img src="/zetheta-logo.png" alt="Zetheta logo" />
         Continue with ZeTheta
       </button>
       <div className="zk-or">or</div>

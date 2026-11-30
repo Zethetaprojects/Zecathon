@@ -86,7 +86,7 @@ export default function Footer() {
             </Link>
             <p>
               Zetheta's arena for hackathons, ideathons and every online contest in between. Built for organisers,
-              judges, and participants.
+              judges, and participants. A platform by <a href="https://www.zetheta.com" target="_blank" rel="noopener">Zetheta Algorithms</a>.
             </p>
           </div>
           {user ? (
@@ -113,6 +113,9 @@ export default function Footer() {
           </div>
           <div>
             <h4>Connect</h4>
+            <a href="https://www.zetheta.com" target="_blank" rel="noopener">
+              Zetheta.com
+            </a>
             <a href="https://github.com" target="_blank" rel="noreferrer" data-egg-trigger="github-click" data-egg-message="GitHub star incoming! +25 XP" data-egg-color="cyan">
               GitHub
             </a>

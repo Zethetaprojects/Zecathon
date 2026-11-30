@@ -42,7 +42,7 @@ Results forwarding to Zeckathon:
 
 | Variable | Value |
 |---|---|
-| `RESULTS_WEBHOOK_URLS` | `https://zeckathon.com/api/games/results` |
+| `RESULTS_WEBHOOK_URLS` | `https://www.zeckathon.com/api/games/results` (the bare domain also works: `/api` is never redirected) |
 | `RESULTS_WEBHOOK_SECRET` | a random secret (`openssl rand -hex 32`); the same value goes into Zeckathon |
 | `CRON_SECRET` | another random secret; enables retries (the `webhook-cron` service calls the retry route every minute) |
 
@@ -52,9 +52,10 @@ Register Zeckathon as a client on the ZeTheta VM (server app, any account type):
 
 ```bash
 ./deploy/oauth-client.sh create --name "Zeckathon" \
+  --redirect https://www.zeckathon.com/api/auth/zetheta/callback \
   --redirect https://zeckathon.com/api/auth/zetheta/callback \
   --redirect http://localhost:5173/api/auth/zetheta/callback \
-  --logout-redirect https://zeckathon.com/ \
+  --logout-redirect https://www.zeckathon.com/ \
   --scopes "openid profile email"
 ```
 
@@ -63,7 +64,7 @@ It prints a `client_id` (`zt_…`) and, once only, a `client_secret` (`zts_…`)
 ### 2. Zeckathon (`/etc/zecathon/zecathon.env` on the VM, `backend/.env` locally)
 
 ```env
-PUBLIC_BASE_URL=https://zeckathon.com          # local dev through Vite: http://localhost:5173
+PUBLIC_BASE_URL=https://www.zeckathon.com      # the canonical host; local dev through Vite: http://localhost:5173
 ZETHETA_ISSUER=https://34.100.229.153.sslip.io  # ZeTheta issuer, no trailing slash
 ZETHETA_CLIENT_ID=zt_...
 ZETHETA_CLIENT_SECRET=zts_...

@@ -50,3 +50,4 @@ logs/
 # Validation artifacts
 _validate_flow.db
 _validate_uploads/
+frontend/dist-ssr/

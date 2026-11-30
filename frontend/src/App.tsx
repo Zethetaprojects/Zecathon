@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './hooks/useAuth';
 import { ConfirmProvider } from './hooks/useConfirm';
 import { MusicProvider } from './components/MusicProvider';
@@ -42,6 +42,8 @@ import AdminGames from './pages/AdminGames';
 import AdminSupport from './pages/AdminSupport';
 import AdminUserGames from './pages/AdminUserGames';
 import TermsGate from './components/TermsGate';
+import NotFound from './pages/NotFound';
+import RouteHead from './seo/RouteHead';
 
 function App() {
   return (
@@ -53,6 +55,7 @@ function App() {
               <EasterEggOverlay />
               <ConsoleEasterEgg />
               <TabAttention />
+              <RouteHead />
               <TermsGate />
               <Routes>
                 <Route path="/" element={<LandingPage />} />
@@ -104,7 +107,7 @@ function App() {
                   </Route>
                   <Route path="/hackathons/:hackathonId/submit/:teamId/:problemStatementId" element={<Submit />} />
                 </Route>
-                <Route path="*" element={<Navigate to="/" replace />} />
+                <Route path="*" element={<NotFound />} />
               </Routes>
             </ConfirmProvider>
           </AuthProvider>

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { setHead } from '../seo/head';
+import { OG_IMAGE, SITE_URL } from '../seo/pages';
 import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
 import { hackathonsApi, problemStatementsApi } from '../api/hackathons';
 import { submissionsApi } from '../api/teams';
@@ -412,6 +414,39 @@ export default function HackathonDetail() {
       if (h && !partner && h.partner_slug && h.partner_number) navigate(hackathonPath(h), { replace: true });
     });
   }, [id, partner, number, authLoading, user?.id]);
+
+  // Search engines: title, description, canonical URL and an Event in the structured data.
+  useEffect(() => {
+    if (!hackathon) return;
+    const path = hackathonPath(hackathon);
+    const plain = (hackathon.description || '').replace(/[#*_`>\[\]()]/g, '').replace(/\s+/g, ' ').trim();
+    const host = hackathon.partner_name ? ` by ${hackathon.partner_name}` : '';
+    const description = (plain || `${hackathon.name}${host}: an online contest on Zeckathon, the hackathon platform by Zetheta. See the problem statements, dates and how to register.`).slice(0, 158);
+    const image = hackathon.banner_path
+      ? new URL(hackathon.banner_path, SITE_URL).href
+      : undefined;
+    const zetheta = { '@id': `${SITE_URL}/#org` };
+    // The API sends UTC times without an offset; schema.org wants one.
+    const iso = (d: string) => (/[zZ]|[+-]\d\d:?\d\d$/.test(d) ? d : `${d}Z`);
+    const event = hackathon.start_date
+      ? [{
+          '@type': 'Event',
+          name: hackathon.name,
+          description,
+          startDate: iso(hackathon.start_date),
+          ...(hackathon.end_date ? { endDate: iso(hackathon.end_date) } : {}),
+          eventAttendanceMode: 'https://schema.org/OnlineEventAttendanceMode',
+          eventStatus: 'https://schema.org/EventScheduled',
+          location: { '@type': 'VirtualLocation', url: `${SITE_URL}${path}` },
+          url: `${SITE_URL}${path}`,
+          image: [image ?? OG_IMAGE],
+          organizer: hackathon.partner_name
+            ? [{ '@type': 'Organization', name: hackathon.partner_name, ...(hackathon.partner_website ? { url: hackathon.partner_website } : {}) }, zetheta]
+            : zetheta,
+        }]
+      : [];
+    setHead({ title: `${hackathon.name}${host} | Zeckathon`, description, path, image, jsonLd: event });
+  }, [hackathon?.id, hackathon?.name, hackathon?.description, hackathon?.start_date, hackathon?.end_date]);
 
   const myTeam = useMemo(
     () => hackathon?.teams?.find((t) => t.members?.some((m) => m.user_id === user?.id)),

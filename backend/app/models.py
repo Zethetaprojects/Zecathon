@@ -192,6 +192,7 @@ class Hackathon(Base):
     game_window_end = Column(DateTime, nullable=True)
     created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
     created_at = Column(DateTime, default=dt.datetime.utcnow)
+    updated_at = Column(DateTime, nullable=True, default=dt.datetime.utcnow, onupdate=dt.datetime.utcnow)
 
     owner = relationship("User")
     problem_statements = relationship("ProblemStatement", back_populates="hackathon", cascade="all, delete-orphan")

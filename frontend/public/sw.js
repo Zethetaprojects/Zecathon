@@ -38,8 +38,11 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(OFFLINE_URL, clone)).catch(() => {});
+          // Keep only a real page as the offline copy, never a 404 or an error.
+          if (response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(OFFLINE_URL, clone)).catch(() => {});
+          }
           return response;
         })
         .catch(() => caches.match(OFFLINE_URL))

@@ -28,6 +28,7 @@ install_unit
 patch_nginx_timeouts
 install_cloudflare_realip
 patch_nginx_caching
+patch_nginx_routes
 build_and_start
 
 echo

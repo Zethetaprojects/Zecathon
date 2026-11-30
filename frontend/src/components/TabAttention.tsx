@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 
-const DEFAULT_TITLE = 'Zeckathon – Hackathons by ZeTheta for tech and non-tech builders';
 
 const MESSAGES = [
   { icon: '👋', text: 'Come back, the arena misses you!' },
@@ -18,9 +17,10 @@ export default function TabAttention() {
   const indexRef = useRef(0);
   const intervalRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    document.title = DEFAULT_TITLE;
+  // The page's own title (set by RouteHead or the page), restored when the tab is visible again.
+  const savedTitle = useRef('');
 
+  useEffect(() => {
     const rotate = () => {
       const msg = MESSAGES[indexRef.current % MESSAGES.length];
       document.title = `${msg.icon} ${msg.text}`;
@@ -29,6 +29,7 @@ export default function TabAttention() {
 
     const handleVisibility = () => {
       if (document.hidden) {
+        savedTitle.current = document.title;
         rotate();
         intervalRef.current = window.setInterval(rotate, 2200);
       } else {
@@ -36,7 +37,7 @@ export default function TabAttention() {
           window.clearInterval(intervalRef.current);
           intervalRef.current = null;
         }
-        document.title = DEFAULT_TITLE;
+        if (savedTitle.current) document.title = savedTitle.current;
         indexRef.current = 0;
       }
     };
@@ -45,7 +46,7 @@ export default function TabAttention() {
     return () => {
       document.removeEventListener('visibilitychange', handleVisibility);
       if (intervalRef.current) window.clearInterval(intervalRef.current);
-      document.title = DEFAULT_TITLE;
+      if (document.hidden && savedTitle.current) document.title = savedTitle.current;
     };
   }, []);
 

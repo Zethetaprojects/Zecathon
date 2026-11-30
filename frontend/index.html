@@ -2,34 +2,23 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/zeckathon-emblem.png" />
-    <link rel="apple-touch-icon" href="/ZeTheta%20Logo.png" />
-    <link rel="manifest" href="/manifest.json" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#05060b" />
-    <meta name="background-color" content="#05060b" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <title>Zeckathon – Hackathons by ZeTheta for tech and non-tech builders</title>
-    <meta name="description" content="Zeckathon is ZeTheta's hackathon platform: join tech and non-tech hackathons, form teams, submit projects, get AI-assisted evaluation and play skill games that count toward your score." />
-    <meta name="robots" content="index, follow" />
-    <link rel="canonical" href="https://zeckathon.com/" />
+    <!-- seo:head (scripts/prerender.mjs writes each page's tags here; this copy is the app shell's) -->
+    <title>Zeckathon | Hackathon Platform by Zetheta</title>
+    <meta name="description" content="Zeckathon by Zetheta hosts online hackathons, ideathons, datathons and pitch contests for tech and non-tech builders, with AI-assisted, judge-reviewed scoring." />
+    <meta name="robots" content="noindex, nofollow" />
+    <!-- /seo:head -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Zeckathon" />
-    <meta property="og:url" content="https://zeckathon.com/" />
-    <meta property="og:title" content="Zeckathon – Hackathons by ZeTheta" />
-    <meta property="og:description" content="Join tech and non-tech hackathons, form teams, submit projects and play skill games on Zeckathon, ZeTheta's hackathon platform." />
-    <meta property="og:image" content="https://zeckathon.com/zeckathon-emblem.png" />
-    <meta name="twitter:card" content="summary" />
-    <meta name="twitter:title" content="Zeckathon – Hackathons by ZeTheta" />
-    <meta name="twitter:description" content="Join tech and non-tech hackathons, form teams, submit projects and play skill games on Zeckathon." />
-    <meta name="twitter:image" content="https://zeckathon.com/zeckathon-emblem.png" />
-    <script type="application/ld+json">
-      {"@context":"https://schema.org","@graph":[
-        {"@type":"WebSite","@id":"https://zeckathon.com/#website","name":"Zeckathon","alternateName":"Zeckathon by ZeTheta","url":"https://zeckathon.com/","publisher":{"@id":"https://zeckathon.com/#org"}},
-        {"@type":"Organization","@id":"https://zeckathon.com/#org","name":"ZeTheta","url":"https://zeckathon.com/","logo":"https://zeckathon.com/zeckathon-emblem.png"}
-      ]}
-    </script>
+    <meta property="og:locale" content="en_IN" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#05060b" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <script>
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
@@ -39,16 +28,8 @@
     </script>
   </head>
   <body>
-    <noscript>
-      <div style="min-height:100vh;background:#05060b;color:#cbd5e1;font-family:sans-serif;padding:2rem;max-width:720px;margin:0 auto;">
-        <h1 style="color:#ffd21f;">Zeckathon – Hackathons by ZeTheta</h1>
-        <p>Zeckathon is ZeTheta's hackathon platform for tech and non-tech builders. Join hackathons, form teams, submit projects, get AI-assisted evaluation against published rubrics, and play skill games whose scores count toward hackathons.</p>
-        <p><a href="/register" style="color:#ffd21f;">Register</a> · <a href="/login" style="color:#ffd21f;">Log in</a> · <a href="/docs" style="color:#ffd21f;">How it works</a> · <a href="/rubrics" style="color:#ffd21f;">Rubrics</a> · <a href="/support" style="color:#ffd21f;">Support</a></p>
-        <p>Please enable JavaScript to use the full platform.</p>
-      </div>
-    </noscript>
-    <div id="root">
-      <!-- First-load splash; React replaces it as soon as the app renders. -->
+    <div id="root"><!-- app-html -->
+      <!-- First-load splash for app pages; prerendered pages replace it with their real content. -->
       <style>
         .zk-boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#05060b}
         .zk-boot div{perspective:600px;filter:drop-shadow(0 0 18px rgba(255,210,31,.35))}
@@ -56,8 +37,13 @@
         @keyframes zk-boot-flip{50%{transform:rotateY(180deg)}100%{transform:rotateY(360deg)}}
         @media (prefers-reduced-motion:reduce){.zk-boot img{animation:none}}
       </style>
-      <div class="zk-boot" aria-label="Loading Zeckathon"><div><img src="/zeckathon-emblem.png" alt="" /></div></div>
-    </div>
+      <div class="zk-boot" role="status" aria-label="Loading Zeckathon"><div><img src="/zeckathon-emblem.png" alt="Zeckathon emblem" /></div></div>
+      <noscript>
+        <div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#05060b;color:#cbd5e1;font-family:sans-serif;padding:2rem;text-align:center;">
+          <p>This part of Zeckathon needs JavaScript. <a href="/" style="color:#ffd21f;">Go to the home page</a>.</p>
+        </div>
+      </noscript>
+    <!-- /app-html --></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

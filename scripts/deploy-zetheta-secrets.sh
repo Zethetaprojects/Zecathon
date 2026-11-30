@@ -20,7 +20,7 @@ set -euo pipefail
 PROJECT="${PROJECT:-promptwars-497703}"
 ZT_VM="${ZT_VM:-zetheta-v2}";   ZT_ZONE="${ZT_ZONE:-asia-south1-c}"
 ZK_VM="${ZK_VM:-zecathon}";     ZK_ZONE="${ZK_ZONE:-asia-south1-a}"
-ZECKATHON_URL="${ZECKATHON_URL:-https://zeckathon.com}"
+ZECKATHON_URL="${ZECKATHON_URL:-https://www.zeckathon.com}"
 LOCAL_ENV="${LOCAL_ENV:-$HOME/Zetheta-new-website/web/.env.local}"
 
 say() { printf '\n\033[1;34m==>\033[0m %s\n' "$*"; }
@@ -98,6 +98,7 @@ echo "ZT_WEBHOOK_SECRET=\$(get_kv RESULTS_WEBHOOK_SECRET)"
 if ! "\${COMPOSE[@]}" npx tsx scripts/oauth-client.ts list 2>/dev/null | grep -qE " Zeckathon\$"; then
   "\${COMPOSE[@]}" npx tsx scripts/oauth-client.ts create --name "Zeckathon" \
     --redirect "$ZECKATHON_URL/api/auth/zetheta/callback" \
+    --redirect "https://zeckathon.com/api/auth/zetheta/callback" \
     --redirect "http://localhost:5173/api/auth/zetheta/callback" \
     --logout-redirect "$ZECKATHON_URL/" --scopes "openid profile email" \
   | awk '/client_id/ {print "ZT_CLIENT_ID=" \$2} /client_secret/ {print "ZT_CLIENT_SECRET=" \$2}'

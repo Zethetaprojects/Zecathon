@@ -8,7 +8,7 @@ export default function LoadingScreen({ message = 'Loading...', className = '' }
   return (
     <div className={`zk-loader ${className}`} role="status" aria-live="polite">
       <div className="zk-loader-stage">
-        <img src="/zeckathon-emblem.png" alt="" className="zk-loader-logo" />
+        <img src="/zeckathon-emblem.png" alt="Zeckathon emblem" className="zk-loader-logo" />
       </div>
       <p className="zk-loader-text">{message}</p>
     </div>

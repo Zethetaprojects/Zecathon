@@ -1,27 +1,37 @@
 {
-  "name": "ZECKATHON - Hackathon Evaluation Platform",
-  "short_name": "ZECKATHON",
+  "name": "Zeckathon by Zetheta",
+  "short_name": "Zeckathon",
   "id": "/",
-  "description": "AI-powered evaluation platform for tech and non-tech hackathons.",
+  "description": "Online hackathons, ideathons and other contests for tech and non-tech builders, with AI-assisted, judge-reviewed scoring.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#0a0e27",
-  "theme_color": "#0a0e27",
+  "background_color": "#05060b",
+  "theme_color": "#05060b",
   "orientation": "portrait-primary",
-  "categories": ["education", "productivity", "utilities"],
+  "categories": [
+    "education",
+    "productivity",
+    "utilities"
+  ],
   "icons": [
     {
-      "src": "/ZeTheta%20Logo.png",
+      "src": "/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "/ZeTheta%20Logo.png",
+      "src": "/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
     }
   ]
 }

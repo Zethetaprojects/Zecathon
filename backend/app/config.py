@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     # ZeTheta redirect URI and to send users back to the app after signing in.
     # Empty in development = derive it from the incoming request.
     public_base_url: str = ""
+    # Canonical public address used in sitemaps (search engines index this host).
+    site_url: str = "https://www.zeckathon.com"
 
     # "Sign in with ZeTheta" (OpenID Connect). Empty client id = button disabled.
     zetheta_issuer: str = ""  # e.g. https://34.100.229.153.sslip.io (no trailing slash)
