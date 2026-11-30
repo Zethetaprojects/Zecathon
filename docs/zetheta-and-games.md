@@ -26,6 +26,8 @@ Scores: game ──► ZeTheta Results API ──► signed webhook ──► Ze
 
 ## Setup, step by step
 
+**Shortcut:** put the Google / LinkedIn / GitHub login values in `~/Zetheta-new-website/web/.env.local`, then run `bash scripts/deploy-zetheta-secrets.sh` from this repo on a machine with `gcloud` access. It does steps 1 and 2 below on both VMs (secrets, webhook table, Zeckathon client registration, redeploys) and is safe to re-run.
+
 ### 1. ZeTheta website (`Zetheta-new-website/deploy/.env` on its VM)
 
 Social login (see `Zetheta-new-website/docs/integration/social-login.md` for each console):
