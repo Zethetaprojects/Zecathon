@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /reports
+Disallow: /auth/
+
+Sitemap: https://zeckathon.com/sitemap.xml
