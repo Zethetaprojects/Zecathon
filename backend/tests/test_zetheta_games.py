@@ -79,7 +79,8 @@ def _sign_in(client, zetheta, claims):
 
 # ---------- sign-in ----------
 
-def test_config_reports_disabled_without_settings(client):
+def test_config_reports_disabled_without_settings(client, monkeypatch):
+    monkeypatch.setattr(settings, "zetheta_client_id", "")
     assert client.get("/api/auth/zetheta/config").json() == {"enabled": False}
     r = client.get("/api/auth/zetheta/start", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].startswith("/login?error=")
@@ -260,7 +261,8 @@ def test_webhook_signature_and_duplicates(client, db, zetheta):
     assert db.query(GameAttempt).count() == 1
 
 
-def test_webhook_disabled_without_secret(client):
+def test_webhook_disabled_without_secret(client, monkeypatch):
+    monkeypatch.setattr(settings, "zetheta_results_webhook_secret", "")
     assert _post_result(client, _result("r1", "s", "c", 1)).status_code == 404
 
 
@@ -375,3 +377,17 @@ def test_employer_default_permissions(client, db):
     assert has_permission(u, "view_leaderboard", db)
     assert not has_permission(u, "create_hackathon", db)
     assert not has_permission(u, "submit_project", db)
+
+
+def test_seed_fills_empty_play_urls_but_keeps_staff_edits(db):
+    from app.models import Game
+    from app.services.games import DEFAULT_PLAY_URLS, seed_games
+
+    edited = db.query(Game).filter_by(slug="portfolio-tetris").one()
+    edited.play_url = "https://staff-choice.example"
+    db.query(Game).filter_by(slug="bug-hunt-60").one().play_url = None
+    db.commit()
+    seed_games(db)
+    assert db.query(Game).filter_by(slug="bug-hunt-60").one().play_url == DEFAULT_PLAY_URLS["bug-hunt-60"]
+    assert db.query(Game).filter_by(slug="portfolio-tetris").one().play_url == "https://staff-choice.example"
+    assert db.query(Game).filter_by(slug="zone-in").one().play_url in (None, "")

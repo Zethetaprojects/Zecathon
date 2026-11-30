@@ -43,15 +43,31 @@ DEFAULT_GAMES = [
 ]
 
 
+# Live game sites. Used only to fill a game's play URL while it is empty, so a URL
+# staff set in Admin -> Games always wins.
+DEFAULT_PLAY_URLS = {
+    "bug-hunt-60": "https://bughunt-60.zetheta.me",
+    "spot-the-phish": "https://spot-the-phish.zetheta.me",
+    "prompt-war-games": "https://pwg.zetheta.me",
+    "escape-theta": "https://escaperoom.zetheta.me",
+    "portfolio-tetris": "https://portfolio-tetris.zetheta.me",
+}
+
+
 def seed_games(db: Session) -> None:
-    """Insert any catalogue games that are missing. Never overwrites staff edits."""
-    existing = {slug for (slug,) in db.query(Game.slug).all()}
-    added = False
+    """Insert missing catalogue games and fill empty play URLs. Never overwrites staff edits."""
+    existing = {g.slug: g for g in db.query(Game).all()}
+    changed = False
     for order, (slug, name, skills, description) in enumerate(DEFAULT_GAMES):
-        if slug not in existing:
-            db.add(Game(slug=slug, name=name, skills=skills, description=description, sort_order=order))
-            added = True
-    if added:
+        game = existing.get(slug)
+        if game is None:
+            game = Game(slug=slug, name=name, skills=skills, description=description, sort_order=order)
+            db.add(game)
+            changed = True
+        if not game.play_url and DEFAULT_PLAY_URLS.get(slug):
+            game.play_url = DEFAULT_PLAY_URLS[slug]
+            changed = True
+    if changed:
         db.commit()
 
 

@@ -38,7 +38,9 @@ for k in "${KEYS[@]}"; do
 done
 [[ -n "$payload" ]] || die "No social login values in $LOCAL_ENV"
 
-ssh_vm() { gcloud compute ssh "$1" --project "$PROJECT" --zone "$2" --quiet --command "sudo bash -s"; }
+SSH_USER="${SSH_USER:-$USER}"
+SSH_KEY="${SSH_KEY:-$HOME/.ssh/zetheta_vm_deploy}"   # passphrase-free key added to both VMs
+ssh_vm() { gcloud compute ssh "$SSH_USER@$1" --project "$PROJECT" --zone "$2" --quiet --ssh-key-file "$SSH_KEY" --command "sudo bash -s"; }
 
 # ---------------------------------------------------------------- ZeTheta VM
 say "ZeTheta ($ZT_VM): secrets, redeploy, webhook table, Zeckathon client"
