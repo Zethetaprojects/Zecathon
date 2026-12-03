@@ -33,6 +33,7 @@ MIGRATION_SPECS = {
         ("hackathon_id", "INTEGER"),
         ("round_number", "INTEGER"),
         ("data", "JSON"),
+        ("zetheta_exported_at", "TIMESTAMP"),
     ],
     "hackathons": [
         ("rubric", "JSON"),

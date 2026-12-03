@@ -290,3 +290,49 @@ def test_game_with_events_api_gets_round_created_and_scores_from_facets(db, auth
     auth_client.put(f"/api/hackathons/{hid}/rounds/1", json={"submission_deadline": _iso(datetime.utcnow() + timedelta(days=3))})
     fake.fail = True
     assert launch().status_code == 503
+
+
+def test_launched_results_are_copied_to_the_players_zetheta_account(db, auth_client, admin_client, participant_client, monkeypatch):
+    import httpx
+    from app.config import settings
+    from app.services import zetheta_export
+    sent, answer = [], {"status": 201}
+
+    def fake_post(url, json=None, timeout=None, auth=None):
+        sent.append((url, json, auth))
+        if answer["status"] is None:
+            raise httpx.ConnectError("down")
+        return httpx.Response(answer["status"], json={}, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(zetheta_export.httpx, "post", fake_post)
+    for k, v in {"zetheta_issuer": "https://zt.example", "zetheta_client_id": "zt_zeck", "zetheta_client_secret": "zts_x"}.items():
+        monkeypatch.setattr(settings, k, v)
+    game, key = _launchable(db, admin_client)  # its ZeTheta client id is zt_escape
+    hid, ps_id, (t1,) = _setup(auth_client, participant_client)
+    auth_client.put(f"/api/hackathons/{hid}/rounds/1", json={"kind": "game", "game_slugs": ["escape-theta"]})
+    lid = participant_client.post("/api/games/launch", json={"hackathon_id": hid, "round": 1, "game": "escape-theta"}).json()["launch_id"]
+    rid = participant_client.post("/api/games/round-results", headers={"Authorization": f"Bearer {key}"}, json={
+        "launchId": lid, "score": 6, "maxScore": 10, "durationSeconds": 200, "data": {"facets": {"x": {"score": 1, "scale": "raw"}}}}).json()["id"]
+    attempt = db.get(GameAttempt, rid)
+
+    # Not linked to ZeTheta: nothing is sent, it waits.
+    assert zetheta_export.export_attempt(db, attempt) == "waiting" and sent == []
+    user = db.get(User, attempt.user_id)
+    user.zetheta_sub = "4f1c2d3e-0000-4000-8000-000000000001"
+    db.commit()
+
+    # ZeTheta down: kept for later.
+    answer["status"] = None
+    assert zetheta_export.export_pending(db, user_id=user.id) == 0 and attempt.zetheta_exported_at is None
+    answer["status"] = 201
+    assert zetheta_export.export_pending(db, user_id=user.id) == 1
+    url, body, auth = sent[-1]
+    assert url == "https://zt.example/api/v1/results/import" and auth == ("zt_zeck", "zts_x")
+    assert body["sub"] == user.zetheta_sub and body["game"] == "zt_escape"
+    r = body["result"]
+    assert (r["score"], r["maxScore"], r["durationSeconds"], r["completed"]) == (6, 10, 200, True)
+    assert r["externalId"] == attempt.zetheta_result_id and r["occurredAt"].endswith("Z")
+    assert r["activity"].startswith("Escape Theta — ") and "Round 1" in r["activity"]
+    assert r["data"]["round"] == 1 and r["data"]["team"]["id"] == t1 and r["data"]["facets"]["x"]["score"] == 1
+    # Sent once only.
+    assert zetheta_export.export_pending(db, user_id=user.id) == 0 and len(sent) == 2

@@ -13,7 +13,7 @@ import math
 import secrets
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -23,6 +23,7 @@ from app.database import get_db
 from app.models import Game, GameAttempt, GameLaunch, Hackathon, Team, TeamMember, User
 from app.services import game_launch as svc
 from app.services.game_events import GameEventError, ensure_event, facet_percent
+from app.services import zetheta_export
 from app.services.games import launch_client_id, parse_time
 from app.services.rounds import game_status, game_window, get_round, round_name
 
@@ -105,8 +106,8 @@ class RoundResultIn(BaseModel):
 
 
 @router.post("/round-results")
-def report_round_result(payload: RoundResultIn, response: Response, db: Session = Depends(get_db),
-                        authorization: Optional[str] = Header(None)):
+def report_round_result(payload: RoundResultIn, response: Response, background: BackgroundTasks,
+                        db: Session = Depends(get_db), authorization: Optional[str] = Header(None)):
     key = authorization[7:].strip() if authorization and authorization.lower().startswith("bearer ") else None
     game = svc.game_for_api_key(db, key)
     if not game:
@@ -155,6 +156,8 @@ def report_round_result(payload: RoundResultIn, response: Response, db: Session 
         response.status_code = 200
         return {"status": "duplicate"}
     response.status_code = 201
+    # Also keep it on the player's ZeTheta account, without making the game wait.
+    background.add_task(zetheta_export.run_in_background, attempt_id=attempt.id)
     log.info("Round result: game=%s launch=%s score=%s/%s", game.slug, launch.id, score, max_score)
     return {"status": "recorded", "id": attempt.id}
 

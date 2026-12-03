@@ -14,7 +14,7 @@ import re
 import secrets
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from jose import JWTError, jwt
 from pydantic import BaseModel
@@ -24,7 +24,7 @@ from app.auth import RateLimiter, _client_ip, create_access_token, get_current_a
 from app.config import settings
 from app.database import get_db
 from app.models import LoginCode, User, UserRole
-from app.services import zetheta_oidc
+from app.services import zetheta_export, zetheta_oidc
 from app.services.zetheta_oidc import ZethetaError
 
 router = APIRouter()
@@ -210,6 +210,7 @@ def _resolve_user(db: Session, claims: dict, link_user_id: int | None) -> User:
 @router.get("/callback")
 def callback(
     request: Request,
+    background: BackgroundTasks,
     code: str | None = None,
     state: str | None = None,
     error: str | None = None,
@@ -245,6 +246,8 @@ def callback(
     except ZethetaError as exc:
         db.rollback()
         return _fail(cookie, str(exc))
+    # Hackathon game results played before linking ZeTheta now go to the ZeTheta account.
+    background.add_task(zetheta_export.run_in_background, user_id=user.id)
 
     if cookie.get("link"):
         response = RedirectResponse("/profile?linked=1", 303)

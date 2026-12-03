@@ -474,6 +474,9 @@ class GameAttempt(Base):
     hackathon_id = Column(Integer, nullable=True, index=True)
     round_number = Column(Integer, nullable=True)
     data = Column(JSON, nullable=True)  # extra detail the game sent (facets etc.)
+    # When a launched result was copied to the player's ZeTheta account (None = not yet:
+    # the player hasn't linked ZeTheta, or ZeTheta couldn't be reached).
+    zetheta_exported_at = Column(DateTime, nullable=True)
 
     @property
     def percent(self) -> float | None:
