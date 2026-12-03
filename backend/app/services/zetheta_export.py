@@ -39,15 +39,18 @@ def _body(db: Session, attempt: GameAttempt, user: User) -> dict:
     team = db.get(Team, launch.team_id) if launch and launch.team_id else None
     where = f"{hackathon.name} · Round {attempt.round_number}" if hackathon else "Zeckathon"
     name = game.name if game else (attempt.client_name or "Game")
-    data = {
-        "source": "zeckathon",
-        "hackathon": {"id": attempt.hackathon_id, "name": hackathon.name if hackathon else None},
+    # data.competition marks a competition attempt on ZeTheta (practice results have none).
+    competition = {
+        "platform": "zeckathon",
+        "hackathonId": attempt.hackathon_id,
+        "name": hackathon.name if hackathon else None,
         "round": attempt.round_number,
         "team": {"id": team.id, "name": team.name} if team else None,
-        **{k: v for k, v in (attempt.data or {}).items() if k not in ("source", "hackathon", "round", "team")},
     }
+    data = {"source": "zeckathon", "competition": competition,
+            **{k: v for k, v in (attempt.data or {}).items() if k not in ("source", "competition")}}
     if len(json.dumps(data)) > DATA_MAX_BYTES:  # ZeTheta keeps at most 10 KB per result
-        data = {k: data[k] for k in ("source", "hackathon", "round", "team")}
+        data = {"source": "zeckathon", "competition": competition}
     result = {
         "activity": f"{name} — {where}"[:100],
         "completed": bool(attempt.completed),

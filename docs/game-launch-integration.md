@@ -139,6 +139,8 @@ If the call fails because of a network error or a 5xx, **retry with the same bod
 
 **Scores that aren't final yet.** If your headline `score` isn't ready, send it as 0 and put per-skill results in `data.facets`, each as `{"score": 0.8, "scale": "ratio"}` (0 to 1). Zeckathon can then score the round from the facets it is set to use: their average, as a percent. Facets with another `scale` are kept but not used. The score you reported is kept with the result.
 
+**Practice play goes to Zetheta.** When your game is played on its own (not launched from Zeckathon), send the same body to Zetheta instead: `POST https://zetheta.online/api/v1/games/results`. Use your game's Zetheta client secret as the Bearer key, and send `"sub": "<the player's Zetheta id>"` in place of a Zeckathon launch. `launchId` can be your own run id. See Zetheta's `docs/integration/game-results-api.md`. Competition plays (`sub` starting with `zk:`) go only to Zeckathon, which copies them to the player's Zetheta account marked as competition attempts. Practice results never count in a Zeckathon round.
+
 ## 5. How Zeckathon scores the round
 
 You don't need to implement any of this; it is here so you know what the score is used for.

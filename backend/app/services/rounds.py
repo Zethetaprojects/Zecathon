@@ -133,12 +133,18 @@ def game_round_scores(db: Session, hackathon, number: int, round_row: HackathonR
         return []
     start, end = game_window(hackathon, number, round_row)
     teams = round_teams(db, hackathon, number, round_row)
+    # Games played from Zeckathon's Play button count only through their launches: the same
+    # game played on its own (practice, reported via ZeTheta) never counts in a competition.
+    launch_only = {cid for (cid,) in db.query(Game.zetheta_client_id).filter(
+        Game.slug.in_(slugs), Game.launch_url.isnot(None), Game.zetheta_client_id.isnot(None))}
 
     def include(a) -> bool:
         if a.hackathon_id is not None:
             # Launched from Zeckathon: counts only in its own round. Launching is only possible
             # while the round is live, so a game finished just after the deadline still counts.
             return a.hackathon_id == hackathon.id and a.round_number == number
+        if a.client_id in launch_only:
+            return False
         # Forwarded by ZeTheta: counts when it happened inside the round's window.
         return (start is None or a.occurred_at >= start) and (end is None or a.occurred_at <= end)
 

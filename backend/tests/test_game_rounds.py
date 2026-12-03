@@ -333,7 +333,9 @@ def test_launched_results_are_copied_to_the_players_zetheta_account(db, auth_cli
     assert (r["score"], r["maxScore"], r["durationSeconds"], r["completed"]) == (6, 10, 200, True)
     assert r["externalId"] == attempt.zetheta_result_id and r["occurredAt"].endswith("Z")
     assert r["activity"].startswith("Escape Theta — ") and "Round 1" in r["activity"]
-    assert r["data"]["round"] == 1 and r["data"]["team"]["id"] == t1 and r["data"]["facets"]["x"]["score"] == 1
+    comp = r["data"]["competition"]
+    assert comp["platform"] == "zeckathon" and comp["round"] == 1 and comp["team"]["id"] == t1 and comp["hackathonId"] == hid
+    assert r["data"]["facets"]["x"]["score"] == 1
     # Sent once only.
     assert zetheta_export.export_pending(db, user_id=user.id) == 0 and len(sent) == 2
 
@@ -352,3 +354,17 @@ def test_players_see_how_each_game_is_scored(db, auth_client, admin_client, part
     admin_client.put("/api/games/admin/games/escape-theta", json={"score_facets": [], "scoring_note": ""})
     listed = {g["slug"]: g for g in participant_client.get("/api/games").json()}
     assert listed["escape-theta"]["scoring"] == {"method": "score", "facets": [], "note": None}
+
+
+def test_practice_results_of_a_launchable_game_never_count_in_a_round(db, auth_client, admin_client, participant_client):
+    game, key = _launchable(db, admin_client)  # ZeTheta client id zt_escape
+    hid, ps_id, (t1,) = _setup(auth_client, participant_client)
+    auth_client.put(f"/api/hackathons/{hid}/rounds/1", json={"kind": "game", "game_slugs": ["escape-theta"]})
+    _link(db, "participant", "zt-sub-p")
+    # Played on its own during the round (reported by ZeTheta): practice, not the competition.
+    _attempt(db, "zt-sub-p", 95, datetime.utcnow())
+    assert auth_client.get(f"/api/leaderboard/{hid}?round=1").json() == []
+    lid = participant_client.post("/api/games/launch", json={"hackathon_id": hid, "round": 1, "game": "escape-theta"}).json()["launch_id"]
+    participant_client.post("/api/games/round-results", json={"launchId": lid, "score": 4, "maxScore": 10},
+                            headers={"Authorization": f"Bearer {key}"})
+    assert [e["total_score"] for e in auth_client.get(f"/api/leaderboard/{hid}?round=1").json()] == [400]

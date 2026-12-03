@@ -80,6 +80,9 @@ export default function PlayerGamesView({ data, canPlay, onVoid }: Props) {
                   <td className="px-4 py-2 text-slate-200">
                     {a.game_name || a.activity}
                     {a.game_name && a.activity !== a.game_name && <span className="block text-[11px] text-slate-500">{a.activity}</span>}
+                    <span className={`block text-[11px] ${a.competition ? 'text-neon-purple' : 'text-slate-500'}`}>
+                      {a.competition ? `Competition: ${a.competition}` : 'Practice'}
+                    </span>
                   </td>
                   <td className="px-4 py-2 text-slate-200">{formatScore(a)}</td>
                   <td className="px-4 py-2 text-slate-200">{a.percent != null ? `${Math.round(a.percent)}%` : '—'}</td>

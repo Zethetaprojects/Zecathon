@@ -108,6 +108,8 @@ class AttemptOut(BaseModel):
     occurred_at: dt.datetime
     voided: bool
     void_reason: Optional[str] = None
+    # "IIT Patna Hackathon · Round 1" for a competition attempt; None = practice.
+    competition: Optional[str] = None
 
 
 class GameSummary(BaseModel):
@@ -175,13 +177,22 @@ def _require_staff(user: User = Depends(get_current_active_user)) -> User:
     return user
 
 
-def _attempt_out(a: GameAttempt, client_map: dict[str, Game]) -> AttemptOut:
+def _competition(db: Session, a: GameAttempt, names: dict[int, str] | None = None) -> Optional[str]:
+    if a.hackathon_id is None:
+        return None
+    if names is None or a.hackathon_id not in names:
+        h = db.get(Hackathon, a.hackathon_id)
+        names = {**(names or {}), a.hackathon_id: h.name if h else "Hackathon"}
+    return f"{names[a.hackathon_id]} · Round {a.round_number}"
+
+
+def _attempt_out(a: GameAttempt, client_map: dict[str, Game], competition: Optional[str] = None) -> AttemptOut:
     g = client_map.get(a.client_id)
     return AttemptOut(
         id=a.id, game_slug=g.slug if g else None, game_name=g.name if g else (a.client_name or None),
         activity=a.activity, score=a.score, max_score=a.max_score, percent=a.percent, passed=a.passed,
         completed=a.completed, duration_seconds=a.duration_seconds, occurred_at=a.occurred_at,
-        voided=a.voided, void_reason=a.void_reason,
+        voided=a.voided, void_reason=a.void_reason, competition=competition,
     )
 
 
@@ -190,6 +201,8 @@ def _player_games(db: Session, user: User) -> PlayerGamesOut:
     client_map = svc.games_by_client(db)
     ids = svc.player_ids(user)
     attempts = svc.attempts_for(db, ids)
+    hids = {a.hackathon_id for a in attempts if a.hackathon_id is not None}
+    names = {h.id: h.name for h in db.query(Hackathon).filter(Hackathon.id.in_(hids))} if hids else {}
     best = svc.best_by_game(attempts, client_map)
     counts = svc.attempt_counts(attempts, client_map)
     summaries = []
@@ -198,11 +211,11 @@ def _player_games(db: Session, user: User) -> PlayerGamesOut:
         summaries.append(GameSummary(
             slug=g.slug, name=g.name, skills=g.skills, play_url=g.play_url, available=bool(g.play_url),
             attempts=sum(counts.get((i, g.slug), 0) for i in ids),
-            best=_attempt_out(top, client_map) if top else None,
+            best=_attempt_out(top, client_map, _competition(db, top, names)) if top else None,
         ))
     return PlayerGamesOut(
         user_id=user.id, username=user.username, zetheta_linked=bool(user.zetheta_sub),
-        games=summaries, history=[_attempt_out(a, client_map) for a in attempts[:200]],
+        games=summaries, history=[_attempt_out(a, client_map, _competition(db, a, names)) for a in attempts[:200]],
     )
 
 
@@ -274,7 +287,7 @@ def void_attempt(attempt_id: int, payload: VoidIn, db: Session = Depends(get_db)
     attempt.void_reason = (payload.reason or f"Voided by {staff.username}") if payload.voided else None
     db.commit()
     log.info("Game attempt %s %s by %s", attempt.id, "voided" if payload.voided else "restored", staff.username)
-    return _attempt_out(attempt, svc.games_by_client(db))
+    return _attempt_out(attempt, svc.games_by_client(db), _competition(db, attempt))
 
 
 # ---------- results webhook from ZeTheta ----------

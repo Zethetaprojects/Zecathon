@@ -394,6 +394,8 @@ export interface GameAttempt {
   occurred_at: string;
   voided: boolean;
   void_reason?: string | null;
+  /** "Hackathon · Round 1" when played in a competition; null = practice. */
+  competition?: string | null;
 }
 
 export interface GameSummary {
