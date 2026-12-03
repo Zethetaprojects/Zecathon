@@ -5,16 +5,17 @@ import { formatError } from '../utils/formatError';
 import PageLayout from '../components/PageLayout';
 import BackButton from '../components/BackButton';
 import LoadingScreen from '../components/LoadingScreen';
+import { scoringSentence } from '../components/GameScoring';
 
 type Draft = {
   play_url: string; guest_url: string; zetheta_client_id: string; launch_url: string; events_url: string;
-  score_facets: string; name: string; skills: string; description: string; is_active: boolean;
+  score_facets: string; scoring_note: string; name: string; skills: string; description: string; is_active: boolean;
 };
 type KeyKind = 'api' | 'events';
 
 const draftOf = (g: GameAdmin): Draft => ({
   play_url: g.play_url ?? '', guest_url: g.guest_url ?? '', zetheta_client_id: g.zetheta_client_id ?? '', launch_url: g.launch_url ?? '',
-  events_url: g.events_url ?? '', score_facets: (g.score_facets ?? []).join(', '), name: g.name,
+  events_url: g.events_url ?? '', score_facets: (g.score_facets ?? []).join(', '), scoring_note: g.scoring_note ?? '', name: g.name,
   skills: g.skills ?? '', description: g.description ?? '', is_active: g.is_active,
 });
 
@@ -136,6 +137,20 @@ export default function AdminGames() {
                   <label className="text-xs text-slate-400 sm:col-span-2">Score from facets{' '}
                     <span className="text-slate-500">(comma-separated facet names; their average is the round score. Empty = use the score the game reports)</span>
                     <input className="w-full rounded px-3 py-2 neon-input mt-1 font-mono" placeholder="fluidReasoning, p2Accuracy" value={d.score_facets} onChange={(e) => set(g.slug, { score_facets: e.target.value })} />
+                  </label>
+                  <label className="text-xs text-slate-400 sm:col-span-2">How the game scores a run{' '}
+                    <span className="text-slate-500">(shown to players on hackathon pages, leaderboards and the game page; what the game measures and what counts)</span>
+                    <textarea rows={2} maxLength={1000} className="w-full rounded px-3 py-2 neon-input mt-1" placeholder="Five puzzles that test reasoning, memory and attention."
+                      value={d.scoring_note} onChange={(e) => set(g.slug, { scoring_note: e.target.value })} />
+                    <span className="block mt-1 text-slate-500">
+                      Players also see:{' '}
+                      <span className="text-slate-300">
+                        {scoringSentence({
+                          method: d.score_facets.trim() ? 'facets' : 'score',
+                          facets: d.score_facets.split(/[\s,]+/).filter(Boolean).map((k) => ({ key: k, label: k.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]/g, ' ') })),
+                        })}
+                      </span>
+                    </span>
                   </label>
                   {(['api', 'events'] as KeyKind[]).map((kind) => {
                     const hint = kind === 'api' ? g.api_key_hint : g.events_key_hint;

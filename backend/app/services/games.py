@@ -7,6 +7,7 @@ player by their ZeTheta `sub`.
 """
 
 import datetime as dt
+import re
 import hashlib
 import hmac
 import logging
@@ -114,6 +115,23 @@ def parse_time(value: str | None) -> dt.datetime:
     if parsed.tzinfo:
         parsed = parsed.astimezone(dt.timezone.utc).replace(tzinfo=None)
     return parsed
+
+
+def facet_label(key: str) -> str:
+    """fluidReasoning / p2_accuracy -> "Fluid reasoning" / "P2 accuracy"."""
+    words = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", key).replace("_", " ").replace("-", " ").split()
+    text = " ".join(words).lower()
+    return text[:1].upper() + text[1:]
+
+
+def scoring_info(game: Game) -> dict:
+    """How a game's result becomes a percent on Zeckathon, for players to read."""
+    facets = game.score_facets or []
+    return {
+        "method": "facets" if facets else "score",
+        "facets": [{"key": f, "label": facet_label(f)} for f in facets],
+        "note": game.scoring_note or None,
+    }
 
 
 def launch_client_id(game: Game) -> str:

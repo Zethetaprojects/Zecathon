@@ -146,6 +146,7 @@ Each game round is **Upcoming**, **Live** or **Closed**. The Rounds page and the
    - No ZeTheta account is needed, and the result counts only in the round it was launched from.
    - If the game keeps its own event per round, set its **Events API URL** and create an **events key**. Zeckathon then creates the round's event on the game before the first launch, and updates its name and deadline if they change.
    - If the game's own score isn't final, list the facets to score from in **Score from facets**. The round score is then their average.
+   - **How the game scores a run** (Admin → Games) is shown to players with a sentence built from the settings above. It appears in the round's "How this round is scored" box, on the leaderboards and on the game's page. Every game scores differently, so fill it in for each game.
    - Each result is also copied to the player's ZeTheta account (ZeTheta's `POST /api/v1/results/import`, with Zeckathon's client credentials and the `results:import` scope). Players are matched by their linked ZeTheta id only, never by email. A player who hasn't linked ZeTheta has their results sent when they link it. A failed send is retried after later results.
    - The full spec for game developers is in [game-launch-integration.md](game-launch-integration.md).
 2. **ZeTheta sign-in.** The game has no launch URL. Players sign in on the game with ZeTheta, and results arrive through ZeTheta's webhook. They count when they happened inside the round's window. This path has the requirements below.

@@ -18,6 +18,7 @@ from app.database import get_db
 from app.models import Game, Hackathon, HackathonRound, JudgeScore, RoundShortlist, Submission, Team, TeamMember, User, UserRole
 from app.routers.common import can_access_hackathon, can_manage_hackathon
 from app.schemas import EvaluationOut, JudgeScoreIn, JudgeScoreOut, ReviewIn, RoundOut, RoundUpdate, ShortlistUpdate
+from app.services.games import scoring_info
 from app.services.rounds import game_round_scores, game_status, game_window, get_round, last_round_number, round_name
 
 router = APIRouter()
@@ -68,7 +69,8 @@ def _round_out(db: Session, hackathon: Hackathon, number: int, row: HackathonRou
             {"slug": g.slug, "name": g.name, "skills": g.skills,
              # launch: plays through a Zeckathon launch token (no ZeTheta needed for this game)
              "launch": bool(g.launch_url and g.is_active),
-             "available": bool((g.play_url or g.launch_url) and g.is_active)}
+             "available": bool((g.play_url or g.launch_url) and g.is_active),
+             "scoring": scoring_info(g)}
             for g in (games[s] for s in out.game_slugs)
         ]
         out.opens_at = row.opens_at

@@ -336,3 +336,19 @@ def test_launched_results_are_copied_to_the_players_zetheta_account(db, auth_cli
     assert r["data"]["round"] == 1 and r["data"]["team"]["id"] == t1 and r["data"]["facets"]["x"]["score"] == 1
     # Sent once only.
     assert zetheta_export.export_pending(db, user_id=user.id) == 0 and len(sent) == 2
+
+
+def test_players_see_how_each_game_is_scored(db, auth_client, admin_client, participant_client):
+    _game(db)
+    admin_client.put("/api/games/admin/games/escape-theta", json={
+        "score_facets": ["fluidReasoning", "visualSpatialMemory"], "scoring_note": "Five puzzles."})
+    hid, ps_id, _ = _setup(auth_client, participant_client)
+    auth_client.put(f"/api/hackathons/{hid}/rounds/1", json={"kind": "game", "game_slugs": ["escape-theta"]})
+    scoring = participant_client.get(f"/api/hackathons/{hid}/rounds").json()[0]["games"][0]["scoring"]
+    assert scoring == {"method": "facets", "note": "Five puzzles.", "facets": [
+        {"key": "fluidReasoning", "label": "Fluid reasoning"}, {"key": "visualSpatialMemory", "label": "Visual spatial memory"}]}
+    listed = {g["slug"]: g for g in participant_client.get("/api/games").json()}
+    assert listed["escape-theta"]["scoring"]["method"] == "facets"
+    admin_client.put("/api/games/admin/games/escape-theta", json={"score_facets": [], "scoring_note": ""})
+    listed = {g["slug"]: g for g in participant_client.get("/api/games").json()}
+    assert listed["escape-theta"]["scoring"] == {"method": "score", "facets": [], "note": None}

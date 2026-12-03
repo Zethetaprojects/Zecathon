@@ -159,7 +159,7 @@ export interface HackathonRound {
   kind?: RoundKind;
   game_slugs?: string[];
   /** launch: played through a Zeckathon launch token, so ZeTheta isn't needed. */
-  games?: { slug: string; name: string; skills?: string | null; available: boolean; launch?: boolean }[];
+  games?: { slug: string; name: string; skills?: string | null; available: boolean; launch?: boolean; scoring?: GameScoring }[];
   opens_at?: string | null;
   attempt_rule?: AttemptRule;
   /** Game rounds: attempts in this window count. */
@@ -340,6 +340,15 @@ export interface PublicStats {
 
 // ---------- Assessment games ----------
 
+/** How a game's result becomes a percent on Zeckathon. */
+export interface GameScoring {
+  /** score: the game's own score out of its maximum. facets: the average of the listed skill scores. */
+  method: 'score' | 'facets';
+  facets: { key: string; label: string }[];
+  /** The organisers' description of how the game scores a run. */
+  note?: string | null;
+}
+
 export interface Game {
   slug: string;
   name: string;
@@ -349,6 +358,7 @@ export interface Game {
   /** The game's guest entry; null = no guest mode. */
   guest_url?: string | null;
   available: boolean;
+  scoring?: GameScoring;
 }
 
 export interface GameAdmin extends Game {
@@ -364,6 +374,8 @@ export interface GameAdmin extends Game {
   events_key_hint?: string | null;
   /** Facets whose mean is the round score, when the game's own score isn't final. */
   score_facets?: string[];
+  /** Shown to players: how the game itself scores a run. */
+  scoring_note?: string | null;
   is_active: boolean;
   sort_order: number;
 }

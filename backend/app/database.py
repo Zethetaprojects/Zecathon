@@ -26,6 +26,7 @@ MIGRATION_SPECS = {
         ("events_url", "VARCHAR"),
         ("events_key", "VARCHAR"),
         ("score_facets", "JSON"),
+        ("scoring_note", "TEXT"),
     ],
     "game_attempts": [
         ("user_id", "INTEGER"),

@@ -8,6 +8,7 @@ import { formatError } from '../utils/formatError';
 import PageLayout from '../components/PageLayout';
 import LoadingScreen from '../components/LoadingScreen';
 import LeaderboardTable from '../components/LeaderboardTable';
+import { scoringSentence } from '../components/GameScoring';
 
 
 export default function PublicLeaderboard() {
@@ -81,7 +82,8 @@ export default function PublicLeaderboard() {
               {activeRound?.kind === 'game' ? (
                 <p className="text-[11px] text-slate-500 mt-2">
                   {liveGame && <span className="text-neon-cyan">● Live: updates every 30 seconds. </span>}
-                  This round is scored from the games the team's members play: each member's {activeRound.attempt_rule === 'first' ? 'first' : 'best'} attempt per game, averaged across the team.
+                  This round is scored from the games the team's members play: each member's {activeRound.attempt_rule === 'first' ? 'first' : 'best'} attempt per game, averaged across the team.{' '}
+                  {(activeRound.games ?? []).map((g) => `${g.name}: ${scoringSentence(g.scoring)}`).join(' ')}
                 </p>
               ) : activeRound && activeRound.judge_weight > 0 && (
                 <p className="text-[11px] text-slate-500 mt-2">

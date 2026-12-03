@@ -37,12 +37,14 @@ class GameOut(BaseModel):
     play_url: Optional[str] = None
     guest_url: Optional[str] = None
     available: bool
+    # How a result becomes a percent on Zeckathon: {method, facets[{key,label}], note}
+    scoring: dict = {}
 
     @classmethod
     def of(cls, g: Game) -> "GameOut":
         return cls(slug=g.slug, name=g.name, description=g.description, skills=g.skills,
                    play_url=g.play_url, guest_url=g.guest_url,
-                   available=bool(g.play_url and g.is_active))
+                   available=bool(g.play_url and g.is_active), scoring=svc.scoring_info(g))
 
 
 class GameAdminOut(GameOut):
@@ -53,6 +55,7 @@ class GameAdminOut(GameOut):
     events_url: Optional[str] = None
     events_key_hint: Optional[str] = None
     score_facets: List[str] = []
+    scoring_note: Optional[str] = None
     is_active: bool
     sort_order: int
 
@@ -67,6 +70,7 @@ class GameAdminUpdate(BaseModel):
     launch_url: Optional[str] = Field(None, max_length=500)
     events_url: Optional[str] = Field(None, max_length=500)
     score_facets: Optional[List[str]] = Field(None, max_length=30)
+    scoring_note: Optional[str] = Field(None, max_length=1000)
     is_active: Optional[bool] = None
     sort_order: Optional[int] = None
 
@@ -229,7 +233,8 @@ def _admin_out(g: Game) -> GameAdminOut:
     return GameAdminOut(**GameOut.of(g).model_dump(), id=g.id, zetheta_client_id=g.zetheta_client_id,
                         launch_url=g.launch_url, api_key_hint=g.api_key_hint, events_url=g.events_url,
                         events_key_hint=g.events_key[-4:] if g.events_key else None,
-                        score_facets=g.score_facets or [], is_active=g.is_active, sort_order=g.sort_order)
+                        score_facets=g.score_facets or [], scoring_note=g.scoring_note,
+                        is_active=g.is_active, sort_order=g.sort_order)
 
 
 @router.get("/admin/games", response_model=List[GameAdminOut])
@@ -245,7 +250,7 @@ def admin_update_game(slug: str, payload: GameAdminUpdate, db: Session = Depends
     if not game:
         raise HTTPException(status_code=404, detail="Game not found")
     data = payload.model_dump(exclude_unset=True)
-    for field in ("play_url", "guest_url", "zetheta_client_id", "launch_url", "events_url"):
+    for field in ("play_url", "guest_url", "zetheta_client_id", "launch_url", "events_url", "scoring_note"):
         if field in data and data[field] == "":
             data[field] = None
     for k, v in data.items():

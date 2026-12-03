@@ -7,6 +7,7 @@ import { Game } from '../types';
 import { formatError } from '../utils/formatError';
 import PageLayout from '../components/PageLayout';
 import LoadingScreen from '../components/LoadingScreen';
+import { scoringSentence } from '../components/GameScoring';
 
 /**
  * Hand-off to a game's own site. The game signs the player in with ZeTheta (usually
@@ -65,6 +66,11 @@ export default function PlayGame() {
         ) : (
           <>
             <h1 className="font-pixel text-lg text-white mb-3">{game.name}</h1>
+            <div className="text-left mb-5 rounded border border-white/10 bg-black/20 p-3">
+              <p className="text-[10px] uppercase tracking-widest text-slate-400 mb-1">How it's scored</p>
+              {game.scoring?.note && <p className="text-xs text-slate-300 whitespace-pre-line">{game.scoring.note}</p>}
+              <p className="text-xs text-slate-300 mt-0.5">{scoringSentence(game.scoring)} Your best attempt is the one that counts.</p>
+            </div>
             <p className="text-sm text-slate-300 mb-6 leading-relaxed">
               {user
                 ? 'Connect your ZeTheta account so your score shows on your Zeckathon profile, or just play.'

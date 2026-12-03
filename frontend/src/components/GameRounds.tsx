@@ -8,6 +8,7 @@ import { GameProgress, GameRoundScores, GameStatus, HackathonRound } from '../ty
 import { formatError } from '../utils/formatError';
 import { formatDateTime } from '../utils/hackathon';
 import Countdown from './Countdown';
+import GameScoringInfo from './GameScoring';
 
 const REFRESH_MS = 30_000;
 
@@ -280,6 +281,34 @@ function TeamProgress({ hackathonId, round }: { hackathonId: number; round: Hack
  * Play buttons and their team's progress. Scores reach Zeckathon through ZeTheta, so an
  * unconnected account is asked to connect first.
  */
+/** The full scoring explanation for a game round: per game, per player, per team. */
+export function GameRoundScoring({ round }: { round: HackathonRound }) {
+  const games = round.games ?? [];
+  return (
+    <div className="mt-4 rounded border border-white/10 bg-black/20 p-4">
+      <p className="text-[10px] uppercase tracking-widest text-slate-400 mb-3">How this round is scored</p>
+      <ol className="list-decimal pl-5 space-y-3 text-sm text-slate-300 leading-relaxed">
+        <li>
+          Each game gives you a score from 0 to 100%. Every game scores differently:
+          <div className="mt-2 space-y-2">
+            {games.map((g) => <GameScoringInfo key={g.slug} name={g.name} scoring={g.scoring} compact />)}
+          </div>
+        </li>
+        <li>
+          {ruleText(round)}{' '}
+          {games.length > 1
+            ? "Your round score is the average of your scores across the round's games. A game you haven't played counts as 0."
+            : 'That is your round score. If you don\'t play, your score is 0.'}
+        </li>
+        <li>
+          Your team's score is the average of its members' round scores, shown out of 1000 (for example 62.8% is 628).
+          If two teams have the same score, the team that finished first ranks higher.
+        </li>
+      </ol>
+    </div>
+  );
+}
+
 export function GameRoundCards({
   hackathonId,
   rounds,
@@ -337,10 +366,10 @@ export function GameRoundCards({
             </div>
             <h2 className="text-lg font-semibold text-white mb-2">{round.name}</h2>
             <p className="text-sm text-slate-300 leading-relaxed">
-              This round is scored from the games below, not from a submission. {ruleText(round)} Your team's score is the
-              average of its members, and a game a member hasn't played counts as 0, so every member should play.{' '}
+              This round is scored from the games below, not from a submission. Every member of the team should play.{' '}
               {windowText(round)}
             </p>
+            <GameRoundScoring round={round} />
             {round.instructions && <p className="text-sm text-slate-200 whitespace-pre-line mt-3">{round.instructions}</p>}
             {error && <p className="text-xs text-neon-pink mt-3">{error}</p>}
 

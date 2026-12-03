@@ -444,6 +444,8 @@ class Game(Base):
     # Facets (from a result's data.facets, "ratio" scale 0-1) whose mean is the round score,
     # for games whose reported score isn't final. Empty = use the reported score.
     score_facets = Column(JSON, nullable=True)
+    # Shown to players: how the game itself scores a run (what it measures, what counts).
+    scoring_note = Column(Text, nullable=True)
     is_active = Column(Boolean, nullable=False, default=True)
     sort_order = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime, default=dt.datetime.utcnow)
