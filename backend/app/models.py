@@ -139,6 +139,9 @@ class User(Base):
     # "Sign in with ZeTheta": the account is keyed on (issuer, sub), never on email.
     zetheta_issuer = Column(String, nullable=True)
     zetheta_sub = Column(String, nullable=True, unique=True, index=True)
+    # Set when an admin creates the account or resets its password: the person must choose
+    # their own password before using the site (the admin knew the temporary one).
+    must_change_password = Column(Boolean, nullable=True, default=False)
     display_name = Column(String, nullable=True)
     accepted_terms_at = Column(DateTime, nullable=True)
 

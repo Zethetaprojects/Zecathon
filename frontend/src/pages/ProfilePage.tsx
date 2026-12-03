@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { authApi } from '../api/auth';
 import { gamesApi } from '../api/games';
 import { useAuth } from '../hooks/useAuth';
@@ -20,11 +20,14 @@ export default function ProfilePage() {
   const [games, setGames] = useState<PlayerGames | null>(null);
   const [zethetaEnabled, setZethetaEnabled] = useState(false);
   const [error, setError] = useState(params.get('error') || '');
-  const [notice] = useState(params.get('linked') ? 'Your ZeTheta account is connected.' : '');
+  const [notice] = useState(
+    params.get('linked') ? 'Your ZeTheta account is connected.'
+      : params.get('password') === 'changed' ? 'Your password has been changed.' : '',
+  );
   const [linking, setLinking] = useState(false);
 
   useEffect(() => {
-    if (params.get('error') || params.get('linked')) {
+    if (params.get('error') || params.get('linked') || params.get('password')) {
       setParams({}, { replace: true });
       if (params.get('linked')) refresh();
     }
@@ -58,6 +61,11 @@ export default function ProfilePage() {
               @{user.username} · {user.email} · {ROLE_LABEL[user.role] ?? user.role}
               {' · '}joined {new Date(user.created_at).toLocaleDateString(undefined, { dateStyle: 'medium' })}
             </p>
+            {user.has_password && !(user.zetheta_linked && user.role === 'participant') && (
+              <Link to="/change-password" className="inline-block mt-3 text-xs text-neon-cyan hover:text-white">
+                Change password
+              </Link>
+            )}
           </div>
           <div className="sm:text-right">
             <p className="text-[10px] uppercase tracking-widest text-slate-500 mb-2">ZeTheta account</p>

@@ -12,6 +12,7 @@ from app.auth import (
     get_current_active_user,
     get_global_settings,
     get_password_hash,
+    temporary_password,
     get_role_permissions,
     is_superadmin,
     permissions_for_user,
@@ -24,9 +25,11 @@ from app.models import User, UserRole, effective_role_permissions
 from app.schemas import (
     AdminPasswordUpdate,
     AdminUserCreate,
+    AdminUserOut,
     GlobalSettingsOut,
     GlobalSettingsUpdate,
     MyPermissionsOut,
+    PasswordChange,
     Token,
     UserOut,
     UserRoleUpdate,
@@ -109,29 +112,36 @@ def list_users(
     return db.query(User).order_by(User.created_at.desc()).all()
 
 
-@router.post("/admin/users", response_model=UserOut, status_code=status.HTTP_201_CREATED)
+def _set_temporary_password(user: User, password: str | None) -> str:
+    """Give the account a password the admin hands over; the person must replace it."""
+    password = password or temporary_password()
+    user.hashed_password = get_password_hash(password)
+    user.must_change_password = True
+    return password
+
+
+@router.post("/admin/users", response_model=AdminUserOut, status_code=status.HTTP_201_CREATED)
 def admin_create_user(
     payload: AdminUserCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("manage_users")),
 ):
+    """Staff accounts (judges, organisers, admins) are created here; participants sign up
+    with ZeTheta. Without a password, a temporary one is made and returned once."""
     if payload.role in (UserRole.superadmin, UserRole.admin) and not is_superadmin(current_user):
         raise HTTPException(status_code=403, detail="Only superadmin can create admin or superadmin users")
-    if db.query(User).filter((User.username == payload.username) | (User.email == payload.email)).first():
+    email = payload.email.strip().lower()
+    if db.query(User).filter((User.username == payload.username) | (User.email.ilike(email))).first():
         raise HTTPException(status_code=400, detail="Username or email already registered")
-    user = User(
-        username=payload.username,
-        email=payload.email,
-        hashed_password=get_password_hash(payload.password),
-        role=payload.role,
-    )
+    user = User(username=payload.username, email=email, role=payload.role, hashed_password="!")
+    temp = _set_temporary_password(user, payload.password)
     db.add(user)
     db.commit()
     db.refresh(user)
-    return user
+    return AdminUserOut.model_validate(user).model_copy(update={"temp_password": temp})
 
 
-@router.put("/admin/users/{user_id}/password", response_model=UserOut)
+@router.put("/admin/users/{user_id}/password", response_model=AdminUserOut)
 def admin_update_password(
     user_id: int,
     payload: AdminPasswordUpdate,
@@ -143,10 +153,32 @@ def admin_update_password(
         raise HTTPException(status_code=404, detail="User not found")
     if user.role in (UserRole.superadmin, UserRole.admin) and not is_superadmin(current_user) and user.id != current_user.id:
         raise HTTPException(status_code=403, detail="Only superadmin can reset admin or superadmin passwords")
-    user.hashed_password = get_password_hash(payload.password)
+    temp = _set_temporary_password(user, payload.password)
     db.commit()
     db.refresh(user)
-    return user
+    return AdminUserOut.model_validate(user).model_copy(update={"temp_password": temp})
+
+
+@router.put("/me/password", response_model=UserOut)
+def change_my_password(
+    payload: PasswordChange,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Change your own Zeckathon password. Participants linked to ZeTheta change theirs on
+    ZeTheta, so the two never drift apart."""
+    LOGIN_PER_ACCOUNT.hit(db, f"pw-change|{current_user.id}")
+    if current_user.zetheta_sub and current_user.role == UserRole.participant:
+        raise HTTPException(status_code=400, detail="Your account uses ZeTheta. Change your password on ZeTheta.")
+    if not current_user.has_password or not verify_password(payload.current_password, current_user.hashed_password):
+        raise HTTPException(status_code=400, detail="Your current password is not correct")
+    if payload.new_password == payload.current_password:
+        raise HTTPException(status_code=400, detail="Choose a password different from the current one")
+    current_user.hashed_password = get_password_hash(payload.new_password)
+    current_user.must_change_password = False
+    db.commit()
+    db.refresh(current_user)
+    return current_user
 
 
 @router.put("/users/{user_id}/role", response_model=UserOut)

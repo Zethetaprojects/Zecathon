@@ -68,10 +68,28 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     return user
 
 
-def get_current_active_user(current_user: User = Depends(get_current_user)) -> User:
+# What an account with a temporary password may still reach: who am I, and changing it.
+PASSWORD_CHANGE_PATHS = {"/api/auth/me", "/api/auth/me/password", "/api/auth/me/permissions"}
+
+
+def get_current_active_user(request: Request, current_user: User = Depends(get_current_user)) -> User:
     if not current_user.is_active:
         raise HTTPException(status_code=400, detail="Inactive user")
+    if current_user.must_change_password and request.url.path not in PASSWORD_CHANGE_PATHS:
+        raise HTTPException(status_code=403, detail="Choose a new password before continuing")
     return current_user
+
+
+def temporary_password() -> str:
+    """A password an admin hands over once; it meets the password rules."""
+    import secrets
+    import string
+
+    pool = string.ascii_letters + string.digits
+    while True:
+        core = "".join(secrets.choice(pool) for _ in range(12))
+        if any(c.isalpha() for c in core) and any(c.isdigit() for c in core):
+            return f"{core[:6]}-{core[6:]}!"
 
 
 def is_superadmin(user: User) -> bool:

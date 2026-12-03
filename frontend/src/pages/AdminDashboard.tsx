@@ -8,6 +8,7 @@ import { useAuth } from '../hooks/useAuth';
 import PageLayout from '../components/PageLayout';
 import BackButton from '../components/BackButton';
 import LoadingScreen from '../components/LoadingScreen';
+import CopyButton from '../components/CopyButton';
 
 const ALL_ROLES: UserRole[] = ['superadmin', 'admin', 'organizer', 'judge', 'participant', 'employer'];
 const ADMIN_ROLES: UserRole[] = ['admin', 'organizer', 'judge', 'participant', 'employer'];
@@ -15,8 +16,7 @@ const ADMIN_ROLES: UserRole[] = ['admin', 'organizer', 'judge', 'participant', '
 const INITIAL_FORM: CreateUserPayload = {
   username: '',
   email: '',
-  password: '',
-  role: 'participant',
+  role: 'judge',
 };
 
 const roleLabel = (role: string) =>
@@ -37,8 +37,8 @@ export default function AdminDashboard() {
   const [form, setForm] = useState<CreateUserPayload>(INITIAL_FORM);
   const [creating, setCreating] = useState(false);
   const [resetting, setResetting] = useState<Record<number, boolean>>({});
-  const [resetPasswords, setResetPasswords] = useState<Record<number, string>>({});
-  const [showResetFor, setShowResetFor] = useState<number | null>(null);
+  // A temporary password just made by create or reset, shown once.
+  const [tempPassword, setTempPassword] = useState<{ username: string; password: string } | null>(null);
   const [confirm, setConfirm] = useState<{
     title: string;
     message: string;
@@ -93,16 +93,14 @@ export default function AdminDashboard() {
   };
 
   const executeResetPassword = async (id: number) => {
-    const password = resetPasswords[id]?.trim();
-    if (!password) return;
     setError('');
     setSuccess('');
+    setTempPassword(null);
     setResetting((prev) => ({ ...prev, [id]: true }));
     try {
-      await adminApi.resetPassword(id, password);
-      setSuccess(`Password updated for user #${id}.`);
-      setResetPasswords((prev) => ({ ...prev, [id]: '' }));
-      setShowResetFor(null);
+      const { data } = await adminApi.resetPassword(id);
+      if (data.temp_password) setTempPassword({ username: data.username, password: data.temp_password });
+      setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, must_change_password: true } : u)));
     } catch (err: any) {
       setError(formatError(err, 'Failed to reset password'));
     } finally {
@@ -112,11 +110,10 @@ export default function AdminDashboard() {
 
   const handleResetPassword = (id: number) => {
     const target = users.find((u) => u.id === id);
-    const password = resetPasswords[id]?.trim();
-    if (!target || !password) return;
+    if (!target) return;
     setConfirm({
       title: 'Reset password?',
-      message: `Reset password for ${target.username}?`,
+      message: `${target.username} gets a new temporary password and must choose their own when they next log in. Their current password stops working.`,
       action: () => executeResetPassword(id),
     });
   };
@@ -127,11 +124,13 @@ export default function AdminDashboard() {
     setSuccess('');
     setCreating(true);
     try {
+      setTempPassword(null);
       const { data } = await adminApi.createUser(form);
       setUsers((prev) => [data, ...prev]);
       setForm(INITIAL_FORM);
       setShowForm(false);
       setSuccess(`User ${data.username} created as ${roleLabel(data.role)}.`);
+      if (data.temp_password) setTempPassword({ username: data.username, password: data.temp_password });
       fetchStats();
     } catch (err: any) {
       setError(formatError(err, 'Failed to create user'));
@@ -199,6 +198,19 @@ export default function AdminDashboard() {
             {success}
           </div>
         )}
+        {tempPassword && (
+          <div className="mb-6 px-4 py-3 rounded border border-neon-yellow/40 bg-neon-yellow/5 text-neon-yellow text-sm" role="status">
+            <p className="mb-2">
+              Temporary password for <b>{tempPassword.username}</b>. Copy it now and give it to them privately: it
+              isn't shown again. They choose their own password when they first log in.
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <code className="font-mono text-slate-100 select-all break-all">{tempPassword.password}</code>
+              <CopyButton text={tempPassword.password} />
+              <button type="button" className="text-xs text-slate-400 hover:text-white" onClick={() => setTempPassword(null)}>Done</button>
+            </div>
+          </div>
+        )}
 
         {isSuper && stats && (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
@@ -245,17 +257,6 @@ export default function AdminDashboard() {
                 />
               </div>
               <div>
-                <label className="block text-xs pixel-caps text-slate-300 mb-2">Password</label>
-                <input
-                  type="password"
-                  required
-                  value={form.password}
-                  onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-                  className="w-full rounded px-3 py-2 neon-input"
-                  placeholder="••••••••"
-                />
-              </div>
-              <div>
                 <label className="block text-xs pixel-caps text-slate-300 mb-2">Role</label>
                 <select
                   value={form.role}
@@ -271,7 +272,8 @@ export default function AdminDashboard() {
               </div>
             </div>
             <div className="text-xs text-slate-400 mb-4">
-              Password must be at least 8 characters with one letter, one digit, and one symbol.
+              For judges, organisers and admins. Participants sign up themselves with ZeTheta. Zeckathon makes a
+              temporary password and shows it once; the person chooses their own when they first log in.
             </div>
             <button
               type="submit"
@@ -330,39 +332,14 @@ export default function AdminDashboard() {
                         </select>
                       </td>
                       <td className="py-4 px-4">
-                        {showResetFor === u.id ? (
-                          <div className="flex items-center gap-2">
-                            <input
-                              type="password"
-                              value={resetPasswords[u.id] || ''}
-                              onChange={(e) =>
-                                setResetPasswords((prev) => ({ ...prev, [u.id]: e.target.value }))
-                              }
-                              placeholder="New password"
-                              className="rounded px-2 py-1 text-xs neon-input w-40"
-                            />
-                            <button
-                              onClick={() => handleResetPassword(u.id)}
-                              disabled={resetting[u.id]}
-                              className="neon-btn px-2 py-1 text-xs disabled:opacity-50"
-                            >
-                              {resetting[u.id] ? '...' : 'Save'}
-                            </button>
-                            <button
-                              onClick={() => setShowResetFor(null)}
-                              className="text-xs text-slate-400 hover:text-white"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            onClick={() => setShowResetFor(u.id)}
-                            className="text-xs text-neon-cyan hover:text-white transition"
-                          >
-                            Reset password
-                          </button>
-                        )}
+                        <button
+                          onClick={() => handleResetPassword(u.id)}
+                          disabled={resetting[u.id]}
+                          className="text-xs text-neon-cyan hover:text-white transition disabled:opacity-50"
+                        >
+                          {resetting[u.id] ? 'Resetting…' : 'Reset password'}
+                        </button>
+                        {u.must_change_password && <p className="text-[10px] text-slate-500 mt-1">Temporary password</p>}
                       </td>
                     </tr>
                   ))}

@@ -12,6 +12,8 @@ export interface User {
   zetheta_linked?: boolean;
   /** False for accounts that only sign in with ZeTheta. */
   has_password?: boolean;
+  /** An admin set a temporary password: the person must choose their own first. */
+  must_change_password?: boolean;
   accepted_terms_at?: string | null;
 }
 

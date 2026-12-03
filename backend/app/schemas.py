@@ -1,7 +1,7 @@
 import re
 from datetime import datetime, timezone
 from typing import Optional, List, Dict, Any
-from pydantic import BaseModel as _PydanticBaseModel, ConfigDict, EmailStr, field_serializer, field_validator
+from pydantic import BaseModel as _PydanticBaseModel, ConfigDict, EmailStr, Field, field_serializer, field_validator
 
 from app.models import SubmissionType, SubmissionStatus, UserRole
 
@@ -92,21 +92,32 @@ class UserRoleUpdate(BaseModel):
 
 
 class AdminUserCreate(BaseModel):
-    username: str
+    username: str = Field(min_length=3, max_length=50)
     email: EmailStr
-    password: str
-    role: UserRole = UserRole.participant
+    # Empty = Zeckathon makes a temporary password and shows it once.
+    password: Optional[str] = None
+    role: UserRole = UserRole.judge
 
     @field_validator("password")
     @classmethod
-    def validate_password(cls, v: str) -> str:
-        return check_password_strength(v)
+    def validate_password(cls, v: Optional[str]) -> Optional[str]:
+        return check_password_strength(v) if v else None
 
 
 class AdminPasswordUpdate(BaseModel):
-    password: str
+    password: Optional[str] = None  # empty = make a temporary one
 
     @field_validator("password")
+    @classmethod
+    def validate_password(cls, v: Optional[str]) -> Optional[str]:
+        return check_password_strength(v) if v else None
+
+
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str
+
+    @field_validator("new_password")
     @classmethod
     def validate_password(cls, v: str) -> str:
         return check_password_strength(v)
@@ -122,9 +133,20 @@ class UserOut(BaseModel):
     display_name: Optional[str] = None
     zetheta_linked: bool = False
     has_password: bool = True
+    must_change_password: bool = False
     accepted_terms_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+    @field_validator("must_change_password", mode="before")
+    @classmethod
+    def _none_is_false(cls, v):
+        return bool(v)
+
+
+class AdminUserOut(UserOut):
+    # The temporary password, returned once when an admin creates an account or resets it.
+    temp_password: Optional[str] = None
 
 
 class Token(BaseModel):

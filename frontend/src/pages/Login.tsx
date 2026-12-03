@@ -50,7 +50,7 @@ export default function Login() {
         )}
 
         <div className="au-f">
-          <p className="au-s">Older Zeckathon accounts can still use their username and password.</p>
+          <p className="au-s">Judges and organisers: log in with your Zeckathon username and password.</p>
           <label className="pg-label" htmlFor="login-username">
             Username
           </label>

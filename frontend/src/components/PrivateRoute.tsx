@@ -17,5 +17,9 @@ export default function PrivateRoute() {
 
   // Come back to the page the visitor asked for (e.g. /play/<game>) after logging in.
   if (!user) return <Navigate to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
+  // An admin-set temporary password must be replaced before anything else.
+  if (user.must_change_password && location.pathname !== '/change-password') {
+    return <Navigate to={`/change-password?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
+  }
   return <Outlet />;
 }

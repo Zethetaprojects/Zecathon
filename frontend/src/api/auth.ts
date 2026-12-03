@@ -13,6 +13,8 @@ export const authApi = {
   me: () => api.get<User>('/auth/me'),
   myPermissions: () => api.get<{ role: UserRole; permissions: Permissions }>('/auth/me/permissions'),
   acceptTerms: () => api.post<User>('/auth/me/accept-terms'),
+  changePassword: (current_password: string, new_password: string) =>
+    api.put<User>('/auth/me/password', { current_password, new_password }),
 
   // Sign in with ZeTheta. Starting a sign-in is a full-page navigation to
   // /api/auth/zetheta/start; these are the XHR parts of the flow.

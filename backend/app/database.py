@@ -60,6 +60,7 @@ MIGRATION_SPECS = {
         ("zetheta_sub", "VARCHAR"),
         ("display_name", "VARCHAR"),
         ("accepted_terms_at", "TIMESTAMP"),
+        ("must_change_password", "BOOLEAN"),
     ],
     "problem_statements": [
         ("rubric", "JSON"),

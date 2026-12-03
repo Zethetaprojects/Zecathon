@@ -46,6 +46,7 @@ const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 const HackathonReportPage = lazy(() => import('./pages/HackathonReportPage'));
 const TeamReportPage = lazy(() => import('./pages/TeamReportPage'));
 const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const ChangePassword = lazy(() => import('./pages/ChangePassword'));
 const PlayGame = lazy(() => import('./pages/PlayGame'));
 const AdminGames = lazy(() => import('./pages/AdminGames'));
 const AdminSupport = lazy(() => import('./pages/AdminSupport'));
@@ -89,6 +90,7 @@ function App() {
                 <Route element={<PrivateRoute />}>
                   <Route path="/dashboard" element={<Dashboard />} />
                   <Route path="/profile" element={<ProfilePage />} />
+                  <Route path="/change-password" element={<ChangePassword />} />
                   <Route element={<PermissionRoute feature="view_api_docs" />}>
                     <Route path="/api-docs" element={<ApiDocsPage />} />
                   </Route>
