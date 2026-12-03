@@ -10,7 +10,7 @@ from app.config import settings
 from app.database import engine, Base, ensure_columns, _ensure_user_role_enum
 from app.logger import setup_logging
 from app.routers import auth, hackathons, problem_statements, teams, submissions, evaluate, leaderboard, reports, rounds
-from app.routers import games, seo, support, zetheta_auth
+from app.routers import game_launch, games, seo, support, zetheta_auth
 
 
 def _seed_games():
@@ -77,6 +77,7 @@ async def upload_security_headers(request: Request, call_next):
 
 app.include_router(zetheta_auth.router, prefix="/api/auth/zetheta", tags=["auth"])
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
+app.include_router(game_launch.router, prefix="/api/games", tags=["games"])
 app.include_router(games.router, prefix="/api/games", tags=["games"])
 app.include_router(support.router, prefix="/api/support", tags=["support"])
 app.include_router(seo.router, prefix="/api/seo", tags=["seo"])

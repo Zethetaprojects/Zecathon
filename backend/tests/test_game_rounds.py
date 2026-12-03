@@ -139,3 +139,85 @@ def test_round_one_game_window_status_progress_and_ties(db, auth_client, partici
     # Closed once the window ends.
     auth_client.put(f"/api/hackathons/{hid}/rounds/1", json={"submission_deadline": _iso(now - timedelta(minutes=1))})
     assert auth_client.get(f"/api/hackathons/{hid}/rounds").json()[0]["game_status"] == "closed"
+
+
+# ---------- launch tokens: playing without a separate game login ----------
+
+from urllib.parse import parse_qs, urlparse  # noqa: E402
+
+from jose import jwt as jose_jwt  # noqa: E402
+
+
+def _launchable(db, admin_client, slug="escape-theta"):
+    game = _game(db, slug)
+    game.launch_url = f"https://{slug}.example/auth/login?mode=zeckathon"
+    db.commit()
+    key = admin_client.post(f"/api/games/admin/games/{slug}/api-key").json()["api_key"]
+    return game, key
+
+
+def test_launch_token_and_round_results(db, auth_client, admin_client, participant_client, second_participant):
+    game, key = _launchable(db, admin_client)
+    hid, ps_id, (t1, t2) = _setup(auth_client, participant_client, second_participant)
+    auth_client.put(f"/api/hackathons/{hid}/rounds/1", json={"kind": "game", "game_slugs": ["escape-theta"]})
+    assert auth_client.get(f"/api/hackathons/{hid}/rounds").json()[0]["games"][0]["launch"] is True
+
+    # Organisers aren't in a team; players are.
+    assert auth_client.post("/api/games/launch", json={"hackathon_id": hid, "round": 1, "game": "escape-theta"}).status_code == 403
+    r = participant_client.post("/api/games/launch", json={"hackathon_id": hid, "round": 1, "game": "escape-theta"})
+    assert r.status_code == 200, r.text
+    url = urlparse(r.json()["url"])
+    assert url.netloc == "escape-theta.example" and parse_qs(url.query)["mode"] == ["zeckathon"]
+    token = parse_qs(url.query)["token"][0]
+
+    # Verify like a game would: JWKS, issuer, audience.
+    jwks = participant_client.get("/api/games/launch/jwks.json").json()
+    claims = jose_jwt.decode(token, jwks, algorithms=["RS256"], audience="escape-theta", issuer="https://www.zeckathon.com")
+    launch_id = r.json()["launch_id"]
+    assert claims["jti"] == launch_id and claims["sub"].startswith("zk:")
+    assert claims["event"]["id"] == f"zk-h{hid}-r1" and claims["team"]["id"] == t1
+    assert claims["results_url"].endswith("/api/games/round-results")
+
+    post = lambda body, k=key: participant_client.post("/api/games/round-results", json=body, headers={"Authorization": f"Bearer {k}"})
+    assert post({"launchId": launch_id, "score": 7, "maxScore": 10}, k="zkg_wrong").status_code == 401
+    assert post({"launchId": "nope", "score": 7, "maxScore": 10}).status_code == 404
+    assert post({"launchId": launch_id, "score": 11, "maxScore": 10}).status_code == 400
+    assert post({"launchId": launch_id, "score": 7, "maxScore": 10, "typo": 1}).status_code == 422
+    r = post({"launchId": launch_id, "score": 7, "maxScore": 10, "durationSeconds": 300})
+    assert r.status_code == 201 and r.json()["status"] == "recorded"
+    assert post({"launchId": launch_id, "score": 7, "maxScore": 10}).json()["status"] == "duplicate"
+
+    board = auth_client.get(f"/api/leaderboard/{hid}?round=1").json()
+    assert [(e["team_id"], e["total_score"]) for e in board] == [(t1, 700)]
+    prog = participant_client.get(f"/api/hackathons/{hid}/rounds/1/my-game-progress").json()
+    assert prog["members"][0]["percent"] == {"escape-theta": 70.0}
+    # It also shows on the player's own game profile.
+    mine = participant_client.get("/api/games/me").json()
+    assert next(g for g in mine["games"] if g["slug"] == "escape-theta")["best"]["percent"] == 70.0
+
+    # "First attempt" rounds refuse a second launch once a result is in.
+    auth_client.put(f"/api/hackathons/{hid}/rounds/1", json={"attempt_rule": "first"})
+    r = participant_client.post("/api/games/launch", json={"hackathon_id": hid, "round": 1, "game": "escape-theta"})
+    assert r.status_code == 409
+
+
+def test_launched_result_counts_only_in_its_round_and_closed_rounds_refuse(db, auth_client, admin_client, participant_client):
+    game, key = _launchable(db, admin_client)
+    hid, ps_id, (t1,) = _setup(auth_client, participant_client)
+    auth_client.put(f"/api/hackathons/{hid}/rounds/1", json={"kind": "game", "game_slugs": ["escape-theta"]})
+    auth_client.post(f"/api/hackathons/{hid}/rounds", json={"kind": "game", "game_slugs": ["escape-theta"]})
+    auth_client.put(f"/api/hackathons/{hid}/rounds/2/shortlist", json={"team_ids": [t1]})
+    auth_client.put(f"/api/hackathons/{hid}/rounds/2", json={"published": True})
+
+    lid = participant_client.post("/api/games/launch", json={"hackathon_id": hid, "round": 1, "game": "escape-theta"}).json()["launch_id"]
+    participant_client.post("/api/games/round-results", json={"launchId": lid, "score": 9, "maxScore": 10},
+                            headers={"Authorization": f"Bearer {key}"})
+    assert [e["total_score"] for e in auth_client.get(f"/api/leaderboard/{hid}?round=1").json()] == [900]
+    assert auth_client.get(f"/api/leaderboard/{hid}?round=2").json() == []
+
+    past = datetime.utcnow() - timedelta(minutes=1)
+    auth_client.put(f"/api/hackathons/{hid}/rounds/2", json={"submission_deadline": _iso(past)})
+    r = participant_client.post("/api/games/launch", json={"hackathon_id": hid, "round": 2, "game": "escape-theta"})
+    assert r.status_code == 403 and "closed" in r.json()["detail"]
+    # Non-staff can't issue API keys.
+    assert auth_client.post("/api/games/admin/games/escape-theta/api-key").status_code == 403

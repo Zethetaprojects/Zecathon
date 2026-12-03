@@ -48,6 +48,8 @@ class GameOut(BaseModel):
 class GameAdminOut(GameOut):
     id: int
     zetheta_client_id: Optional[str] = None
+    launch_url: Optional[str] = None
+    api_key_hint: Optional[str] = None
     is_active: bool
     sort_order: int
 
@@ -59,10 +61,11 @@ class GameAdminUpdate(BaseModel):
     play_url: Optional[str] = Field(None, max_length=500)
     guest_url: Optional[str] = Field(None, max_length=500)
     zetheta_client_id: Optional[str] = Field(None, max_length=200)
+    launch_url: Optional[str] = Field(None, max_length=500)
     is_active: Optional[bool] = None
     sort_order: Optional[int] = None
 
-    @field_validator("play_url", "guest_url")
+    @field_validator("play_url", "guest_url", "launch_url")
     @classmethod
     def https_url(cls, v: Optional[str]) -> Optional[str]:
         if v in (None, ""):
@@ -166,18 +169,18 @@ def _attempt_out(a: GameAttempt, client_map: dict[str, Game]) -> AttemptOut:
 def _player_games(db: Session, user: User) -> PlayerGamesOut:
     games = db.query(Game).filter(Game.is_active.is_(True)).order_by(Game.sort_order, Game.id).all()
     client_map = svc.games_by_client(db)
-    attempts = svc.attempts_for(db, [user.zetheta_sub]) if user.zetheta_sub else []
+    ids = svc.player_ids(user)
+    attempts = svc.attempts_for(db, ids)
     best = svc.best_by_game(attempts, client_map)
     counts = svc.attempt_counts(attempts, client_map)
-    sub = user.zetheta_sub or ""
-    summaries = [
-        GameSummary(
+    summaries = []
+    for g in games:
+        top = svc.for_player(best, ids, g.slug)
+        summaries.append(GameSummary(
             slug=g.slug, name=g.name, skills=g.skills, play_url=g.play_url, available=bool(g.play_url),
-            attempts=counts.get((sub, g.slug), 0),
-            best=_attempt_out(best[(sub, g.slug)], client_map) if (sub, g.slug) in best else None,
-        )
-        for g in games
-    ]
+            attempts=sum(counts.get((i, g.slug), 0) for i in ids),
+            best=_attempt_out(top, client_map) if top else None,
+        ))
     return PlayerGamesOut(
         user_id=user.id, username=user.username, zetheta_linked=bool(user.zetheta_sub),
         games=summaries, history=[_attempt_out(a, client_map) for a in attempts[:200]],
@@ -211,6 +214,7 @@ def user_games(user_id: int, db: Session = Depends(get_db), _: User = Depends(_r
 def admin_list_games(db: Session = Depends(get_db), _: User = Depends(_require_staff)):
     games = db.query(Game).order_by(Game.sort_order, Game.id).all()
     return [GameAdminOut(**GameOut.of(g).model_dump(), id=g.id, zetheta_client_id=g.zetheta_client_id,
+                         launch_url=g.launch_url, api_key_hint=g.api_key_hint,
                          is_active=g.is_active, sort_order=g.sort_order) for g in games]
 
 
@@ -221,7 +225,7 @@ def admin_update_game(slug: str, payload: GameAdminUpdate, db: Session = Depends
     if not game:
         raise HTTPException(status_code=404, detail="Game not found")
     data = payload.model_dump(exclude_unset=True)
-    for field in ("play_url", "guest_url", "zetheta_client_id"):
+    for field in ("play_url", "guest_url", "zetheta_client_id", "launch_url"):
         if field in data and data[field] == "":
             data[field] = None
     for k, v in data.items():
@@ -233,6 +237,7 @@ def admin_update_game(slug: str, payload: GameAdminUpdate, db: Session = Depends
         raise HTTPException(status_code=409, detail="Another game already uses that ZeTheta client id")
     db.refresh(game)
     return GameAdminOut(**GameOut.of(game).model_dump(), id=game.id, zetheta_client_id=game.zetheta_client_id,
+                        launch_url=game.launch_url, api_key_hint=game.api_key_hint,
                         is_active=game.is_active, sort_order=game.sort_order)
 
 

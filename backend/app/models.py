@@ -428,6 +428,11 @@ class Game(Base):
     # Where "Play without saving" goes: the game's guest entry. None = the game has no guest mode.
     guest_url = Column(String, nullable=True)
     zetheta_client_id = Column(String, nullable=True, unique=True, index=True)
+    # Hackathon play: Zeckathon sends the player to launch_url?token=<signed launch token>, and
+    # the game reports scores to /api/games/round-results with its API key (stored hashed).
+    launch_url = Column(String, nullable=True)
+    api_key_hash = Column(String, nullable=True, index=True)
+    api_key_hint = Column(String, nullable=True)  # last characters, to tell keys apart
     is_active = Column(Boolean, nullable=False, default=True)
     sort_order = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime, default=dt.datetime.utcnow)
@@ -454,6 +459,12 @@ class GameAttempt(Base):
     received_at = Column(DateTime, default=dt.datetime.utcnow, nullable=False)
     voided = Column(Boolean, nullable=False, default=False)
     void_reason = Column(Text, nullable=True)
+    # Results reported by a game for a Zeckathon launch (hackathon play). zetheta_sub is then
+    # "zk:<user id>", client_id "zeckathon:<game slug>".
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
+    launch_id = Column(String, nullable=True, index=True)
+    hackathon_id = Column(Integer, nullable=True, index=True)
+    round_number = Column(Integer, nullable=True)
 
     @property
     def percent(self) -> float | None:
@@ -464,6 +475,33 @@ class GameAttempt(Base):
     @property
     def counts(self) -> bool:
         return self.completed and not self.voided and self.percent is not None
+
+
+class GameLaunch(Base):
+    """One "Play" from a hackathon game round: the player, the round (the game's event
+    instance) and the team. Its id is the launch token's jti."""
+
+    __tablename__ = "game_launches"
+
+    id = Column(String, primary_key=True)
+    game_id = Column(Integer, ForeignKey("games.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    hackathon_id = Column(Integer, ForeignKey("hackathons.id"), nullable=False, index=True)
+    round_number = Column(Integer, nullable=False)
+    team_id = Column(Integer, ForeignKey("teams.id"), nullable=True)
+    created_at = Column(DateTime, default=dt.datetime.utcnow, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+
+
+class SigningKey(Base):
+    """RSA key Zeckathon signs launch tokens with; the public half is served as a JWKS."""
+
+    __tablename__ = "signing_keys"
+
+    id = Column(Integer, primary_key=True)
+    kid = Column(String, unique=True, nullable=False)
+    private_pem = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=dt.datetime.utcnow, nullable=False)
 
 
 class LoginCode(Base):

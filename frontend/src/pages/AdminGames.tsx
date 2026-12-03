@@ -6,10 +6,10 @@ import PageLayout from '../components/PageLayout';
 import BackButton from '../components/BackButton';
 import LoadingScreen from '../components/LoadingScreen';
 
-type Draft = { play_url: string; guest_url: string; zetheta_client_id: string; name: string; skills: string; description: string; is_active: boolean };
+type Draft = { play_url: string; guest_url: string; zetheta_client_id: string; launch_url: string; name: string; skills: string; description: string; is_active: boolean };
 
 const draftOf = (g: GameAdmin): Draft => ({
-  play_url: g.play_url ?? '', guest_url: g.guest_url ?? '', zetheta_client_id: g.zetheta_client_id ?? '', name: g.name,
+  play_url: g.play_url ?? '', guest_url: g.guest_url ?? '', zetheta_client_id: g.zetheta_client_id ?? '', launch_url: g.launch_url ?? '', name: g.name,
   skills: g.skills ?? '', description: g.description ?? '', is_active: g.is_active,
 });
 
@@ -20,6 +20,23 @@ export default function AdminGames() {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  // A newly issued API key, shown once.
+  const [newKey, setNewKey] = useState<{ slug: string; key: string } | null>(null);
+
+  const issueKey = async (g: GameAdmin) => {
+    if (g.api_key_hint && !window.confirm(`Replace ${g.name}'s API key? The game stops working with the old key until it switches to the new one.`)) return;
+    setBusy(g.slug);
+    setError('');
+    try {
+      const { data } = await gamesApi.issueApiKey(g.slug);
+      setNewKey({ slug: g.slug, key: data.api_key });
+      setGames((gs) => gs!.map((x) => (x.slug === g.slug ? { ...x, api_key_hint: data.hint } : x)));
+    } catch (err) {
+      setError(formatError(err, 'Could not issue an API key'));
+    } finally {
+      setBusy('');
+    }
+  };
 
   useEffect(() => {
     gamesApi.adminList()
@@ -83,6 +100,25 @@ export default function AdminGames() {
                   <label className="text-xs text-slate-400">ZeTheta client id
                     <input className="w-full rounded px-3 py-2 neon-input mt-1 font-mono" placeholder="zt_…" value={d.zetheta_client_id} onChange={(e) => set(g.slug, { zetheta_client_id: e.target.value })} />
                   </label>
+                  <label className="text-xs text-slate-400 sm:col-span-2">Hackathon launch URL{' '}
+                    <span className="text-slate-500">(game rounds send players here with <code>?token=</code>; empty = players sign in with ZeTheta instead)</span>
+                    <input className="w-full rounded px-3 py-2 neon-input mt-1" placeholder="https://game.example/auth/login" value={d.launch_url} onChange={(e) => set(g.slug, { launch_url: e.target.value })} />
+                  </label>
+                  <div className="text-xs text-slate-400 sm:col-span-2 flex flex-wrap items-center justify-between gap-2 p-3 rounded border border-white/10 bg-black/20">
+                    <span>
+                      API key for reporting hackathon scores:{' '}
+                      {g.api_key_hint ? <span className="font-mono text-slate-200">zkg_…{g.api_key_hint}</span> : <span className="text-slate-500">none yet</span>}
+                    </span>
+                    <button type="button" className="px-3 py-1 rounded border border-neon-cyan/40 text-neon-cyan hover:bg-neon-cyan/10" disabled={busy === g.slug} onClick={() => issueKey(g)}>
+                      {g.api_key_hint ? 'Replace key' : 'Create key'}
+                    </button>
+                    {newKey?.slug === g.slug && (
+                      <div className="w-full mt-2 p-3 rounded border border-neon-yellow/40 bg-neon-yellow/5 text-neon-yellow">
+                        <p className="mb-1">Copy this now and send it to the game's developer privately. It won't be shown again.</p>
+                        <code className="block break-all font-mono text-slate-100 select-all">{newKey.key}</code>
+                      </div>
+                    )}
+                  </div>
                   <label className="text-xs text-slate-400">Name
                     <input className="w-full rounded px-3 py-2 neon-input mt-1" value={d.name} onChange={(e) => set(g.slug, { name: e.target.value })} />
                   </label>

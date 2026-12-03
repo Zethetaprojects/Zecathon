@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { authApi } from '../api/auth';
+import { gamesApi } from '../api/games';
 import { roundsApi } from '../api/rounds';
 import { useAuth } from '../hooks/useAuth';
 import { GameProgress, GameRoundScores, GameStatus, HackathonRound } from '../types';
@@ -51,6 +52,9 @@ export function GameRoundClock({ round }: { round: { game_status?: GameStatus | 
 }
 
 const pct = (v: number | null | undefined) => (v == null ? '—' : `${Math.round(v)}%`);
+
+/** Whether some game in the round is played through ZeTheta sign-in (not a Zeckathon launch). */
+export const needsZetheta = (round: HackathonRound) => (round.games ?? []).some((g) => !g.launch);
 
 function downloadCsv(filename: string, rows: (string | number | null | undefined)[][]) {
   const esc = (v: string | number | null | undefined) => {
@@ -177,7 +181,7 @@ export function GameRoundScoresTable({ hackathonId, round }: { hackathonId: numb
                     <td />
                     <td className="px-3 py-1.5 pl-6">
                       @{m.username}
-                      {!m.zetheta_linked && <span className="ml-2 text-[11px] text-neon-pink">ZeTheta not connected</span>}
+                      {!m.zetheta_linked && needsZetheta(round) && <span className="ml-2 text-[11px] text-neon-pink">ZeTheta not connected</span>}
                     </td>
                     {games.map((g) => (
                       <td key={g.slug} className="px-3 py-1.5">{pct(m.best_percent[g.slug])}</td>
@@ -192,8 +196,8 @@ export function GameRoundScoresTable({ hackathonId, round }: { hackathonId: numb
       </div>
       <p className="text-[11px] text-slate-500 mt-2">
         A member's score is the average over the round's games (a game not played counts as 0); the team's score is the
-        average of its members. Equal scores rank the team that finished first higher. Members must connect ZeTheta for
-        their games to count.
+        average of its members. Equal scores rank the team that finished first higher.
+        {needsZetheta(round) && ' For games played through ZeTheta sign-in, members must connect ZeTheta for their games to count.'}
       </p>
     </div>
   );
@@ -250,7 +254,7 @@ function TeamProgress({ hackathonId, round }: { hackathonId: number; round: Hack
                 <td className="px-2 py-1.5">
                   @{m.username}
                   {m.you && <span className="ml-1 text-[11px] text-neon-cyan">(you)</span>}
-                  {!m.zetheta_linked && <span className="ml-2 text-[11px] text-neon-pink">ZeTheta not connected</span>}
+                  {!m.zetheta_linked && needsZetheta(round) && <span className="ml-2 text-[11px] text-neon-pink">ZeTheta not connected</span>}
                 </td>
                 {games.map((g) => (
                   <td key={g.slug} className="px-2 py-1.5">
@@ -264,7 +268,7 @@ function TeamProgress({ hackathonId, round }: { hackathonId: number; round: Hack
         </table>
       </div>
       <p className="text-[11px] text-slate-500 mt-2">
-        Scores arrive from the game through ZeTheta, usually within a minute of finishing. This updates every 30 seconds
+        Scores appear here as soon as the game reports them, usually right after you finish. This updates every 30 seconds
         while the round is live.
       </p>
     </div>
@@ -288,6 +292,7 @@ export function GameRoundCards({
 }) {
   const { user } = useAuth();
   const [linking, setLinking] = useState(false);
+  const [launching, setLaunching] = useState('');
   const [error, setError] = useState('');
   const gameRounds = rounds.filter((r) => r.kind === 'game' && (r.number === 1 || r.published));
   if (gameRounds.length === 0) return null;
@@ -300,6 +305,19 @@ export function GameRoundCards({
     } catch (err) {
       setError(formatError(err, 'Could not start connecting ZeTheta'));
       setLinking(false);
+    }
+  };
+
+  // Zeckathon signs a short-lived launch token; the game opens this round's instance for the player.
+  const play = async (round: HackathonRound, slug: string) => {
+    setLaunching(`${round.number}:${slug}`);
+    setError('');
+    try {
+      const { data } = await gamesApi.launch(hackathonId, round.number, slug);
+      window.location.href = data.url;
+    } catch (err) {
+      setError(formatError(err, 'Could not open the game'));
+      setLaunching('');
     }
   };
 
@@ -330,9 +348,13 @@ export function GameRoundCards({
               <p className="text-xs text-slate-400 mt-4">Your team is not taking part in this round.</p>
             ) : (
               <>
-                {user && taking && !user.zetheta_linked && round.game_status !== 'closed' && (
+                {user && taking && !user.zetheta_linked && needsZetheta(round) && round.game_status !== 'closed' && (
                   <div className="mt-4 px-4 py-3 rounded border border-neon-yellow/40 bg-neon-yellow/5 text-sm text-neon-yellow flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <span>Connect your ZeTheta account first. Games you play before connecting don't count for your team.</span>
+                    <span>
+                      Connect your ZeTheta account first
+                      {(round.games ?? []).some((g) => g.launch) ? ' for the games marked "ZeTheta sign-in"' : ''}. Games you play before
+                      connecting don't count for your team.
+                    </span>
                     <button type="button" onClick={connect} disabled={linking} className="neon-btn neon-btn-primary px-4 py-1.5 text-xs whitespace-nowrap">
                       {linking ? 'Opening ZeTheta...' : 'Connect ZeTheta'}
                     </button>
@@ -344,9 +366,19 @@ export function GameRoundCards({
                       <span key={g.slug} className="px-3 py-1.5 text-xs text-slate-500 border border-white/10 rounded">
                         {g.name} · coming soon
                       </span>
-                    ) : taking && user?.zetheta_linked && live ? (
+                    ) : taking && live && g.launch ? (
+                      <button
+                        key={g.slug}
+                        type="button"
+                        onClick={() => play(round, g.slug)}
+                        disabled={Boolean(launching)}
+                        className="neon-btn neon-btn-primary px-4 py-1.5 text-xs disabled:opacity-60"
+                      >
+                        {launching === `${round.number}:${g.slug}` ? `Opening ${g.name}...` : `Play ${g.name}`}
+                      </button>
+                    ) : taking && live && user?.zetheta_linked ? (
                       <Link key={g.slug} to={`/play/${g.slug}`} className="neon-btn neon-btn-primary px-4 py-1.5 text-xs">
-                        Play {g.name}
+                        Play {g.name} <span className="opacity-70">· ZeTheta sign-in</span>
                       </Link>
                     ) : (
                       <span key={g.slug} className="px-3 py-1.5 text-xs text-slate-300 border border-white/15 rounded">

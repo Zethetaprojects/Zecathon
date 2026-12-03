@@ -133,5 +133,13 @@ def game_round_scores(db: Session, hackathon, number: int, round_row: HackathonR
         return []
     start, end = game_window(hackathon, number, round_row)
     teams = round_teams(db, hackathon, number, round_row)
-    return games_svc.team_scores(db, teams, slugs, window_start=start, window_end=end,
-                                 rule=round_row.attempt_rule or "best")
+
+    def include(a) -> bool:
+        if a.hackathon_id is not None:
+            # Launched from Zeckathon: counts only in its own round. Launching is only possible
+            # while the round is live, so a game finished just after the deadline still counts.
+            return a.hackathon_id == hackathon.id and a.round_number == number
+        # Forwarded by ZeTheta: counts when it happened inside the round's window.
+        return (start is None or a.occurred_at >= start) and (end is None or a.occurred_at <= end)
+
+    return games_svc.team_scores(db, teams, slugs, rule=round_row.attempt_rule or "best", include=include)

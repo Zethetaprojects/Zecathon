@@ -138,7 +138,16 @@ Each game round is **Upcoming**, **Live** or **Closed**. The Rounds page and the
 - **Shortlisting:** "Select top N" on the next round uses the game round's ranking.
 - **Suspicious attempts:** staff can void an attempt in Admin → user → Games. It then stops counting everywhere.
 
-### Requirements for scores to count
+### Two ways a game can take part
+
+1. **Launch token (recommended for hackathons).** The game's **Hackathon launch URL** is set in Admin → Games.
+   - **Play** sends the player to that URL with a signed token saying who they are, which round (the game's event instance) and which team.
+   - The game reports the score straight to Zeckathon with its API key.
+   - No ZeTheta account is needed, and the result counts only in the round it was launched from.
+   - The full spec for game developers is in [game-launch-integration.md](game-launch-integration.md).
+2. **ZeTheta sign-in.** The game has no launch URL. Players sign in on the game with ZeTheta, and results arrive through ZeTheta's webhook. They count when they happened inside the round's window. This path has the requirements below.
+
+### Requirements for scores to count (ZeTheta sign-in games)
 
 - **The player has connected ZeTheta.** Results are matched by ZeTheta account, so games played before connecting don't count.
 - **The game posts results to ZeTheta.** It must send `score` and `maxScore` with the access token from the player's ZeTheta login.

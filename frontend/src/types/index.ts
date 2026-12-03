@@ -156,7 +156,8 @@ export interface HackathonRound {
   /** "submission" (teams submit projects) or "game" (scored from the members' game results). */
   kind?: RoundKind;
   game_slugs?: string[];
-  games?: { slug: string; name: string; skills?: string | null; available: boolean }[];
+  /** launch: played through a Zeckathon launch token, so ZeTheta isn't needed. */
+  games?: { slug: string; name: string; skills?: string | null; available: boolean; launch?: boolean }[];
   opens_at?: string | null;
   attempt_rule?: AttemptRule;
   /** Game rounds: attempts in this window count. */
@@ -351,6 +352,10 @@ export interface Game {
 export interface GameAdmin extends Game {
   id: number;
   zetheta_client_id?: string | null;
+  /** Hackathon play: Zeckathon sends players here with ?token=<launch token>. */
+  launch_url?: string | null;
+  /** Last characters of the game's API key, if one was issued. */
+  api_key_hint?: string | null;
   is_active: boolean;
   sort_order: number;
 }

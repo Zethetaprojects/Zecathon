@@ -1,0 +1,161 @@
+"""Hackathon play with launch tokens (no separate game login).
+
+GET  /api/games/launch/jwks.json        public keys games verify launch tokens with
+POST /api/games/launch                  player: start a game for a live game round
+POST /api/games/round-results           game (API key): report the score of a launch
+POST /api/games/admin/games/{slug}/api-key   staff: issue a new API key for a game
+"""
+
+import datetime as dt
+import logging
+import math
+from typing import Any, Optional
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Response
+from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.auth import get_current_active_user, is_platform_admin
+from app.database import get_db
+from app.models import Game, GameAttempt, GameLaunch, Hackathon, Team, TeamMember, User
+from app.services import game_launch as svc
+from app.services.games import launch_client_id, parse_time
+from app.services.rounds import game_status, game_window, get_round, round_name
+
+router = APIRouter()
+log = logging.getLogger(__name__)
+
+
+@router.get("/launch/jwks.json")
+def launch_jwks(response: Response, db: Session = Depends(get_db)):
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    return svc.jwks(db)
+
+
+class LaunchIn(BaseModel):
+    hackathon_id: int
+    round: int = Field(ge=1)
+    game: str = Field(min_length=1, max_length=100)
+
+
+@router.post("/launch")
+def launch_game(payload: LaunchIn, db: Session = Depends(get_db), user: User = Depends(get_current_active_user)):
+    hackathon = db.get(Hackathon, payload.hackathon_id)
+    if not hackathon:
+        raise HTTPException(status_code=404, detail="Hackathon not found")
+    row = get_round(db, hackathon.id, payload.round)
+    if not row or not row.is_game or payload.game not in (row.game_slugs or []):
+        raise HTTPException(status_code=404, detail="That game is not part of this round")
+    label = round_name(row.number, row)
+    status = game_status(hackathon, row.number, row)
+    if status == "upcoming":
+        raise HTTPException(status_code=403, detail=f"{label} has not opened yet")
+    if status == "closed":
+        raise HTTPException(status_code=403, detail=f"{label} has closed")
+    game = db.query(Game).filter(Game.slug == payload.game).first()
+    if not game or not game.is_active or not game.launch_url:
+        raise HTTPException(status_code=409, detail="This game can't be launched from Zeckathon yet")
+    team = (
+        db.query(Team).join(TeamMember, TeamMember.team_id == Team.id)
+        .filter(Team.hackathon_id == hackathon.id, TeamMember.user_id == user.id).first()
+    )
+    if not team:
+        raise HTTPException(status_code=403, detail="Join a team in this hackathon to play")
+    if row.number > 1 and not any(s.team_id == team.id for s in row.shortlist):
+        raise HTTPException(status_code=403, detail=f"Your team is not in {label}")
+    if (row.attempt_rule or "best") == "first":
+        played = db.query(GameAttempt.id).filter(
+            GameAttempt.user_id == user.id, GameAttempt.hackathon_id == hackathon.id,
+            GameAttempt.round_number == row.number, GameAttempt.client_id == launch_client_id(game),
+            GameAttempt.voided.is_(False),
+        ).first()
+        if played:
+            raise HTTPException(status_code=409, detail=f"Only your first attempt counts in {label}, and you have already played {game.name}")
+    _, end = game_window(hackathon, row.number, row)
+    url, launch = svc.launch(db, user=user, game=game, hackathon=hackathon, round_row=row, team=team,
+                             window_end=end, round_name=label)
+    log.info("Game launch %s: user=%s game=%s hackathon=%s round=%s", launch.id, user.id, game.slug, hackathon.id, row.number)
+    return {"url": url, "launch_id": launch.id, "expires_at": launch.expires_at.isoformat() + "Z"}
+
+
+class RoundResultIn(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    launchId: str = Field(min_length=1, max_length=64)
+    score: float
+    maxScore: float = Field(gt=0)
+    completed: bool = True
+    passed: Optional[bool] = None
+    durationSeconds: Optional[int] = Field(None, ge=0, le=604800)
+    occurredAt: Optional[str] = None
+    # Your id for this result: retries with the same id are safe. Defaults to the launch id
+    # (one result per launch).
+    externalId: Optional[str] = Field(None, min_length=1, max_length=200)
+    activity: Optional[str] = Field(None, min_length=1, max_length=200)
+    data: Optional[dict[str, Any]] = None
+
+
+@router.post("/round-results")
+def report_round_result(payload: RoundResultIn, response: Response, db: Session = Depends(get_db),
+                        authorization: Optional[str] = Header(None)):
+    key = authorization[7:].strip() if authorization and authorization.lower().startswith("bearer ") else None
+    game = svc.game_for_api_key(db, key)
+    if not game:
+        raise HTTPException(status_code=401, detail="Invalid or missing API key")
+    launch = db.get(GameLaunch, payload.launchId)
+    if not launch or launch.game_id != game.id:
+        raise HTTPException(status_code=404, detail="Unknown launch for this game")
+    if not math.isfinite(payload.score) or not math.isfinite(payload.maxScore):
+        raise HTTPException(status_code=400, detail="score and maxScore must be numbers")
+    if payload.score > payload.maxScore:
+        raise HTTPException(status_code=400, detail="score can't be more than maxScore")
+    try:
+        occurred = parse_time(payload.occurredAt)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="occurredAt must be ISO 8601 with a time zone")
+    now = dt.datetime.utcnow()
+    if occurred > now + dt.timedelta(minutes=2):
+        raise HTTPException(status_code=400, detail="occurredAt can't be in the future")
+    occurred = max(occurred, launch.created_at)
+
+    result_id = f"zk:{game.slug}:{payload.externalId or launch.id}"
+    existing = db.query(GameAttempt).filter(GameAttempt.zetheta_result_id == result_id).first()
+    if existing:
+        if existing.launch_id != launch.id:
+            raise HTTPException(status_code=409, detail="externalId already used for another launch")
+        response.status_code = 200
+        return {"status": "duplicate", "id": existing.id}
+    attempt = GameAttempt(
+        zetheta_result_id=result_id, zetheta_sub=f"zk:{launch.user_id}", client_id=launch_client_id(game),
+        client_name=game.name, activity=payload.activity or game.name, score=payload.score, max_score=payload.maxScore,
+        passed=payload.passed, completed=payload.completed, duration_seconds=payload.durationSeconds,
+        occurred_at=occurred, user_id=launch.user_id, launch_id=launch.id,
+        hackathon_id=launch.hackathon_id, round_number=launch.round_number,
+    )
+    db.add(attempt)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        response.status_code = 200
+        return {"status": "duplicate"}
+    response.status_code = 201
+    log.info("Round result: game=%s launch=%s score=%s/%s", game.slug, launch.id, payload.score, payload.maxScore)
+    return {"status": "recorded", "id": attempt.id}
+
+
+@router.post("/admin/games/{slug}/api-key")
+def issue_api_key(slug: str, db: Session = Depends(get_db), user: User = Depends(get_current_active_user)):
+    """Create (or replace) a game's API key. The key is shown once; only its hash is stored."""
+    if not is_platform_admin(user):
+        raise HTTPException(status_code=403, detail="Staff only")
+    game = db.query(Game).filter(Game.slug == slug).first()
+    if not game:
+        raise HTTPException(status_code=404, detail="Game not found")
+    key = svc.new_api_key()
+    game.api_key_hash = svc.hash_api_key(key)
+    game.api_key_hint = key[-4:]
+    db.commit()
+    log.info("API key issued for game %s by user id=%s", slug, user.id)
+    return {"api_key": key, "hint": game.api_key_hint}

@@ -20,6 +20,15 @@ Base = declarative_base()
 MIGRATION_SPECS = {
     "games": [
         ("guest_url", "VARCHAR"),
+        ("launch_url", "VARCHAR"),
+        ("api_key_hash", "VARCHAR"),
+        ("api_key_hint", "VARCHAR"),
+    ],
+    "game_attempts": [
+        ("user_id", "INTEGER"),
+        ("launch_id", "VARCHAR"),
+        ("hackathon_id", "INTEGER"),
+        ("round_number", "INTEGER"),
     ],
     "hackathons": [
         ("rubric", "JSON"),

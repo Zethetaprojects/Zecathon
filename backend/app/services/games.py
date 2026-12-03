@@ -116,8 +116,41 @@ def parse_time(value: str | None) -> dt.datetime:
     return parsed
 
 
+def launch_client_id(game: Game) -> str:
+    """client_id stored on results a game reports straight to Zeckathon (hackathon play)."""
+    return f"zeckathon:{game.slug}"
+
+
+def player_ids(user) -> list[str]:
+    """Every id a player's results are stored under: their ZeTheta sub, and "zk:<id>" for
+    results games report straight to Zeckathon."""
+    return [i for i in (getattr(user, "zetheta_sub", None), f"zk:{user.id}") if i]
+
+
 def games_by_client(db: Session) -> dict[str, Game]:
-    return {g.zetheta_client_id: g for g in db.query(Game).filter(Game.zetheta_client_id.isnot(None)).all()}
+    games = db.query(Game).all()
+    out = {launch_client_id(g): g for g in games}
+    out.update({g.zetheta_client_id: g for g in games if g.zetheta_client_id})
+    return out
+
+
+def better(a: GameAttempt, b: GameAttempt | None, rule: str = "best") -> bool:
+    """Whether attempt a should count instead of b."""
+    if b is None:
+        return True
+    if rule == "first":
+        return a.occurred_at < b.occurred_at
+    return a.percent > b.percent or (a.percent == b.percent and a.occurred_at < b.occurred_at)
+
+
+def for_player(picked: dict, ids: list[str], slug: str, rule: str = "best") -> GameAttempt | None:
+    """The counting attempt for one player and game across all their ids."""
+    chosen = None
+    for i in ids:
+        a = picked.get((i, slug))
+        if a is not None and better(a, chosen, rule):
+            chosen = a
+    return chosen
 
 
 def attempts_for(db: Session, subs: Iterable[str]) -> list[GameAttempt]:
@@ -150,6 +183,7 @@ def pick_by_game(
     window_start: dt.datetime | None = None,
     window_end: dt.datetime | None = None,
     rule: str = "best",
+    include=None,
 ) -> dict[tuple[str, str], GameAttempt]:
     """The counting attempt per (sub, game slug) inside the window.
 
@@ -165,14 +199,10 @@ def pick_by_game(
             continue
         if window_end and a.occurred_at > window_end:
             continue
+        if include is not None and not include(a):
+            continue
         key = (a.zetheta_sub, game.slug)
-        cur = best.get(key)
-        if cur is None:
-            best[key] = a
-        elif rule == "first":
-            if a.occurred_at < cur.occurred_at:
-                best[key] = a
-        elif a.percent > cur.percent or (a.percent == cur.percent and a.occurred_at < cur.occurred_at):
+        if better(a, best.get(key), rule):
             best[key] = a
     return best
 
@@ -185,6 +215,7 @@ def team_scores(
     window_start: dt.datetime | None = None,
     window_end: dt.datetime | None = None,
     rule: str = "best",
+    include=None,
 ) -> list[dict]:
     """Game scores for teams, as percents (0-100).
 
@@ -192,9 +223,9 @@ def team_scores(
     percent (a game they have not played counts as 0). A team's score is the mean of its
     members' scores, so every member's play matters. Teams are returned best first.
     """
-    subs = [m.user.zetheta_sub for t in teams for m in t.members if m.user and m.user.zetheta_sub]
+    subs = [i for t in teams for m in t.members if m.user for i in player_ids(m.user)]
     picked = pick_by_game(attempts_for(db, subs), games_by_client(db),
-                          window_start=window_start, window_end=window_end, rule=rule)
+                          window_start=window_start, window_end=window_end, rule=rule, include=include)
     out = []
     for t in teams:
         members = []
@@ -202,10 +233,11 @@ def team_scores(
             u = m.user
             if not u:
                 continue
-            per = {s: (picked[(u.zetheta_sub, s)].percent if u.zetheta_sub and (u.zetheta_sub, s) in picked else None)
-                   for s in slugs}
+            ids = player_ids(u)
+            chosen = {s: for_player(picked, ids, s, rule) for s in slugs}
+            per = {s: (a.percent if a else None) for s, a in chosen.items()}
             score = round(sum(v or 0 for v in per.values()) / len(slugs), 2) if slugs else 0.0
-            counted = [picked[(u.zetheta_sub, s)] for s in slugs if u.zetheta_sub and (u.zetheta_sub, s) in picked]
+            counted = [a for a in chosen.values() if a]
             members.append({"user_id": u.id, "username": u.username, "zetheta_linked": bool(u.zetheta_sub),
                             "best_percent": per, "score": score, "played": bool(counted),
                             "finished_at": max((a.occurred_at for a in counted), default=None)})

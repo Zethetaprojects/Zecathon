@@ -65,7 +65,10 @@ def _round_out(db: Session, hackathon: Hackathon, number: int, row: HackathonRou
         out.kind = "game"
         out.game_slugs = [s for s in (row.game_slugs or []) if s in games]
         out.games = [
-            {"slug": g.slug, "name": g.name, "skills": g.skills, "available": bool(g.play_url and g.is_active)}
+            {"slug": g.slug, "name": g.name, "skills": g.skills,
+             # launch: plays through a Zeckathon launch token (no ZeTheta needed for this game)
+             "launch": bool(g.launch_url and g.is_active),
+             "available": bool((g.play_url or g.launch_url) and g.is_active)}
             for g in (games[s] for s in out.game_slugs)
         ]
         out.opens_at = row.opens_at
