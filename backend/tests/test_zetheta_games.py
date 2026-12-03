@@ -28,6 +28,7 @@ def zetheta(monkeypatch):
     monkeypatch.setattr(settings, "zetheta_client_secret", "zts_secret")
     monkeypatch.setattr(settings, "public_base_url", "http://testserver")
     monkeypatch.setattr(settings, "zetheta_results_webhook_secret", WEBHOOK_SECRET)
+    monkeypatch.setattr(settings, "zetheta_other_issuers", "https://zetheta.online")
     monkeypatch.setattr(zetheta_oidc, "discovery", lambda: {
         "issuer": ISSUER,
         "authorization_endpoint": f"{ISSUER}/oauth/authorize",

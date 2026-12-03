@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     zetheta_issuer: str = ""  # e.g. https://34.100.229.153.sslip.io (no trailing slash)
     # Other addresses of the same ZeTheta server (comma-separated). Result webhooks may name
     # any of them as their issuer, e.g. https://zetheta.online.
-    zetheta_other_issuers: str = "https://zetheta.online"
+    zetheta_other_issuers: str = ""
     zetheta_client_id: str = ""  # zt_...
     zetheta_client_secret: str = ""  # zts_... (server-side only)
     # ZeTheta account type -> Zeckathon role for NEW accounts. ZeTheta admins are never

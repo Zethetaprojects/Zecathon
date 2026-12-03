@@ -64,6 +64,7 @@ services:
       DISABLE_API_DOCS: ${DISABLE_API_DOCS:-true}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
       ZETHETA_ISSUER: ${ZETHETA_ISSUER:-}
+      ZETHETA_OTHER_ISSUERS: ${ZETHETA_OTHER_ISSUERS:-}
       ZETHETA_CLIENT_ID: ${ZETHETA_CLIENT_ID:-}
       ZETHETA_CLIENT_SECRET: ${ZETHETA_CLIENT_SECRET:-}
       ZETHETA_ROLE_MAP: ${ZETHETA_ROLE_MAP:-candidate:participant,employer:employer,college:organizer,admin:participant}
