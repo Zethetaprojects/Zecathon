@@ -162,8 +162,10 @@ export interface HackathonRound {
   /** Game rounds: attempts in this window count. */
   window_start?: string | null;
   window_end?: string | null;
+  game_status?: GameStatus | null;
 }
 
+export type GameStatus = 'upcoming' | 'live' | 'closed';
 export type RoundKind = 'submission' | 'game';
 export type AttemptRule = 'best' | 'first';
 
@@ -233,11 +235,44 @@ export interface GameRoundScores {
   window_start?: string | null;
   window_end?: string | null;
   attempt_rule: AttemptRule;
+  status: GameStatus;
   teams: {
     team_id: number;
     team_name: string;
     score: number;
-    members: { user_id: number; username: string; zetheta_linked: boolean; played: boolean; score: number; best_percent: Record<string, number | null> }[];
+    members_played: number;
+    finished_at?: string | null;
+    members: {
+      user_id: number;
+      username: string;
+      zetheta_linked: boolean;
+      played: boolean;
+      score: number;
+      finished_at?: string | null;
+      best_percent: Record<string, number | null>;
+    }[];
+  }[];
+}
+
+/** A participant's view of their team in a game round. */
+export interface GameProgress {
+  round: number;
+  team_id: number;
+  team_name: string;
+  taking_part: boolean;
+  status: GameStatus;
+  window_start?: string | null;
+  window_end?: string | null;
+  results_published: boolean;
+  team_score: number | null;
+  members: {
+    user_id: number;
+    username: string;
+    you: boolean;
+    zetheta_linked: boolean;
+    played: Record<string, boolean>;
+    percent: Record<string, number | null> | null;
+    score: number | null;
   }[];
 }
 

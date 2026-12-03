@@ -125,6 +125,7 @@ class MemberGameScore(BaseModel):
     best_percent: dict[str, Optional[float]]
     score: float  # mean of best percents over the counted games; a game not played = 0
     played: bool = False
+    finished_at: Optional[dt.datetime] = None
 
 
 class TeamGameScore(BaseModel):
@@ -132,6 +133,8 @@ class TeamGameScore(BaseModel):
     team_name: str
     score: float  # mean of member scores
     members: List[MemberGameScore]
+    members_played: int = 0
+    finished_at: Optional[dt.datetime] = None
 
 
 class HackathonGameScoresOut(BaseModel):
@@ -282,7 +285,7 @@ async def zetheta_result_webhook(request: Request, db: Session = Depends(get_db)
         raise HTTPException(status_code=400, detail=f"Invalid body: {exc}")
     if event.event != "result.created":
         return {"status": "ignored"}
-    if zetheta_oidc.issuer() and event.issuer.rstrip("/") != zetheta_oidc.issuer():
+    if zetheta_oidc.issuer() and event.issuer.rstrip("/") not in zetheta_oidc.known_issuers():
         raise HTTPException(status_code=400, detail="Unknown issuer")
     if db.query(GameAttempt.id).filter(GameAttempt.zetheta_result_id == event.id).first():
         return {"status": "duplicate"}

@@ -41,6 +41,19 @@ export default function PublicLeaderboard() {
   }, [hackathonId, round]);
 
   const activeRound = rounds.find((r) => r.number === round);
+  const liveGame = activeRound?.kind === 'game' && activeRound.game_status === 'live';
+
+  // A live game round's scores change as members play: refresh every 30 seconds.
+  useEffect(() => {
+    if (!liveGame || round === undefined) return;
+    const t = window.setInterval(() => {
+      leaderboardApi
+        .getPublic(hackathonId, round)
+        .then((res) => setEntries(res.data))
+        .catch(() => {});
+    }, 30_000);
+    return () => window.clearInterval(t);
+  }, [liveGame, hackathonId, round]);
 
   return (
     <PageLayout className="px-4 py-8 sm:px-6 lg:px-8">
@@ -67,6 +80,7 @@ export default function PublicLeaderboard() {
               <RoundTabs rounds={rounds.filter((r) => r.results_published)} active={round} onChange={setRound} />
               {activeRound?.kind === 'game' ? (
                 <p className="text-[11px] text-slate-500 mt-2">
+                  {liveGame && <span className="text-neon-cyan">● Live: updates every 30 seconds. </span>}
                   This round is scored from the games the team's members play: each member's {activeRound.attempt_rule === 'first' ? 'first' : 'best'} attempt per game, averaged across the team.
                 </p>
               ) : activeRound && activeRound.judge_weight > 0 && (

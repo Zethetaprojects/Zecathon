@@ -87,7 +87,7 @@ def _game_leaderboard(db: Session, hackathon_id: int, round_number: int, row) ->
     hackathon = db.get(Hackathon, hackathon_id)
     entries = []
     for t in game_round_scores(db, hackathon, round_number, row):
-        played = sum(1 for m in t["members"] if m["played"])
+        played = t["members_played"]
         if not played:
             continue
         total = round(t["score"] * 10)

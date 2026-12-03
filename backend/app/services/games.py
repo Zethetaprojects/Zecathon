@@ -205,12 +205,18 @@ def team_scores(
             per = {s: (picked[(u.zetheta_sub, s)].percent if u.zetheta_sub and (u.zetheta_sub, s) in picked else None)
                    for s in slugs}
             score = round(sum(v or 0 for v in per.values()) / len(slugs), 2) if slugs else 0.0
+            counted = [picked[(u.zetheta_sub, s)] for s in slugs if u.zetheta_sub and (u.zetheta_sub, s) in picked]
             members.append({"user_id": u.id, "username": u.username, "zetheta_linked": bool(u.zetheta_sub),
-                            "best_percent": per, "score": score,
-                            "played": any(v is not None for v in per.values())})
+                            "best_percent": per, "score": score, "played": bool(counted),
+                            "finished_at": max((a.occurred_at for a in counted), default=None)})
         team_score = round(sum(m["score"] for m in members) / len(members), 2) if members else 0.0
-        out.append({"team_id": t.id, "team_name": t.name, "score": team_score, "members": members})
-    out.sort(key=lambda x: (-x["score"], x["team_name"].lower()))
+        done = [m["finished_at"] for m in members if m["finished_at"]]
+        out.append({"team_id": t.id, "team_name": t.name, "score": team_score, "members": members,
+                    "members_played": sum(1 for m in members if m["played"]),
+                    # When the team's last counted attempt happened: equal scores rank the earlier team higher.
+                    "finished_at": max(done) if done else None})
+    far = dt.datetime.max
+    out.sort(key=lambda x: (-x["score"], x["finished_at"] or far, x["team_name"].lower()))
     return out
 
 

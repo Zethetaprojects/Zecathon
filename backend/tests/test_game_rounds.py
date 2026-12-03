@@ -103,3 +103,39 @@ def test_round_with_submissions_cannot_become_a_game_round(db, auth_client, part
     assert _submit(participant_client, t1, ps_id).status_code == 201
     r = auth_client.put(f"/api/hackathons/{hid}/rounds/1", json={"kind": "game", "game_slugs": ["escape-theta"]})
     assert r.status_code == 400 and "already submitted" in r.json()["detail"]
+
+
+def test_round_one_game_window_status_progress_and_ties(db, auth_client, participant_client, second_participant):
+    _game(db)
+    hid, ps_id, (t1, t2) = _setup(auth_client, participant_client, second_participant)
+    now = datetime.utcnow()
+    closes = now + timedelta(hours=2)
+    r = auth_client.put(f"/api/hackathons/{hid}/rounds/1", json={
+        "kind": "game", "game_slugs": ["escape-theta"], "submission_deadline": _iso(closes)})
+    body = r.json()
+    assert r.status_code == 200 and body["game_status"] == "live"
+    assert body["window_end"].startswith(closes.strftime("%Y-%m-%dT%H:%M"))
+    # Opening after closing is refused.
+    r = auth_client.put(f"/api/hackathons/{hid}/rounds/1", json={"opens_at": _iso(closes + timedelta(hours=1))})
+    assert r.status_code == 400
+
+    _link(db, "participant", "sub-x")
+    _link(db, "participant2", "sub-y")
+    _attempt(db, "sub-x", 80, now - timedelta(minutes=5))    # finished later
+    _attempt(db, "sub-y", 80, now - timedelta(minutes=20))   # same score, finished earlier
+    _attempt(db, "sub-y", 100, closes + timedelta(minutes=1))  # after closing: ignored
+    board = auth_client.get(f"/api/leaderboard/{hid}?round=1").json()
+    assert [e["team_id"] for e in board] == [t2, t1]
+
+    prog = participant_client.get(f"/api/hackathons/{hid}/rounds/1/my-game-progress").json()
+    assert prog["taking_part"] and prog["status"] == "live" and prog["team_score"] is None
+    me = prog["members"][0]
+    assert me["you"] and me["played"] == {"escape-theta": True} and me["percent"] == {"escape-theta": 80.0}
+
+    auth_client.put(f"/api/hackathons/{hid}/rounds/1", json={"results_published": True})
+    prog = participant_client.get(f"/api/hackathons/{hid}/rounds/1/my-game-progress").json()
+    assert prog["team_score"] == 80.0
+
+    # Closed once the window ends.
+    auth_client.put(f"/api/hackathons/{hid}/rounds/1", json={"submission_deadline": _iso(now - timedelta(minutes=1))})
+    assert auth_client.get(f"/api/hackathons/{hid}/rounds").json()[0]["game_status"] == "closed"

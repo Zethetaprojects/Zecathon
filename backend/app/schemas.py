@@ -478,6 +478,7 @@ class RoundOut(BaseModel):
     # Game rounds: the attempts that count fall in this window (computed).
     window_start: Optional[datetime] = None
     window_end: Optional[datetime] = None
+    game_status: Optional[str] = None  # game rounds: upcoming / live / closed
 
 
 ROUND_KINDS = ("submission", "game")

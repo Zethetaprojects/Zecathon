@@ -1,14 +1,17 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { authApi } from '../api/auth';
 import { roundsApi } from '../api/rounds';
 import { useAuth } from '../hooks/useAuth';
-import { GameRoundScores, HackathonRound } from '../types';
+import { GameProgress, GameRoundScores, GameStatus, HackathonRound } from '../types';
 import { formatError } from '../utils/formatError';
-import { formatDateTime, isPast } from '../utils/hackathon';
+import { formatDateTime } from '../utils/hackathon';
+import Countdown from './Countdown';
+
+const REFRESH_MS = 30_000;
 
 /** "between X and Y" / "from X" / "until Y" for a game round's counting window. */
-export function windowText(round: HackathonRound) {
+export function windowText(round: { window_start?: string | null; window_end?: string | null }) {
   const from = round.window_start ? formatDateTime(round.window_start) : null;
   const until = round.window_end ? formatDateTime(round.window_end) : null;
   if (from && until) return `Attempts between ${from} and ${until} count.`;
@@ -23,92 +26,264 @@ export function ruleText(round: HackathonRound) {
     : "Each member's best attempt at each game counts.";
 }
 
+const statusStyle: Record<GameStatus, string> = {
+  upcoming: 'border-neon-yellow/40 text-neon-yellow',
+  live: 'border-neon-cyan/50 text-neon-cyan bg-neon-cyan/10',
+  closed: 'border-white/15 text-slate-400',
+};
+
+export function GameStatusBadge({ status }: { status?: GameStatus | null }) {
+  if (!status) return null;
+  return (
+    <span className={`px-2.5 py-1 rounded text-[10px] uppercase tracking-wider border ${statusStyle[status]}`}>
+      {status === 'live' ? '● Live' : status === 'upcoming' ? 'Upcoming' : 'Closed'}
+    </span>
+  );
+}
+
+/** Countdown to the round opening (upcoming) or closing (live). */
+export function GameRoundClock({ round }: { round: { game_status?: GameStatus | null; window_start?: string | null; window_end?: string | null } }) {
+  if (round.game_status === 'upcoming' && round.window_start)
+    return <Countdown targetDate={round.window_start} label="Opens in" className="text-xs" />;
+  if (round.game_status === 'live' && round.window_end)
+    return <Countdown targetDate={round.window_end} label="Closes in" className="text-xs" />;
+  return null;
+}
+
+const pct = (v: number | null | undefined) => (v == null ? '—' : `${Math.round(v)}%`);
+
+function downloadCsv(filename: string, rows: (string | number | null | undefined)[][]) {
+  const esc = (v: string | number | null | undefined) => {
+    const s = v == null ? '' : String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const blob = new Blob([rows.map((r) => r.map(esc).join(',')).join('\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 /**
  * Organisers, judges and staff: a game round's team scores with every member's
- * counted percent per game.
+ * counted percent per game. Refreshes itself while the round is live.
  */
 export function GameRoundScoresTable({ hackathonId, round }: { hackathonId: number; round: HackathonRound }) {
   const [data, setData] = useState<GameRoundScores | null>(null);
   const [error, setError] = useState('');
+  const [updated, setUpdated] = useState<Date | null>(null);
 
-  useEffect(() => {
-    setError('');
+  const load = useCallback(() => {
     roundsApi
       .gameScores(hackathonId, round.number)
-      .then((r) => setData(r.data))
+      .then((r) => {
+        setData(r.data);
+        setUpdated(new Date());
+        setError('');
+      })
       .catch((err) => setError(formatError(err, 'Could not load game scores')));
-  }, [hackathonId, round.number, round.game_slugs?.join(','), round.attempt_rule, round.opens_at]);
+  }, [hackathonId, round.number]);
 
-  if (error) return <p className="text-xs text-neon-pink">{error}</p>;
-  if (!data) return <p className="text-xs text-slate-500">Loading game scores...</p>;
-  if (data.teams.length === 0) {
-    return <p className="text-xs text-slate-500">{round.number > 1 ? 'Shortlist teams to see their game scores here.' : 'No teams yet.'}</p>;
-  }
+  useEffect(() => {
+    load();
+  }, [load, round.game_slugs?.join(','), round.attempt_rule, round.opens_at, round.window_end]);
+
+  useEffect(() => {
+    if (data?.status !== 'live') return;
+    const t = window.setInterval(load, REFRESH_MS);
+    return () => window.clearInterval(t);
+  }, [data?.status, load]);
+
   const games = round.games ?? [];
+
+  const exportCsv = () => {
+    if (!data) return;
+    const rows: (string | number | null | undefined)[][] = [
+      ['Rank', 'Team', 'Member', 'ZeTheta connected', ...games.map((g) => `${g.name} (%)`), 'Score (%)', 'Last counted attempt (UTC)'],
+    ];
+    data.teams.forEach((t, i) => {
+      rows.push([i + 1, t.team_name, '(team)', '', ...games.map(() => ''), t.score.toFixed(2), t.finished_at ?? '']);
+      for (const m of t.members)
+        rows.push(['', t.team_name, m.username, m.zetheta_linked ? 'yes' : 'no',
+          ...games.map((g) => m.best_percent[g.slug]?.toFixed(2) ?? ''), m.score.toFixed(2), m.finished_at ?? '']);
+    });
+    downloadCsv(`${round.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-game-scores.csv`, rows);
+  };
+
+  if (error && !data) return <p className="text-xs text-neon-pink">{error}</p>;
+  if (!data) return <p className="text-xs text-slate-500">Loading game scores...</p>;
+
+  const toolbar = (
+    <div className="flex flex-wrap items-center justify-between gap-2 mb-3 text-[11px] text-slate-500">
+      <span>
+        {data.teams.reduce((n, t) => n + t.members_played, 0)} of {data.teams.reduce((n, t) => n + t.members.length, 0)} players
+        have a counted attempt
+        {updated && ` · updated ${updated.toLocaleTimeString()}`}
+        {data.status === 'live' && ' · refreshes every 30 s'}
+      </span>
+      <span className="flex gap-2">
+        <button type="button" onClick={load} className="px-3 py-1 rounded border border-white/15 text-slate-300 hover:text-white">
+          Refresh
+        </button>
+        <button type="button" onClick={exportCsv} disabled={data.teams.length === 0}
+          className="px-3 py-1 rounded border border-neon-cyan/40 text-neon-cyan hover:bg-neon-cyan/10 disabled:opacity-40">
+          Download CSV
+        </button>
+      </span>
+    </div>
+  );
+
+  if (data.teams.length === 0) {
+    return (
+      <>
+        {toolbar}
+        <p className="text-xs text-slate-500">{round.number > 1 ? 'Shortlist teams to see their game scores here.' : 'No teams yet.'}</p>
+      </>
+    );
+  }
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-left text-[10px] uppercase tracking-widest text-slate-500 border-b border-white/10">
-            <th className="px-3 py-2">#</th>
-            <th className="px-3 py-2">Team / member</th>
-            {games.map((g) => (
-              <th key={g.slug} className="px-3 py-2">{g.name}</th>
-            ))}
-            <th className="px-3 py-2">Score</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.teams.map((t, i) => (
-            <Fragment key={t.team_id}>
-              <tr className="border-b border-white/10">
-                <td className="px-3 py-2 text-slate-500">{i + 1}</td>
-                <td className="px-3 py-2 text-white font-semibold">{t.team_name}</td>
-                {games.map((g) => (
-                  <td key={g.slug} />
-                ))}
-                <td className="px-3 py-2 text-neon-cyan font-semibold">{t.score.toFixed(1)}%</td>
-              </tr>
-              {t.members.map((m) => (
-                <tr key={`${t.team_id}-${m.user_id}`} className="border-b border-white/5 text-slate-300">
-                  <td />
-                  <td className="px-3 py-1.5 pl-6">
-                    @{m.username}
-                    {!m.zetheta_linked && <span className="ml-2 text-[11px] text-neon-pink">ZeTheta not connected</span>}
-                  </td>
-                  {games.map((g) => {
-                    const v = m.best_percent[g.slug];
-                    return (
-                      <td key={g.slug} className="px-3 py-1.5">
-                        {v == null ? '—' : `${Math.round(v)}%`}
-                      </td>
-                    );
-                  })}
-                  <td className="px-3 py-1.5">{m.score.toFixed(1)}%</td>
-                </tr>
+    <div>
+      {toolbar}
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-[10px] uppercase tracking-widest text-slate-500 border-b border-white/10">
+              <th className="px-3 py-2">#</th>
+              <th className="px-3 py-2">Team / member</th>
+              {games.map((g) => (
+                <th key={g.slug} className="px-3 py-2">{g.name}</th>
               ))}
-            </Fragment>
-          ))}
-        </tbody>
-      </table>
+              <th className="px-3 py-2">Score</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.teams.map((t, i) => (
+              <Fragment key={t.team_id}>
+                <tr className="border-b border-white/10">
+                  <td className="px-3 py-2 text-slate-500">{i + 1}</td>
+                  <td className="px-3 py-2 text-white font-semibold">
+                    {t.team_name}
+                    <span className="ml-2 text-[11px] font-normal text-slate-500">{t.members_played}/{t.members.length} played</span>
+                  </td>
+                  {games.map((g) => (
+                    <td key={g.slug} />
+                  ))}
+                  <td className="px-3 py-2 text-neon-cyan font-semibold">{t.score.toFixed(1)}%</td>
+                </tr>
+                {t.members.map((m) => (
+                  <tr key={`${t.team_id}-${m.user_id}`} className="border-b border-white/5 text-slate-300">
+                    <td />
+                    <td className="px-3 py-1.5 pl-6">
+                      @{m.username}
+                      {!m.zetheta_linked && <span className="ml-2 text-[11px] text-neon-pink">ZeTheta not connected</span>}
+                    </td>
+                    {games.map((g) => (
+                      <td key={g.slug} className="px-3 py-1.5">{pct(m.best_percent[g.slug])}</td>
+                    ))}
+                    <td className="px-3 py-1.5">{m.score.toFixed(1)}%</td>
+                  </tr>
+                ))}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <p className="text-[11px] text-slate-500 mt-2">
         A member's score is the average over the round's games (a game not played counts as 0); the team's score is the
-        average of its members. Members must connect ZeTheta for their games to count.
+        average of its members. Equal scores rank the team that finished first higher. Members must connect ZeTheta for
+        their games to count.
+      </p>
+    </div>
+  );
+}
+
+/** A participant's own team in a game round: who has played, their own scores, and the team score once published. */
+function TeamProgress({ hackathonId, round }: { hackathonId: number; round: HackathonRound }) {
+  const [data, setData] = useState<GameProgress | null>(null);
+
+  const load = useCallback(() => {
+    roundsApi.myGameProgress(hackathonId, round.number).then((r) => setData(r.data)).catch(() => setData(null));
+  }, [hackathonId, round.number]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+  useEffect(() => {
+    if (data?.status !== 'live') return;
+    const t = window.setInterval(load, REFRESH_MS);
+    return () => window.clearInterval(t);
+  }, [data?.status, load]);
+
+  if (!data || !data.taking_part) return null;
+  const games = round.games ?? [];
+  return (
+    <div className="mt-4 rounded-lg border border-white/10 bg-black/20 p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+        <p className="text-xs text-slate-300">
+          <span className="text-white font-semibold">{data.team_name}</span> ·{' '}
+          {data.members.filter((m) => Object.values(m.played).some(Boolean)).length} of {data.members.length} members have played
+        </p>
+        <p className="text-xs">
+          {data.results_published && data.team_score != null ? (
+            <span className="text-neon-cyan font-semibold">Team score {data.team_score.toFixed(1)}%</span>
+          ) : (
+            <span className="text-slate-500">Team score appears when the organisers publish results</span>
+          )}
+        </p>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-[10px] uppercase tracking-widest text-slate-500 border-b border-white/10">
+              <th className="px-2 py-1.5">Member</th>
+              {games.map((g) => (
+                <th key={g.slug} className="px-2 py-1.5">{g.name}</th>
+              ))}
+              <th className="px-2 py-1.5">Score</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.members.map((m) => (
+              <tr key={m.user_id} className="border-b border-white/5 text-slate-300">
+                <td className="px-2 py-1.5">
+                  @{m.username}
+                  {m.you && <span className="ml-1 text-[11px] text-neon-cyan">(you)</span>}
+                  {!m.zetheta_linked && <span className="ml-2 text-[11px] text-neon-pink">ZeTheta not connected</span>}
+                </td>
+                {games.map((g) => (
+                  <td key={g.slug} className="px-2 py-1.5">
+                    {m.percent ? pct(m.percent[g.slug]) : m.played[g.slug] ? <span className="text-neon-cyan">✓ played</span> : '—'}
+                  </td>
+                ))}
+                <td className="px-2 py-1.5">{m.score != null ? `${m.score.toFixed(1)}%` : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-[11px] text-slate-500 mt-2">
+        Scores arrive from the game through ZeTheta, usually within a minute of finishing. This updates every 30 seconds
+        while the round is live.
       </p>
     </div>
   );
 }
 
 /**
- * Participants: the game rounds their team takes part in, with a Play button per game.
- * Scores reach Zeckathon through ZeTheta, so an unconnected account is asked to connect first.
+ * Participants: the game rounds their team takes part in, with status, a countdown,
+ * Play buttons and their team's progress. Scores reach Zeckathon through ZeTheta, so an
+ * unconnected account is asked to connect first.
  */
 export function GameRoundCards({
+  hackathonId,
   rounds,
   inRound,
 }: {
+  hackathonId: number;
   rounds: HackathonRound[];
-  /** Whether the viewer's team takes part in this round (null = not in a team / signed out). */
+  /** Whether the viewer's team takes part in this round (null = not in a team / signed out / organiser). */
   inRound: (round: HackathonRound) => boolean | null;
 }) {
   const { user } = useAuth();
@@ -132,11 +307,16 @@ export function GameRoundCards({
     <div className="space-y-4">
       {gameRounds.map((round) => {
         const taking = inRound(round);
-        const closed = isPast(round.window_end);
-        const notOpen = Boolean(round.window_start) && !isPast(round.window_start);
+        const live = round.game_status === 'live';
         return (
           <section key={round.number} className="glass-panel p-5 sm:p-6 border border-neon-purple/30">
-            <p className="text-[10px] uppercase tracking-widest text-neon-purple mb-1">Round {round.number} · game round</p>
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
+              <p className="text-[10px] uppercase tracking-widest text-neon-purple">Round {round.number} · game round</p>
+              <div className="flex items-center gap-3">
+                <GameRoundClock round={round} />
+                <GameStatusBadge status={round.game_status} />
+              </div>
+            </div>
             <h2 className="text-lg font-semibold text-white mb-2">{round.name}</h2>
             <p className="text-sm text-slate-300 leading-relaxed">
               This round is scored from the games below, not from a submission. {ruleText(round)} Your team's score is the
@@ -150,7 +330,7 @@ export function GameRoundCards({
               <p className="text-xs text-slate-400 mt-4">Your team is not taking part in this round.</p>
             ) : (
               <>
-                {user && taking && !user.zetheta_linked && (
+                {user && taking && !user.zetheta_linked && round.game_status !== 'closed' && (
                   <div className="mt-4 px-4 py-3 rounded border border-neon-yellow/40 bg-neon-yellow/5 text-sm text-neon-yellow flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <span>Connect your ZeTheta account first. Games you play before connecting don't count for your team.</span>
                     <button type="button" onClick={connect} disabled={linking} className="neon-btn neon-btn-primary px-4 py-1.5 text-xs whitespace-nowrap">
@@ -164,7 +344,7 @@ export function GameRoundCards({
                       <span key={g.slug} className="px-3 py-1.5 text-xs text-slate-500 border border-white/10 rounded">
                         {g.name} · coming soon
                       </span>
-                    ) : taking && user?.zetheta_linked && !closed && !notOpen ? (
+                    ) : taking && user?.zetheta_linked && live ? (
                       <Link key={g.slug} to={`/play/${g.slug}`} className="neon-btn neon-btn-primary px-4 py-1.5 text-xs">
                         Play {g.name}
                       </Link>
@@ -176,16 +356,24 @@ export function GameRoundCards({
                   )}
                 </div>
                 <p className="text-[11px] text-slate-500 mt-3">
-                  {closed
-                    ? 'This round has closed.'
-                    : notOpen
-                      ? `Opens ${formatDateTime(round.window_start)}.`
+                  {round.game_status === 'closed'
+                    ? 'This round has closed. Attempts made after the deadline do not count.'
+                    : round.game_status === 'upcoming'
+                      ? round.window_start
+                        ? `The games open for this round on ${formatDateTime(round.window_start)}.`
+                        : 'The games open when the organisers start this round.'
                       : !user
                         ? 'Log in and join a team to play for this hackathon.'
                         : taking === null
                           ? 'Join a team to play for this hackathon.'
-                          : `Results appear on the leaderboard once the organisers publish them.`}
+                          : 'Play before the round closes. Results appear on the leaderboard once the organisers publish them.'}
                 </p>
+                {user && taking && <TeamProgress hackathonId={hackathonId} round={round} />}
+                {round.results_published && (
+                  <Link to={`/hackathons/${hackathonId}/leaderboard`} className="inline-block mt-3 text-xs text-neon-cyan hover:text-white">
+                    See the {round.name} leaderboard →
+                  </Link>
+                )}
               </>
             )}
           </section>

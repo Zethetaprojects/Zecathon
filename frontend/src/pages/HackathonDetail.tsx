@@ -820,6 +820,7 @@ export default function HackathonDetail() {
         {rounds.some((r) => r.kind === 'game') && (
           <div className="mb-8">
             <GameRoundCards
+              hackathonId={hackathonId}
               rounds={rounds}
               inRound={(r) =>
                 !myTeam || isManager ? null : r.number === 1 ? true : Boolean(r.shortlisted_team_ids?.includes(myTeam.id))

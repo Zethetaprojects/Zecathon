@@ -38,6 +38,12 @@ def issuer() -> str:
     return settings.zetheta_issuer.rstrip("/")
 
 
+def known_issuers() -> set[str]:
+    """The configured issuer plus other addresses of the same ZeTheta server (same accounts)."""
+    others = {i.strip().rstrip("/") for i in settings.zetheta_other_issuers.split(",") if i.strip()}
+    return {issuer(), *others} - {""}
+
+
 def _cached(key: str, ttl: int, loader):
     now = time.time()
     with _lock:

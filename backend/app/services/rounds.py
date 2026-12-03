@@ -82,8 +82,27 @@ def game_window(hackathon, number: int, round_row: Optional[HackathonRound]):
     start = round_row.opens_at if round_row else None
     if start is None:
         start = hackathon.start_date if number == 1 else (round_row.published_at if round_row else None)
-    end = hackathon.submission_deadline if number == 1 else (round_row.submission_deadline if round_row else None)
+    if number == 1:
+        # Round 1 may close its games earlier/later than the hackathon's submission deadline.
+        end = (round_row.submission_deadline if round_row and round_row.submission_deadline else None) or hackathon.submission_deadline
+    else:
+        end = round_row.submission_deadline if round_row else None
     return start, end
+
+
+def game_status(hackathon, number: int, round_row: Optional[HackathonRound], now=None) -> str:
+    """upcoming / live / closed for a game round (later rounds are upcoming until published)."""
+    import datetime as dt
+
+    now = now or dt.datetime.utcnow()
+    if number > 1 and not (round_row and round_row.published):
+        return "upcoming"
+    start, end = game_window(hackathon, number, round_row)
+    if start and now < start:
+        return "upcoming"
+    if end and now > end:
+        return "closed"
+    return "live"
 
 
 def round_teams(db: Session, hackathon, number: int, round_row: Optional[HackathonRound]):

@@ -13,7 +13,7 @@ import BackButton from '../components/BackButton';
 import LoadingScreen from '../components/LoadingScreen';
 import DateTimeInput from '../components/DateTimeInput';
 import HackathonGameScores from '../components/HackathonGameScores';
-import { GameRoundScoresTable, windowText } from '../components/GameRounds';
+import { GameRoundClock, GameRoundScoresTable, GameStatusBadge, windowText } from '../components/GameRounds';
 
 interface Draft {
   name: string;
@@ -129,7 +129,7 @@ export default function HackathonRounds() {
       if (d.kind === 'game' && d.gameSlugs.length === 0) throw new Error('Pick at least one game for a game round.');
       const payload: RoundSettings = { name: d.name.trim() || null, judge_weight: d.judgeWeight, kind: d.kind };
       if (round.number > 1 || d.kind === 'game') payload.instructions = d.instructions.trim() || null;
-      if (round.number > 1) payload.submission_deadline = d.deadline ? new Date(d.deadline).toISOString() : null;
+      if (round.number > 1 || d.kind === 'game') payload.submission_deadline = d.deadline ? new Date(d.deadline).toISOString() : null;
       if (d.kind === 'game') {
         payload.game_slugs = d.gameSlugs;
         payload.attempt_rule = d.attemptRule;
@@ -330,7 +330,11 @@ export default function HackathonRounds() {
                 <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
                   <div>
                     <p className="text-[10px] uppercase tracking-widest text-slate-500">Round {round.number}</p>
-                    <h2 className="text-lg font-semibold text-white">{round.name}</h2>
+                    <h2 className="text-lg font-semibold text-white flex flex-wrap items-center gap-3">
+                      {round.name}
+                      {round.kind === 'game' && <GameStatusBadge status={round.game_status} />}
+                      {round.kind === 'game' && <GameRoundClock round={round} />}
+                    </h2>
                     <p className="text-xs text-slate-400 mt-1">
                       {round.kind === 'game' ? (
                         <>Game round · {(round.games ?? []).map((g) => g.name).join(', ')} · </>
@@ -496,10 +500,15 @@ export default function HackathonRounds() {
                       className="w-full rounded px-4 py-3 neon-input"
                     />
                   </div>
-                  {round.number > 1 ? (
+                  {round.number > 1 || d.kind === 'game' ? (
                     <div>
-                      <label className="block text-xs pixel-caps text-slate-300 mb-2">Submission deadline</label>
+                      <label className="block text-xs pixel-caps text-slate-300 mb-2">
+                        {d.kind === 'game' ? 'Games close at' : 'Submission deadline'}
+                      </label>
                       <DateTimeInput value={d.deadline} onChange={(e) => setD({ deadline: e.target.value })} />
+                      {d.kind === 'game' && round.number === 1 && (
+                        <p className="text-[11px] text-slate-500 mt-1">Empty: the hackathon's submission deadline.</p>
+                      )}
                     </div>
                   ) : (
                     <div className="text-xs text-slate-400 self-end pb-3">

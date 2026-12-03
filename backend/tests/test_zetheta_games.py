@@ -258,7 +258,10 @@ def test_webhook_signature_and_duplicates(client, db, zetheta):
     assert r.status_code == 401
     bad_issuer = _result("r5", "zt-1", "zt_bug", 50, issuer="https://evil.test")
     assert _post_result(client, bad_issuer).status_code == 400
-    assert db.query(GameAttempt).count() == 1
+    # Another address of the same ZeTheta server is accepted.
+    other = _result("r6", "zt-1", "zt_bug", 60, issuer="https://zetheta.online")
+    assert _post_result(client, other).json() == {"status": "recorded"}
+    assert db.query(GameAttempt).count() == 2
 
 
 def test_webhook_disabled_without_secret(client, monkeypatch):

@@ -80,31 +80,71 @@ Then `cd /opt/zecathon && sudo git pull --ff-only origin main && sudo bash gcp/u
 
 ## Game rounds
 
-Any round of a hackathon, round 1 included, can be a **game round** instead of a submission round. Organisers set it on the hackathon's **Rounds** page.
+Any round of a hackathon, round 1 included, can be a **game round** instead of a submission round. Organisers set it up on the hackathon's **Rounds** page.
 
-**Settings**
+### Setting one up
 
-- **Round type:** "Game round".
-- **Games that count:** one or more games from the catalogue.
-- **Which attempt counts:** the best attempt per game, or the first attempt only (no replays).
-- **Count attempts from (optional):** when left empty, attempts count from the hackathon's start (round 1) or from the moment the round is published (later rounds).
-- **End of the window:** the round's deadline. For round 1 that is the hackathon's submission deadline.
+On the Rounds page, organisers choose:
 
-**How it works**
+- **Round type:** Game round.
+- **Games that count:** one or more games.
+- **Which attempt counts:**
+  - **Best:** each member's best attempt per game counts.
+  - **First:** only the first attempt counts, so replays don't help.
+- **Count attempts from** (optional). When empty, the round opens at the hackathon's start (round 1) or when the organiser publishes it (later rounds).
+- **Games close at.** For round 1 this is optional and falls back to the hackathon's submission deadline. For later rounds it is the round's deadline.
 
-- Teams take part as in any round: every team in round 1, the shortlisted teams in later rounds.
-- Each member plays the games on the game's own site, signed in with ZeTheta. The game posts results to ZeTheta, and ZeTheta forwards them here.
+Only attempts inside that window count, based on when the game says the attempt happened. Players can still play the game after the round closes, but those attempts don't change the round's score.
+
+### Who plays
+
+- Round 1: every team.
+- Later rounds: the teams on the shortlist, once the organiser publishes the round.
+
+### Status
+
+Each game round is **Upcoming**, **Live** or **Closed**. The Rounds page and the hackathon page show the status with a countdown to the opening or closing time.
+
+### Scoring
+
 - **Member score:** the average, over the round's games, of the member's counted attempt as a percent. A game the member hasn't played counts as 0.
-- **Team score:** the average of its members' scores. On the leaderboard it is shown out of 1000, like submission rounds.
-- **Players must connect ZeTheta.** Results are matched by ZeTheta account, so games played before a member connects ZeTheta don't count. The hackathon page asks unconnected members to connect first.
-- Nothing can be submitted to a game round.
-- A round that already has submissions can't be turned into a game round.
+- **Team score:** the average of its members' scores, shown out of 1000 on the leaderboard.
+- **Ties:** equal scores rank the team whose last counted attempt came first higher.
 
-**Visibility**
+### Where scores show
 
-- Results stay private until the organiser publishes them, as with any round.
-- Organisers, judges and staff see each member's score per game under the round on the Rounds page, via `GET /api/hackathons/{id}/rounds/{n}/game-scores`.
-- Shortlisting for the next round can use a game round's ranking ("Select top N").
+**Organisers and judges (Rounds page, under the round)**
+- Every team, and every member's percent per game.
+- Who hasn't connected ZeTheta.
+- How many players have played so far.
+- **Download CSV** button.
+- Refreshes every 30 seconds while the round is live.
+- API: `GET /api/hackathons/{id}/rounds/{n}/game-scores`.
+
+**Players (hackathon page)**
+- A card for each game round: its rules, the countdown, and Play buttons while it's live.
+- A prompt to connect ZeTheta if they haven't.
+- Their team's progress: which teammates have played each game, and their own percents.
+- Teammates' percents and the team score appear once results are published.
+- API: `GET /api/hackathons/{id}/rounds/{n}/my-game-progress`.
+
+**Leaderboard**
+- One row per team: score out of 1000, the percent, and how many members played.
+- Hidden until the organiser publishes the round's results.
+- Organisers who want a live public leaderboard can publish results while the round is live. It then updates every 30 seconds.
+
+### Next round and integrity
+
+- **Shortlisting:** "Select top N" on the next round uses the game round's ranking.
+- **Suspicious attempts:** staff can void an attempt in Admin → user → Games. It then stops counting everywhere.
+
+### Requirements for scores to count
+
+- **The player has connected ZeTheta.** Results are matched by ZeTheta account, so games played before connecting don't count.
+- **The game posts results to ZeTheta.** It must send `score` and `maxScore` with the access token from the player's ZeTheta login.
+- **ZeTheta forwards results to Zeckathon.** It needs `RESULTS_WEBHOOK_URLS` to include `https://www.zeckathon.com/api/games/results`, and `RESULTS_WEBHOOK_SECRET` must equal Zeckathon's `ZETHETA_RESULTS_WEBHOOK_SECRET`.
+  - The webhook may name either ZeTheta address as its issuer. Zeckathon accepts both, via `ZETHETA_OTHER_ISSUERS`, default `https://zetheta.online`.
+- **The game is registered in Admin → Games** with its **ZeTheta client id**, which is how results are matched to the game.
 
 The older staff-only "Game scores" switch on a hackathon still works and is separate. It shows game scores to organisers without making them a round.
 

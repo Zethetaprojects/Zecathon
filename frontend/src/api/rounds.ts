@@ -1,5 +1,5 @@
 import api from './client';
-import { AttemptRule, Evaluation, GameRoundScores, HackathonRound, JudgeScore, RoundKind, RoundStatus } from '../types';
+import { AttemptRule, Evaluation, GameProgress, GameRoundScores, HackathonRound, JudgeScore, RoundKind, RoundStatus } from '../types';
 
 export interface RoundSettings {
   name?: string | null;
@@ -24,6 +24,8 @@ export const roundsApi = {
   remove: (hackathonId: number, number: number) => api.delete(`/hackathons/${hackathonId}/rounds/${number}`),
   gameScores: (hackathonId: number, number: number) =>
     api.get<GameRoundScores>(`/hackathons/${hackathonId}/rounds/${number}/game-scores`),
+  myGameProgress: (hackathonId: number, number: number) =>
+    api.get<GameProgress>(`/hackathons/${hackathonId}/rounds/${number}/my-game-progress`),
   setShortlist: (hackathonId: number, number: number, teamIds: number[]) =>
     api.put<HackathonRound>(`/hackathons/${hackathonId}/rounds/${number}/shortlist`, { team_ids: teamIds }),
 };
