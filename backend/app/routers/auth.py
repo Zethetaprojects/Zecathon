@@ -15,7 +15,6 @@ from app.auth import (
     get_role_permissions,
     is_superadmin,
     permissions_for_user,
-    registration_open,
     require_permission,
     require_superadmin,
     verify_password,
@@ -29,7 +28,6 @@ from app.schemas import (
     GlobalSettingsUpdate,
     MyPermissionsOut,
     Token,
-    UserCreate,
     UserOut,
     UserRoleUpdate,
 )
@@ -39,35 +37,18 @@ router = APIRouter()
 # Rate limits. Many legitimate users can share one IP (a campus Wi-Fi NAT, or
 # Cloudflare if real-IP restoration is missing), so per-IP limits are generous
 # and the strict limit is per account: 10 login attempts per username per IP in 5 minutes.
-REGISTER_PER_IP = RateLimiter("register", _client_ip, max_requests=30, window_seconds=600)
 LOGIN_PER_IP = RateLimiter("login", _client_ip, max_requests=100, window_seconds=300)
 LOGIN_PER_ACCOUNT = RateLimiter("login-account", _client_ip, max_requests=10, window_seconds=300)
 
 
-@router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-def register(
-    payload: UserCreate,
-    request: Request,
-    db: Session = Depends(get_db),
-    _: bool = Depends(REGISTER_PER_IP),
-):
-    if not registration_open(db):
-        raise HTTPException(status_code=403, detail="New registrations are currently closed")
-    if not payload.accept_terms:
-        raise HTTPException(status_code=400, detail="Please accept the Terms of Service and Privacy Policy")
-    if db.query(User).filter((User.username == payload.username) | (User.email == payload.email)).first():
-        raise HTTPException(status_code=400, detail="Username or email already registered")
-    user = User(
-        username=payload.username,
-        email=payload.email,
-        hashed_password=get_password_hash(payload.password),
-        role=payload.role,
-        accepted_terms_at=datetime.utcnow(),
+@router.post("/register", status_code=status.HTTP_410_GONE)
+def register():
+    """Retired: accounts are created with ZeTheta (one account for Zeckathon, ZeTheta and its
+    games). Signing in with ZeTheta for the first time creates the Zeckathon account."""
+    raise HTTPException(
+        status_code=status.HTTP_410_GONE,
+        detail="Create your account with ZeTheta: use \"Continue with ZeTheta\" on the sign-in page.",
     )
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-    return user
 
 
 @router.post("/login", response_model=Token)

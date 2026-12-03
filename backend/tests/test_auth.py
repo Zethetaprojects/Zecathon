@@ -1,11 +1,14 @@
+from tests.conftest import register_user
+
+
 def test_health(client):
     r = client.get("/api/health")
     assert r.status_code == 200
     assert r.json()["status"] == "ok"
 
 
-def test_register_and_login(client):
-    r = client.post("/api/auth/register", json={"accept_terms": True, 
+def test_password_login_for_existing_accounts(client):
+    r = register_user(client, {"accept_terms": True, 
         "username": "alice",
         "email": "alice@example.com",
         "password": "Secret123!"
@@ -28,7 +31,7 @@ def test_register_and_login(client):
 
 
 def test_login_wrong_password(client):
-    client.post("/api/auth/register", json={"accept_terms": True, 
+    register_user(client, {"accept_terms": True, 
         "username": "alice",
         "email": "alice@example.com",
         "password": "Secret123!"
@@ -37,35 +40,14 @@ def test_login_wrong_password(client):
     assert r.status_code == 400
 
 
-def test_register_organizer_role(client):
-    r = client.post("/api/auth/register", json={"accept_terms": True, 
-        "username": "org1",
-        "email": "org1@example.com",
-        "password": "Secret123!",
-        "role": "organizer"
-    })
-    assert r.status_code == 201
-    assert r.json()["role"] == "organizer"
-
-
-def test_register_admin_blocked(client):
-    r = client.post("/api/auth/register", json={"accept_terms": True, 
-        "username": "hacker",
-        "email": "hacker@example.com",
-        "password": "Secret123!",
-        "role": "admin"
-    })
-    assert r.status_code == 422
-
-
-def test_register_superadmin_blocked(client):
-    r = client.post("/api/auth/register", json={"accept_terms": True, 
-        "username": "superhacker",
-        "email": "superhacker@example.com",
-        "password": "Secret123!",
-        "role": "superadmin"
-    })
-    assert r.status_code == 422
+def test_public_registration_is_closed(client):
+    """Accounts are created by signing in with ZeTheta, so there is one account everywhere."""
+    for role in (None, "organizer", "admin"):
+        body = {"accept_terms": True, "username": "newbie", "email": "newbie@example.com", "password": "Secret123!"}
+        if role:
+            body["role"] = role
+        r = client.post("/api/auth/register", json=body)
+        assert r.status_code == 410 and "ZeTheta" in r.json()["detail"]
 
 
 def test_superadmin_can_access_stats(superadmin_client):
@@ -104,7 +86,7 @@ def test_admin_cannot_create_superadmin(admin_client):
 
 def test_admin_cannot_promote_user_to_superadmin(admin_client, db):
     # create a participant user via regular registration
-    r = admin_client.post("/api/auth/register", json={"accept_terms": True, 
+    r = register_user(admin_client, {"accept_terms": True, 
         "username": "promoteme",
         "email": "promoteme@example.com",
         "password": "Secret123!"

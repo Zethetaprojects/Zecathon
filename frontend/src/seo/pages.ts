@@ -78,8 +78,8 @@ export const PUBLIC_PAGES: PageSeo[] = [
     file: 'register.html',
     title: 'Create Your Account | Join Hackathons on Zeckathon',
     description:
-      'Create a free Zeckathon account to join hackathons, ideathons and other online contests run by Zetheta, form a team, submit your project and follow scores.',
-    summary: 'Create an account as a participant or an organiser.',
+      'Sign up free with your ZeTheta account to join hackathons, ideathons and other online contests on Zeckathon, form a team, submit your project and follow scores.',
+    summary: 'Sign up with ZeTheta: one account for Zeckathon, ZeTheta and its assessment games.',
     changefreq: 'monthly',
     priority: 0.6,
     sources: ['src/pages/Register.tsx'],

@@ -62,13 +62,29 @@ def client(db):
     app.dependency_overrides.clear()
 
 
+def register_user(client, data: dict):
+    """Create a password account the way staff do (public sign-up is ZeTheta only).
+    Returns a response-like object so tests read as before."""
+    from types import SimpleNamespace
+    from app.auth import get_password_hash
+
+    db = next(app.dependency_overrides[get_db]())
+    user = User(username=data["username"], email=data["email"], hashed_password=get_password_hash(data["password"]),
+                role=UserRole(data.get("role") or "participant"))
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    body = {"id": user.id, "username": user.username, "email": user.email, "role": user.role.value}
+    return SimpleNamespace(status_code=201, text="", json=lambda: body)
+
+
 def _make_authenticated_client(db, username: str, email: str, role: UserRole = None):
     def override_get_db():
         yield db
 
     app.dependency_overrides[get_db] = override_get_db
     c = TestClient(app)
-    r = c.post("/api/auth/register", json={"accept_terms": True, 
+    r = register_user(c, {
         "username": username,
         "email": email,
         "password": "Secret123!"

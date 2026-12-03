@@ -355,11 +355,6 @@ def test_hackathon_game_scores(client, db, auth_client, participant_client, admi
 
 # ---------- registration terms, support, employer ----------
 
-def test_register_requires_terms(client):
-    r = client.post("/api/auth/register", json={"username": "noterms", "email": "nt@example.com", "password": "Secret123!"})
-    assert r.status_code == 400 and "Terms" in r.json()["detail"]
-
-
 def test_support_messages(client, participant_client, admin_client):
     assert client.post("/api/support/messages", json={"email": "a@example.com", "message": "Help please"}).status_code == 201
     assert participant_client.post("/api/support/messages", json={"email": "participant@example.com",

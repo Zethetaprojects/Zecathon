@@ -26,7 +26,7 @@ export default function ApiDocsPage() {
 
         <div className="glass-panel p-6 mb-6">
           <h2 className="font-pixel text-xs text-neon-cyan mb-4">AUTHENTICATION</h2>
-          <Endpoint method="POST" path="/auth/register" desc="Create a new account (Student or Organizer)." />
+          <Endpoint method="GET" path="/auth/zetheta/start" desc="Sign in or sign up with ZeTheta (accounts are created on first sign-in)." />
           <Endpoint method="POST" path="/auth/login" desc="Get a JWT access token." />
           <Endpoint method="GET" path="/auth/me" desc="Current user profile." />
           <Endpoint method="GET" path="/auth/admin/users" desc="Admin only — list all users." />

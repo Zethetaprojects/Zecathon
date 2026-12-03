@@ -669,7 +669,7 @@ export default function HackathonDetail() {
 
   // One clear next step per role instead of a generic "manage" button.
   const primaryAction = !user
-    ? { label: 'Register to participate', hint: 'Create a free account to join a team and submit', to: `/register${next}` }
+    ? { label: 'Register to participate', hint: 'Sign up free with ZeTheta to join a team and submit', to: `/register${next}` }
     : publicView
       ? { label: 'Browse hackathons', hint: 'You are viewing the public page of this hackathon', to: '/hackathons' }
       : isManager

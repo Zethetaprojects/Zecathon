@@ -40,7 +40,9 @@ export default function AuthShell({ children }: { children: ReactNode }) {
  * "Continue with ZeTheta" (OpenID Connect). A full-page navigation to the
  * backend, which redirects to ZeTheta's login and back to `next`.
  */
-export function ZethetaButton({ nextPath, create = false }: { nextPath: string; create?: boolean }) {
+export function ZethetaButton({
+  nextPath, create = false, label = 'Continue with ZeTheta', divider = true,
+}: { nextPath: string; create?: boolean; label?: string; divider?: boolean }) {
   const start = () => {
     const params = `${create ? 'prompt=create&' : ''}next=${encodeURIComponent(nextPath)}`;
     window.location.href = `/api/auth/zetheta/start?${params}`;
@@ -49,9 +51,9 @@ export function ZethetaButton({ nextPath, create = false }: { nextPath: string; 
     <>
       <button type="button" className="zk-sso" onClick={start}>
         <img src="/zetheta-logo.png" alt="Zetheta logo" />
-        Continue with ZeTheta
+        {label}
       </button>
-      <div className="zk-or">or</div>
+      {divider && <div className="zk-or">or</div>}
     </>
   );
 }

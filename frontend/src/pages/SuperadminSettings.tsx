@@ -153,7 +153,7 @@ export default function SuperadminSettings() {
                 <div>
                   <h2 className="font-pixel text-xs text-neon-cyan mb-1">REGISTRATION</h2>
                   <p className="text-sm text-slate-300">
-                    Allow new users to register on the platform.
+                    Allow new people to join. Accounts are created the first time someone signs in with ZeTheta.
                   </p>
                 </div>
                 <Toggle

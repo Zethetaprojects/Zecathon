@@ -1,3 +1,4 @@
+from tests.conftest import register_user
 """Editing/deleting problem statements and custom rubric validation."""
 
 TECH_RUBRIC = {
@@ -71,7 +72,7 @@ def test_participant_cannot_edit_or_delete_problem_statement(auth_client, partic
 
 def test_other_organizer_cannot_edit_problem_statement(auth_client, client):
     _, ps = _hackathon_with_statement(auth_client)
-    client.post("/api/auth/register", json={"accept_terms": True, 
+    register_user(client, {"accept_terms": True, 
         "username": "otherorg", "email": "otherorg@example.com", "password": "Secret123!", "role": "organizer",
     })
     token = client.post("/api/auth/login", data={"username": "otherorg", "password": "Secret123!"}).json()["access_token"]

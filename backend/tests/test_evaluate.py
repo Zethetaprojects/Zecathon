@@ -3,6 +3,7 @@ import pytest
 from app.services.scoring import tech_evaluator as tech_mod
 from app.services.scoring import non_tech_evaluator as nontech_mod
 from app.services.scoring import llm_client
+from tests.conftest import register_user
 
 
 def _llm_response(raw_score: int):
@@ -69,7 +70,7 @@ def test_evaluate_tech(auth_client, participant_client, client, fake_repo, fake_
     score_a = data["total_score"]
 
     # second team with same raw score must get a discrete score
-    r = client.post("/api/auth/register", json={"accept_terms": True, "username": "bob", "email": "bob@example.com", "password": "Secret123!"})
+    r = register_user(client, {"accept_terms": True, "username": "bob", "email": "bob@example.com", "password": "Secret123!"})
     assert r.status_code == 201
     r = client.post("/api/auth/login", data={"username": "bob", "password": "Secret123!"})
     token = r.json()["access_token"]
@@ -174,7 +175,7 @@ def test_other_organizer_cannot_evaluate(auth_client, client, participant_client
     sub_id = r.json()["id"]
 
     # another organizer cannot evaluate
-    r = client.post("/api/auth/register", json={"accept_terms": True, "username": "evalother", "email": "evalother@example.com", "password": "Secret123!", "role": "organizer"})
+    r = register_user(client, {"accept_terms": True, "username": "evalother", "email": "evalother@example.com", "password": "Secret123!", "role": "organizer"})
     assert r.status_code == 201
     r = client.post("/api/auth/login", data={"username": "evalother", "password": "Secret123!"})
     other_token = r.json()["access_token"]
@@ -226,7 +227,7 @@ def test_reports_sorted_by_score_with_problem_statement_pdf(auth_client, partici
 
     first = make_team(participant_client, "Alpha", "https://github.com/o/a")
     for username in ("bravo_user", "charlie_user"):
-        client.post("/api/auth/register", json={"accept_terms": True, "username": username, "email": f"{username}@example.com", "password": "Secret123!"})
+        register_user(client, {"accept_terms": True, "username": username, "email": f"{username}@example.com", "password": "Secret123!"})
     other = []
     for username, team in (("bravo_user", "Bravo"), ("charlie_user", "Charlie")):
         token = client.post("/api/auth/login", data={"username": username, "password": "Secret123!"}).json()["access_token"]

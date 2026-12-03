@@ -7,10 +7,11 @@ from app.models import GlobalSettings, Submission, SubmissionStatus, User, UserR
 from app.services.scoring import llm_client
 from app.services.scoring import tech_evaluator as tech_mod
 from app.services.scoring.llm_client import LLMUnavailableError, MOCK_REVIEW_FLAG
+from tests.conftest import register_user
 
 
 def _register(client, username, role=None, db=None):
-    r = client.post("/api/auth/register", json={"accept_terms": True, 
+    r = register_user(client, {"accept_terms": True, 
         "username": username, "email": f"{username}@example.com", "password": "Secret123!",
     })
     assert r.status_code == 201, r.text
@@ -377,11 +378,3 @@ def test_one_account_is_still_limited(client):
         client.post("/api/auth/login", data={"username": "victim", "password": "guess"})
     r = client.post("/api/auth/login", data={"username": "victim", "password": "guess"})
     assert r.status_code == 429
-
-
-def test_many_registrations_from_one_ip(client):
-    for i in range(8):
-        r = client.post("/api/auth/register", json={"accept_terms": True, 
-            "username": f"campus{i}", "email": f"campus{i}@example.com", "password": "Secret123!",
-        })
-        assert r.status_code == 201, (i, r.text)

@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from tests.conftest import register_user
 
 
 def test_create_and_list_hackathon(auth_client):
@@ -89,7 +90,7 @@ def test_organizer_scope_and_admin_access(auth_client, client, admin_client):
     owned_id = r.json()["id"]
 
     # create another organizer
-    r = client.post("/api/auth/register", json={"accept_terms": True, "username": "otherorg", "email": "other@example.com", "password": "Secret123!", "role": "organizer"})
+    r = register_user(client, {"accept_terms": True, "username": "otherorg", "email": "other@example.com", "password": "Secret123!", "role": "organizer"})
     assert r.status_code == 201
     r = client.post("/api/auth/login", data={"username": "otherorg", "password": "Secret123!"})
     assert r.status_code == 200
@@ -116,7 +117,7 @@ def test_organizer_cannot_manage_other_hackathon(auth_client, client):
     r = auth_client.post("/api/hackathons", json={"name": "Owned Hack 2", "description": "x"})
     owned_id = r.json()["id"]
 
-    r = client.post("/api/auth/register", json={"accept_terms": True, "username": "otherorg2", "email": "other2@example.com", "password": "Secret123!", "role": "organizer"})
+    r = register_user(client, {"accept_terms": True, "username": "otherorg2", "email": "other2@example.com", "password": "Secret123!", "role": "organizer"})
     assert r.status_code == 201
     r = client.post("/api/auth/login", data={"username": "otherorg2", "password": "Secret123!"})
     other_token = r.json()["access_token"]

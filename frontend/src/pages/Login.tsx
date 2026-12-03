@@ -50,6 +50,7 @@ export default function Login() {
         )}
 
         <div className="au-f">
+          <p className="au-s">Older Zeckathon accounts can still use their username and password.</p>
           <label className="pg-label" htmlFor="login-username">
             Username
           </label>
@@ -102,8 +103,8 @@ export default function Login() {
           </svg>
         </button>
         <p className="pg-alt">
-          No account?
-          <Link to={`/register${nextParam ? `?next=${encodeURIComponent(nextParam)}` : ''}`}>Register</Link>
+          New here?
+          <Link to={`/register${nextParam ? `?next=${encodeURIComponent(nextParam)}` : ''}`}>Create your account with ZeTheta</Link>
         </p>
       </form>
     </AuthShell>
