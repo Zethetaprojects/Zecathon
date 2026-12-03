@@ -221,3 +221,72 @@ def test_launched_result_counts_only_in_its_round_and_closed_rounds_refuse(db, a
     assert r.status_code == 403 and "closed" in r.json()["detail"]
     # Non-staff can't issue API keys.
     assert auth_client.post("/api/games/admin/games/escape-theta/api-key").status_code == 403
+
+
+class _FakeEvents:
+    """Stands in for a game's events API (POST create, PATCH update)."""
+
+    def __init__(self):
+        self.calls, self.fail = [], False
+
+    def __call__(self, method, url, json=None, timeout=None, headers=None):
+        import httpx
+        self.calls.append((method, url, json, headers["Authorization"]))
+        if self.fail:
+            raise httpx.ConnectError("down")
+        return httpx.Response(201 if method == "POST" else 200, json={"eventId": "evt_abc123", **(json or {})},
+                              request=httpx.Request(method, url))
+
+
+def test_game_with_events_api_gets_round_created_and_scores_from_facets(db, auth_client, admin_client, participant_client, monkeypatch):
+    from app.services import game_events
+    fake = _FakeEvents()
+    monkeypatch.setattr(game_events.httpx, "request", fake)
+    game, key = _launchable(db, admin_client)
+    r = admin_client.put("/api/games/admin/games/escape-theta", json={
+        "events_url": "https://escape-theta.example/api/events/external",
+        "score_facets": ["fluidReasoning", "p2Accuracy", " ", "fluidReasoning"]})
+    assert r.status_code == 200 and r.json()["score_facets"] == ["fluidReasoning", "p2Accuracy"]
+    hid, ps_id, (t1,) = _setup(auth_client, participant_client)
+    auth_client.put(f"/api/hackathons/{hid}/rounds/1", json={"kind": "game", "game_slugs": ["escape-theta"], "attempt_rule": "first"})
+    launch = lambda: participant_client.post("/api/games/launch", json={"hackathon_id": hid, "round": 1, "game": "escape-theta"})
+
+    # No events key yet: the player is told to try later, nothing is sent.
+    r = launch()
+    assert r.status_code == 503 and fake.calls == []
+    ek = admin_client.post("/api/games/admin/games/escape-theta/events-key").json()["events_key"]
+    assert ek.startswith("zkp_")
+    listed = {g["slug"]: g for g in admin_client.get("/api/games/admin/games").json()}
+    assert listed["escape-theta"]["events_key_hint"] == ek[-4:]
+
+    r = launch()
+    assert r.status_code == 200, r.text
+    method, url, body, auth = fake.calls[0]
+    assert (method, url, auth) == ("POST", "https://escape-theta.example/api/events/external", f"Bearer {ek}")
+    assert body["externalRoundId"] == f"zk-h{hid}-r1" and body["attemptRule"] == "best"
+    assert body["config"] == {"maxAttemptsPerPlayer": 1} and body["endsAt"].endswith("Z")
+    token = parse_qs(urlparse(r.json()["url"]).query)["token"][0]
+    claims = jose_jwt.get_unverified_claims(token)
+    assert claims["event"]["id"] == "evt_abc123" and claims["event"]["external_round_id"] == f"zk-h{hid}-r1"
+
+    # Facets give the score when the game's own score isn't final (it sends 0).
+    facets = {"fluidReasoning": {"score": 0.9, "scale": "ratio"}, "p2Accuracy": {"score": 0.7, "scale": "ratio"},
+              "p2MaxStreak": {"score": 9, "scale": "raw"}}
+    r = participant_client.post("/api/games/round-results", headers={"Authorization": f"Bearer {key}"}, json={
+        "launchId": r.json()["launch_id"], "score": 0, "maxScore": 100, "completed": True,
+        "occurredAt": datetime.utcnow().isoformat(timespec="milliseconds") + "Z",
+        "activity": "Escape Thea — Round 1", "data": {"game": "psychometric-ar-game", "facets": facets}})
+    assert r.status_code == 201, r.text
+    attempt = db.get(GameAttempt, r.json()["id"])
+    assert attempt.percent == 80.0 and attempt.data["reported"] == {"score": 0, "maxScore": 100}
+    assert [e["total_score"] for e in auth_client.get(f"/api/leaderboard/{hid}?round=1").json()] == [800]
+
+    # A deadline change is sent on the next launch; an unreachable game refuses the launch.
+    auth_client.put(f"/api/hackathons/{hid}/rounds/1", json={"attempt_rule": "best",
+                                                              "submission_deadline": _iso(datetime.utcnow() + timedelta(days=2))})
+    assert launch().status_code == 200
+    assert fake.calls[-1][0] == "PATCH" and fake.calls[-1][1].endswith("/evt_abc123") and len(fake.calls) == 2
+    assert launch().status_code == 200 and len(fake.calls) == 2  # unchanged: no call
+    auth_client.put(f"/api/hackathons/{hid}/rounds/1", json={"submission_deadline": _iso(datetime.utcnow() + timedelta(days=3))})
+    fake.fail = True
+    assert launch().status_code == 503

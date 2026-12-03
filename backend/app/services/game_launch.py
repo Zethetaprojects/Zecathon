@@ -106,7 +106,8 @@ def event_id(hackathon_id: int, round_number: int) -> str:
 
 
 def launch(db: Session, *, user: User, game: Game, hackathon: Hackathon, round_row: HackathonRound,
-           team: Team, window_end: dt.datetime | None, round_name: str) -> tuple[str, GameLaunch]:
+           team: Team, window_end: dt.datetime | None, round_name: str,
+           external_event_id: str | None = None) -> tuple[str, GameLaunch]:
     """Record a launch and return (the URL to send the player to, the launch)."""
     now = dt.datetime.utcnow()
     row = GameLaunch(id=uuid.uuid4().hex, game_id=game.id, user_id=user.id, hackathon_id=hackathon.id,
@@ -129,7 +130,9 @@ def launch(db: Session, *, user: User, game: Game, hackathon: Hackathon, round_r
         "email": user.email,
         "role": "participant",
         "event": {
-            "id": event_id(hackathon.id, round_row.number),
+            # The game's own event id when it creates rounds on its side, else ours.
+            "id": external_event_id or event_id(hackathon.id, round_row.number),
+            "external_round_id": event_id(hackathon.id, round_row.number),
             "name": f"{hackathon.name} · {round_name}",
             "hackathon_id": hackathon.id,
             "round": round_row.number,

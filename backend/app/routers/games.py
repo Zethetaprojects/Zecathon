@@ -50,6 +50,9 @@ class GameAdminOut(GameOut):
     zetheta_client_id: Optional[str] = None
     launch_url: Optional[str] = None
     api_key_hint: Optional[str] = None
+    events_url: Optional[str] = None
+    events_key_hint: Optional[str] = None
+    score_facets: List[str] = []
     is_active: bool
     sort_order: int
 
@@ -62,10 +65,22 @@ class GameAdminUpdate(BaseModel):
     guest_url: Optional[str] = Field(None, max_length=500)
     zetheta_client_id: Optional[str] = Field(None, max_length=200)
     launch_url: Optional[str] = Field(None, max_length=500)
+    events_url: Optional[str] = Field(None, max_length=500)
+    score_facets: Optional[List[str]] = Field(None, max_length=30)
     is_active: Optional[bool] = None
     sort_order: Optional[int] = None
 
-    @field_validator("play_url", "guest_url", "launch_url")
+    @field_validator("score_facets")
+    @classmethod
+    def facet_names(cls, v: Optional[List[str]]) -> Optional[List[str]]:
+        if v is None:
+            return v
+        names = [n.strip() for n in v if n and n.strip()]
+        if any(len(n) > 100 for n in names):
+            raise ValueError("facet names are at most 100 characters")
+        return list(dict.fromkeys(names))
+
+    @field_validator("play_url", "guest_url", "launch_url", "events_url")
     @classmethod
     def https_url(cls, v: Optional[str]) -> Optional[str]:
         if v in (None, ""):
@@ -210,12 +225,17 @@ def user_games(user_id: int, db: Session = Depends(get_db), _: User = Depends(_r
 
 # ---------- staff tools ----------
 
+def _admin_out(g: Game) -> GameAdminOut:
+    return GameAdminOut(**GameOut.of(g).model_dump(), id=g.id, zetheta_client_id=g.zetheta_client_id,
+                        launch_url=g.launch_url, api_key_hint=g.api_key_hint, events_url=g.events_url,
+                        events_key_hint=g.events_key[-4:] if g.events_key else None,
+                        score_facets=g.score_facets or [], is_active=g.is_active, sort_order=g.sort_order)
+
+
 @router.get("/admin/games", response_model=List[GameAdminOut])
 def admin_list_games(db: Session = Depends(get_db), _: User = Depends(_require_staff)):
     games = db.query(Game).order_by(Game.sort_order, Game.id).all()
-    return [GameAdminOut(**GameOut.of(g).model_dump(), id=g.id, zetheta_client_id=g.zetheta_client_id,
-                         launch_url=g.launch_url, api_key_hint=g.api_key_hint,
-                         is_active=g.is_active, sort_order=g.sort_order) for g in games]
+    return [_admin_out(g) for g in games]
 
 
 @router.put("/admin/games/{slug}", response_model=GameAdminOut)
@@ -225,7 +245,7 @@ def admin_update_game(slug: str, payload: GameAdminUpdate, db: Session = Depends
     if not game:
         raise HTTPException(status_code=404, detail="Game not found")
     data = payload.model_dump(exclude_unset=True)
-    for field in ("play_url", "guest_url", "zetheta_client_id", "launch_url"):
+    for field in ("play_url", "guest_url", "zetheta_client_id", "launch_url", "events_url"):
         if field in data and data[field] == "":
             data[field] = None
     for k, v in data.items():
@@ -236,9 +256,7 @@ def admin_update_game(slug: str, payload: GameAdminUpdate, db: Session = Depends
         db.rollback()
         raise HTTPException(status_code=409, detail="Another game already uses that ZeTheta client id")
     db.refresh(game)
-    return GameAdminOut(**GameOut.of(game).model_dump(), id=game.id, zetheta_client_id=game.zetheta_client_id,
-                        launch_url=game.launch_url, api_key_hint=game.api_key_hint,
-                        is_active=game.is_active, sort_order=game.sort_order)
+    return _admin_out(game)
 
 
 @router.put("/attempts/{attempt_id}/void", response_model=AttemptOut)

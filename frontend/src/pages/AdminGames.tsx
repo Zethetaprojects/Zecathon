@@ -6,12 +6,28 @@ import PageLayout from '../components/PageLayout';
 import BackButton from '../components/BackButton';
 import LoadingScreen from '../components/LoadingScreen';
 
-type Draft = { play_url: string; guest_url: string; zetheta_client_id: string; launch_url: string; name: string; skills: string; description: string; is_active: boolean };
+type Draft = {
+  play_url: string; guest_url: string; zetheta_client_id: string; launch_url: string; events_url: string;
+  score_facets: string; name: string; skills: string; description: string; is_active: boolean;
+};
+type KeyKind = 'api' | 'events';
 
 const draftOf = (g: GameAdmin): Draft => ({
-  play_url: g.play_url ?? '', guest_url: g.guest_url ?? '', zetheta_client_id: g.zetheta_client_id ?? '', launch_url: g.launch_url ?? '', name: g.name,
+  play_url: g.play_url ?? '', guest_url: g.guest_url ?? '', zetheta_client_id: g.zetheta_client_id ?? '', launch_url: g.launch_url ?? '',
+  events_url: g.events_url ?? '', score_facets: (g.score_facets ?? []).join(', '), name: g.name,
   skills: g.skills ?? '', description: g.description ?? '', is_active: g.is_active,
 });
+
+const KEYS: Record<KeyKind, { label: string; prefix: string; replaceWarning: string }> = {
+  api: {
+    label: 'API key for reporting hackathon scores', prefix: 'zkg_',
+    replaceWarning: 'The game stops working with the old key until it switches to the new one.',
+  },
+  events: {
+    label: 'Events key (Zeckathon uses it to create rounds on the game)', prefix: 'zkp_',
+    replaceWarning: 'Launches fail until the game adds the new key.',
+  },
+};
 
 /** Staff: where each game lives and which ZeTheta client id its results arrive under. */
 export default function AdminGames() {
@@ -20,19 +36,26 @@ export default function AdminGames() {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  // A newly issued API key, shown once.
-  const [newKey, setNewKey] = useState<{ slug: string; key: string } | null>(null);
+  // A newly issued key, shown once.
+  const [newKey, setNewKey] = useState<{ slug: string; kind: KeyKind; key: string } | null>(null);
 
-  const issueKey = async (g: GameAdmin) => {
-    if (g.api_key_hint && !window.confirm(`Replace ${g.name}'s API key? The game stops working with the old key until it switches to the new one.`)) return;
+  const issueKey = async (g: GameAdmin, kind: KeyKind) => {
+    const hint = kind === 'api' ? g.api_key_hint : g.events_key_hint;
+    if (hint && !window.confirm(`Replace ${g.name}'s ${kind === 'api' ? 'API' : 'events'} key? ${KEYS[kind].replaceWarning}`)) return;
     setBusy(g.slug);
     setError('');
     try {
-      const { data } = await gamesApi.issueApiKey(g.slug);
-      setNewKey({ slug: g.slug, key: data.api_key });
-      setGames((gs) => gs!.map((x) => (x.slug === g.slug ? { ...x, api_key_hint: data.hint } : x)));
+      if (kind === 'api') {
+        const { data } = await gamesApi.issueApiKey(g.slug);
+        setNewKey({ slug: g.slug, kind, key: data.api_key });
+        setGames((gs) => gs!.map((x) => (x.slug === g.slug ? { ...x, api_key_hint: data.hint } : x)));
+      } else {
+        const { data } = await gamesApi.issueEventsKey(g.slug);
+        setNewKey({ slug: g.slug, kind, key: data.events_key });
+        setGames((gs) => gs!.map((x) => (x.slug === g.slug ? { ...x, events_key_hint: data.hint } : x)));
+      }
     } catch (err) {
-      setError(formatError(err, 'Could not issue an API key'));
+      setError(formatError(err, 'Could not issue a key'));
     } finally {
       setBusy('');
     }
@@ -51,7 +74,9 @@ export default function AdminGames() {
     setBusy(slug);
     setError('');
     try {
-      const { data } = await gamesApi.adminUpdate(slug, drafts[slug]);
+      const { score_facets, ...rest } = drafts[slug];
+      const facets = score_facets.split(/[\s,]+/).filter(Boolean);
+      const { data } = await gamesApi.adminUpdate(slug, { ...rest, score_facets: facets });
       setGames((gs) => gs!.map((g) => (g.slug === slug ? data : g)));
       setDrafts((d) => ({ ...d, [slug]: draftOf(data) }));
       setNotice(`${data.name} saved.`);
@@ -104,21 +129,34 @@ export default function AdminGames() {
                     <span className="text-slate-500">(game rounds send players here with <code>?token=</code>; empty = players sign in with ZeTheta instead)</span>
                     <input className="w-full rounded px-3 py-2 neon-input mt-1" placeholder="https://game.example/auth/login" value={d.launch_url} onChange={(e) => set(g.slug, { launch_url: e.target.value })} />
                   </label>
-                  <div className="text-xs text-slate-400 sm:col-span-2 flex flex-wrap items-center justify-between gap-2 p-3 rounded border border-white/10 bg-black/20">
-                    <span>
-                      API key for reporting hackathon scores:{' '}
-                      {g.api_key_hint ? <span className="font-mono text-slate-200">zkg_…{g.api_key_hint}</span> : <span className="text-slate-500">none yet</span>}
-                    </span>
-                    <button type="button" className="px-3 py-1 rounded border border-neon-cyan/40 text-neon-cyan hover:bg-neon-cyan/10" disabled={busy === g.slug} onClick={() => issueKey(g)}>
-                      {g.api_key_hint ? 'Replace key' : 'Create key'}
-                    </button>
-                    {newKey?.slug === g.slug && (
-                      <div className="w-full mt-2 p-3 rounded border border-neon-yellow/40 bg-neon-yellow/5 text-neon-yellow">
-                        <p className="mb-1">Copy this now and send it to the game's developer privately. It won't be shown again.</p>
-                        <code className="block break-all font-mono text-slate-100 select-all">{newKey.key}</code>
+                  <label className="text-xs text-slate-400 sm:col-span-2">Events API URL{' '}
+                    <span className="text-slate-500">(only for games that need each round created on their side first; empty = not needed)</span>
+                    <input className="w-full rounded px-3 py-2 neon-input mt-1" placeholder="https://game.example/api/events/external" value={d.events_url} onChange={(e) => set(g.slug, { events_url: e.target.value })} />
+                  </label>
+                  <label className="text-xs text-slate-400 sm:col-span-2">Score from facets{' '}
+                    <span className="text-slate-500">(comma-separated facet names; their average is the round score. Empty = use the score the game reports)</span>
+                    <input className="w-full rounded px-3 py-2 neon-input mt-1 font-mono" placeholder="fluidReasoning, p2Accuracy" value={d.score_facets} onChange={(e) => set(g.slug, { score_facets: e.target.value })} />
+                  </label>
+                  {(['api', 'events'] as KeyKind[]).map((kind) => {
+                    const hint = kind === 'api' ? g.api_key_hint : g.events_key_hint;
+                    return (
+                      <div key={kind} className="text-xs text-slate-400 sm:col-span-2 flex flex-wrap items-center justify-between gap-2 p-3 rounded border border-white/10 bg-black/20">
+                        <span>
+                          {KEYS[kind].label}:{' '}
+                          {hint ? <span className="font-mono text-slate-200">{KEYS[kind].prefix}…{hint}</span> : <span className="text-slate-500">none yet</span>}
+                        </span>
+                        <button type="button" className="px-3 py-1 rounded border border-neon-cyan/40 text-neon-cyan hover:bg-neon-cyan/10" disabled={busy === g.slug} onClick={() => issueKey(g, kind)}>
+                          {hint ? 'Replace key' : 'Create key'}
+                        </button>
+                        {newKey?.slug === g.slug && newKey.kind === kind && (
+                          <div className="w-full mt-2 p-3 rounded border border-neon-yellow/40 bg-neon-yellow/5 text-neon-yellow">
+                            <p className="mb-1">Copy this now and send it to the game's developer privately. It won't be shown again.</p>
+                            <code className="block break-all font-mono text-slate-100 select-all">{newKey.key}</code>
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
+                    );
+                  })}
                   <label className="text-xs text-slate-400">Name
                     <input className="w-full rounded px-3 py-2 neon-input mt-1" value={d.name} onChange={(e) => set(g.slug, { name: e.target.value })} />
                   </label>

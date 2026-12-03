@@ -18,6 +18,8 @@ Your server -> POST https://www.zeckathon.com/api/games/round-results   (API key
 
 Your normal login and guest mode stay as they are. This is an additional way in.
 
+If your game keeps its own event per round, Zeckathon creates it through your events API before the first launch (section 6).
+
 ## 1. What we give you
 
 | Item | Value |
@@ -28,6 +30,7 @@ Your normal login and guest mode stay as they are. This is an additional way in.
 | Audience (`aud`) | Your game's id on Zeckathon. For Escape Theta it is `escape-theta`. |
 | Algorithm | `RS256`. The token header has a `kid` that matches a key in the JWKS. |
 | API key | `zkg_…`, sent privately. Server-side only. It is used to report scores. |
+| Events key | `zkp_…`, sent privately, only if you have an events API (section 6). Zeckathon sends it as `Authorization: Bearer` when it creates your events. |
 
 ## 2. Verifying the launch token
 
@@ -62,6 +65,7 @@ Check all of the following:
   "role": "participant",
   "event": {
     "id": "zk-h36-r1",
+    "external_round_id": "zk-h36-r1",
     "name": "IIT Patna Hackathon · Round 1",
     "hackathon_id": 36,
     "round": 1,
@@ -78,7 +82,8 @@ Check all of the following:
 |---|---|
 | `sub` | **The player's permanent id.** Find or create your user by (`iss`, `sub`). Don't key on email. |
 | `name`, `preferred_username`, `email` | Display name and contact details. `name` falls back to the username. |
-| `event.id` | **The instance of your game for this hackathon round.** It is the same for every player in the round, so use it as your event key: create the event the first time you see the id, then add players to it. |
+| `event.id` | **The instance of your game for this hackathon round.** It is the same for every player in the round. If you have an events API (section 6), it is the `eventId` you returned when Zeckathon created the event. Otherwise it is Zeckathon's id (`zk-h36-r1`): create the event the first time you see it, then add players to it. |
+| `event.external_round_id` | Zeckathon's id for the round, always `zk-h<hackathon>-r<round>`. It is the `externalRoundId` Zeckathon created your event with. |
 | `event.name` | A readable label for the event, such as a leaderboard title. |
 | `event.ends_at` | When the round closes (UTC). Zeckathon stops issuing launches after this time. A game already in progress is still scored when it finishes, so you can let it complete. |
 | `event.attempt_rule` | `best`: the player may replay, and their best result counts. `first`: only their first result counts. Zeckathon then refuses further launches for that game, so you don't need to enforce it yourself. |
@@ -132,6 +137,8 @@ Unknown fields are rejected, so a typo returns an error instead of being silentl
 
 If the call fails because of a network error or a 5xx, **retry with the same body**. Duplicates are ignored.
 
+**Scores that aren't final yet.** If your headline `score` isn't ready, send it as 0 and put per-skill results in `data.facets`, each as `{"score": 0.8, "scale": "ratio"}` (0 to 1). Zeckathon can then score the round from the facets it is set to use: their average, as a percent. Facets with another `scale` are kept but not used. The score you reported is kept with the result.
+
 ## 5. How Zeckathon scores the round
 
 You don't need to implement any of this; it is here so you know what the score is used for.
@@ -142,7 +149,42 @@ You don't need to implement any of this; it is here so you know what the score i
 - Equal team scores go to the team that finished first.
 - Results stay private until the organisers publish them.
 
-## 6. Testing
+## 6. Games that create events first (optional)
+
+If your game needs each round created on your side before players arrive, give us your events API address (for example `https://escaperoom.zetheta.me/api/events/external`). We send you an events key (`zkp_…`); store its hash.
+
+The first time a player presses **Play** in a round, Zeckathon calls:
+
+```http
+POST <your events API>
+Authorization: Bearer zkp_…
+Content-Type: application/json
+
+{
+  "externalRoundId": "zk-h36-r1",
+  "name": "IIT Patna Hackathon · Round 1",
+  "endsAt": "2026-12-12T12:30:00Z",
+  "attemptRule": "best"
+}
+```
+
+- Creating must be **idempotent on `externalRoundId`**: return the same `eventId` every time.
+- Answer `201` or `200` with JSON containing `"eventId"`. Zeckathon stores it and puts it in every launch token for that round as `event.id`.
+- Rounds where only the first attempt counts also send `"config": {"maxAttemptsPerPlayer": 1}`. `attemptRule` is always `best`, because Zeckathon enforces the first-attempt rule itself by refusing a second launch.
+- A round without a closing time is sent with `endsAt` a year ahead.
+
+If the organisers later rename the round or move its deadline, the next launch sends:
+
+```http
+PATCH <your events API>/<eventId>
+Authorization: Bearer zkp_…
+
+{"name": "…", "endsAt": "…"}
+```
+
+If either call fails or times out (after 10 seconds), the player sees "not ready yet, try again in a few minutes" and no token is issued. Nothing is half-created on our side: the next press tries again.
+
+## 7. Testing
 
 Ask the Zeckathon team for:
 - a test hackathon whose round 1 is a game round with your game,

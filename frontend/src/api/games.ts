@@ -22,6 +22,7 @@ export const gamesApi = {
   launch: (hackathonId: number, round: number, game: string) =>
     api.post<{ url: string; launch_id: string; expires_at: string }>('/games/launch', { hackathon_id: hackathonId, round, game }),
   issueApiKey: (slug: string) => api.post<{ api_key: string; hint: string }>(`/games/admin/games/${slug}/api-key`),
+  issueEventsKey: (slug: string) => api.post<{ events_key: string; hint: string }>(`/games/admin/games/${slug}/events-key`),
   setHackathonSettings: (hackathonId: number, data: HackathonGameSettings) =>
     api.put<HackathonGameSettings>(`/games/hackathons/${hackathonId}/settings`, data),
   // Staff, and this hackathon's organisers and judges

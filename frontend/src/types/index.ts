@@ -356,6 +356,12 @@ export interface GameAdmin extends Game {
   launch_url?: string | null;
   /** Last characters of the game's API key, if one was issued. */
   api_key_hint?: string | null;
+  /** Games that create each round on their side first: Zeckathon calls this before the first launch. */
+  events_url?: string | null;
+  /** Last characters of the key Zeckathon sends to events_url. */
+  events_key_hint?: string | null;
+  /** Facets whose mean is the round score, when the game's own score isn't final. */
+  score_facets?: string[];
   is_active: boolean;
   sort_order: number;
 }

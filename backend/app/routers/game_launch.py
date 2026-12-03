@@ -4,11 +4,13 @@ GET  /api/games/launch/jwks.json        public keys games verify launch tokens w
 POST /api/games/launch                  player: start a game for a live game round
 POST /api/games/round-results           game (API key): report the score of a launch
 POST /api/games/admin/games/{slug}/api-key   staff: issue a new API key for a game
+POST /api/games/admin/games/{slug}/events-key   staff: new key Zeckathon uses to create rounds on the game
 """
 
 import datetime as dt
 import logging
 import math
+import secrets
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response
@@ -20,6 +22,7 @@ from app.auth import get_current_active_user, is_platform_admin
 from app.database import get_db
 from app.models import Game, GameAttempt, GameLaunch, Hackathon, Team, TeamMember, User
 from app.services import game_launch as svc
+from app.services.game_events import GameEventError, ensure_event, facet_percent
 from app.services.games import launch_client_id, parse_time
 from app.services.rounds import game_status, game_window, get_round, round_name
 
@@ -73,8 +76,13 @@ def launch_game(payload: LaunchIn, db: Session = Depends(get_db), user: User = D
         if played:
             raise HTTPException(status_code=409, detail=f"Only your first attempt counts in {label}, and you have already played {game.name}")
     _, end = game_window(hackathon, row.number, row)
+    try:
+        external = ensure_event(db, game=game, hackathon=hackathon, round_row=row, window_end=end, round_name=label)
+    except GameEventError as exc:
+        log.warning("Game launch refused, event not ready: %s", exc)
+        raise HTTPException(status_code=503, detail=f"{game.name} isn't ready for {label} yet. Try again in a few minutes.")
     url, launch = svc.launch(db, user=user, game=game, hackathon=hackathon, round_row=row, team=team,
-                             window_end=end, round_name=label)
+                             window_end=end, round_name=label, external_event_id=external)
     log.info("Game launch %s: user=%s game=%s hackathon=%s round=%s", launch.id, user.id, game.slug, hackathon.id, row.number)
     return {"url": url, "launch_id": launch.id, "expires_at": launch.expires_at.isoformat() + "Z"}
 
@@ -119,6 +127,12 @@ def report_round_result(payload: RoundResultIn, response: Response, db: Session 
         raise HTTPException(status_code=400, detail="occurredAt can't be in the future")
     occurred = max(occurred, launch.created_at)
 
+    score, max_score, data = payload.score, payload.maxScore, payload.data
+    pct = facet_percent(game, data) if payload.completed else None
+    if pct is not None:  # the game's headline score isn't final: score from its facets
+        data = {**(data or {}), "reported": {"score": payload.score, "maxScore": payload.maxScore}}
+        score, max_score = pct, 100.0
+
     result_id = f"zk:{game.slug}:{payload.externalId or launch.id}"
     existing = db.query(GameAttempt).filter(GameAttempt.zetheta_result_id == result_id).first()
     if existing:
@@ -128,7 +142,7 @@ def report_round_result(payload: RoundResultIn, response: Response, db: Session 
         return {"status": "duplicate", "id": existing.id}
     attempt = GameAttempt(
         zetheta_result_id=result_id, zetheta_sub=f"zk:{launch.user_id}", client_id=launch_client_id(game),
-        client_name=game.name, activity=payload.activity or game.name, score=payload.score, max_score=payload.maxScore,
+        client_name=game.name, activity=payload.activity or game.name, score=score, max_score=max_score, data=data,
         passed=payload.passed, completed=payload.completed, duration_seconds=payload.durationSeconds,
         occurred_at=occurred, user_id=launch.user_id, launch_id=launch.id,
         hackathon_id=launch.hackathon_id, round_number=launch.round_number,
@@ -141,7 +155,7 @@ def report_round_result(payload: RoundResultIn, response: Response, db: Session 
         response.status_code = 200
         return {"status": "duplicate"}
     response.status_code = 201
-    log.info("Round result: game=%s launch=%s score=%s/%s", game.slug, launch.id, payload.score, payload.maxScore)
+    log.info("Round result: game=%s launch=%s score=%s/%s", game.slug, launch.id, score, max_score)
     return {"status": "recorded", "id": attempt.id}
 
 
@@ -159,3 +173,19 @@ def issue_api_key(slug: str, db: Session = Depends(get_db), user: User = Depends
     db.commit()
     log.info("API key issued for game %s by user id=%s", slug, user.id)
     return {"api_key": key, "hint": game.api_key_hint}
+
+
+@router.post("/admin/games/{slug}/events-key")
+def issue_events_key(slug: str, db: Session = Depends(get_db), user: User = Depends(get_current_active_user)):
+    """Create (or replace) the key Zeckathon sends to the game's events API. Shown once here;
+    give it to the game, which stores its hash."""
+    if not is_platform_admin(user):
+        raise HTTPException(status_code=403, detail="Staff only")
+    game = db.query(Game).filter(Game.slug == slug).first()
+    if not game:
+        raise HTTPException(status_code=404, detail="Game not found")
+    key = "zkp_" + secrets.token_urlsafe(32)
+    game.events_key = key
+    db.commit()
+    log.info("Events key issued for game %s by user id=%s", slug, user.id)
+    return {"events_key": key, "hint": key[-4:]}

@@ -23,12 +23,16 @@ MIGRATION_SPECS = {
         ("launch_url", "VARCHAR"),
         ("api_key_hash", "VARCHAR"),
         ("api_key_hint", "VARCHAR"),
+        ("events_url", "VARCHAR"),
+        ("events_key", "VARCHAR"),
+        ("score_facets", "JSON"),
     ],
     "game_attempts": [
         ("user_id", "INTEGER"),
         ("launch_id", "VARCHAR"),
         ("hackathon_id", "INTEGER"),
         ("round_number", "INTEGER"),
+        ("data", "JSON"),
     ],
     "hackathons": [
         ("rubric", "JSON"),

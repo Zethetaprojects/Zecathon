@@ -433,6 +433,14 @@ class Game(Base):
     launch_url = Column(String, nullable=True)
     api_key_hash = Column(String, nullable=True, index=True)
     api_key_hint = Column(String, nullable=True)  # last characters, to tell keys apart
+    # Games that need each round created on their side first: Zeckathon calls
+    # POST <events_url> with events_key before the first launch, and puts the game's event id
+    # in the launch token. events_key is sent to the game, so it is kept as is (never returned).
+    events_url = Column(String, nullable=True)
+    events_key = Column(String, nullable=True)
+    # Facets (from a result's data.facets, "ratio" scale 0-1) whose mean is the round score,
+    # for games whose reported score isn't final. Empty = use the reported score.
+    score_facets = Column(JSON, nullable=True)
     is_active = Column(Boolean, nullable=False, default=True)
     sort_order = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime, default=dt.datetime.utcnow)
@@ -465,6 +473,7 @@ class GameAttempt(Base):
     launch_id = Column(String, nullable=True, index=True)
     hackathon_id = Column(Integer, nullable=True, index=True)
     round_number = Column(Integer, nullable=True)
+    data = Column(JSON, nullable=True)  # extra detail the game sent (facets etc.)
 
     @property
     def percent(self) -> float | None:
@@ -491,6 +500,23 @@ class GameLaunch(Base):
     team_id = Column(Integer, ForeignKey("teams.id"), nullable=True)
     created_at = Column(DateTime, default=dt.datetime.utcnow, nullable=False)
     expires_at = Column(DateTime, nullable=False)
+
+
+class GameEvent(Base):
+    """A hackathon round created on a game's side (its own event id), for games with events_url."""
+
+    __tablename__ = "game_events"
+    __table_args__ = (UniqueConstraint("game_id", "hackathon_id", "round_number", name="uq_game_event_round"),)
+
+    id = Column(Integer, primary_key=True)
+    game_id = Column(Integer, ForeignKey("games.id"), nullable=False, index=True)
+    hackathon_id = Column(Integer, ForeignKey("hackathons.id"), nullable=False, index=True)
+    round_number = Column(Integer, nullable=False)
+    external_id = Column(String, nullable=False)
+    name = Column(String, nullable=True)
+    ends_at = Column(DateTime, nullable=True)
+    attempt_rule = Column(String, nullable=True)
+    created_at = Column(DateTime, default=dt.datetime.utcnow, nullable=False)
 
 
 class SigningKey(Base):
