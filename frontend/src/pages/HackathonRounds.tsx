@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom';
 import { hackathonsApi } from '../api/hackathons';
 import { leaderboardApi } from '../api/leaderboard';
 import { roundsApi, RoundSettings } from '../api/rounds';
-import { Hackathon, HackathonRound, LeaderboardEntry, Team } from '../types';
+import { gamesApi } from '../api/games';
+import { AttemptRule, Game, Hackathon, HackathonRound, LeaderboardEntry, RoundKind, Team } from '../types';
 import { formatError } from '../utils/formatError';
 import { formatDateTime, isPast, toDatetimeLocalValue } from '../utils/hackathon';
 import { useConfirm } from '../hooks/useConfirm';
@@ -12,12 +13,17 @@ import BackButton from '../components/BackButton';
 import LoadingScreen from '../components/LoadingScreen';
 import DateTimeInput from '../components/DateTimeInput';
 import HackathonGameScores from '../components/HackathonGameScores';
+import { GameRoundScoresTable, windowText } from '../components/GameRounds';
 
 interface Draft {
   name: string;
   instructions: string;
   deadline: string;
   judgeWeight: number;
+  kind: RoundKind;
+  gameSlugs: string[];
+  opensAt: string;
+  attemptRule: AttemptRule;
 }
 
 const draftOf = (r: HackathonRound): Draft => ({
@@ -25,6 +31,10 @@ const draftOf = (r: HackathonRound): Draft => ({
   instructions: r.instructions ?? '',
   deadline: toDatetimeLocalValue(r.submission_deadline),
   judgeWeight: r.judge_weight,
+  kind: r.kind ?? 'submission',
+  gameSlugs: r.game_slugs ?? [],
+  opensAt: toDatetimeLocalValue(r.opens_at),
+  attemptRule: r.attempt_rule ?? 'best',
 });
 
 function weightLabel(w: number) {
@@ -43,6 +53,7 @@ export default function HackathonRounds() {
   const confirm = useConfirm();
 
   const [hackathon, setHackathon] = useState<Hackathon | null>(null);
+  const [games, setGames] = useState<Game[]>([]);
   const [rounds, setRounds] = useState<HackathonRound[]>([]);
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [shortlists, setShortlists] = useState<Record<number, number[]>>({});
@@ -86,6 +97,7 @@ export default function HackathonRounds() {
 
   useEffect(() => {
     load();
+    gamesApi.list().then((r) => setGames(r.data)).catch(() => setGames([]));
   }, [hackathonId]);
 
   const teams: Team[] = useMemo(
@@ -114,10 +126,14 @@ export default function HackathonRounds() {
   const saveSettings = (round: HackathonRound) =>
     run(`save-${round.number}`, async () => {
       const d = drafts[round.number];
-      const payload: RoundSettings = { name: d.name.trim() || null, judge_weight: d.judgeWeight };
-      if (round.number > 1) {
-        payload.instructions = d.instructions.trim() || null;
-        payload.submission_deadline = d.deadline ? new Date(d.deadline).toISOString() : null;
+      if (d.kind === 'game' && d.gameSlugs.length === 0) throw new Error('Pick at least one game for a game round.');
+      const payload: RoundSettings = { name: d.name.trim() || null, judge_weight: d.judgeWeight, kind: d.kind };
+      if (round.number > 1 || d.kind === 'game') payload.instructions = d.instructions.trim() || null;
+      if (round.number > 1) payload.submission_deadline = d.deadline ? new Date(d.deadline).toISOString() : null;
+      if (d.kind === 'game') {
+        payload.game_slugs = d.gameSlugs;
+        payload.attempt_rule = d.attemptRule;
+        payload.opens_at = d.opensAt ? new Date(d.opensAt).toISOString() : null;
       }
       const { data } = await roundsApi.update(hackathonId, round.number, payload);
       replaceRound(data);
@@ -170,7 +186,7 @@ export default function HackathonRounds() {
             title: `Publish ${round.name}?`,
             message: (
               <>
-                The {saved.length} shortlisted team{saved.length === 1 ? '' : 's'} will see that they advanced and can submit
+                The {saved.length} shortlisted team{saved.length === 1 ? '' : 's'} will see that they advanced and can {round.kind === 'game' ? "play the round's games" : 'submit'}
                 {round.submission_deadline ? ` until ${formatDateTime(round.submission_deadline)}` : ''}. Everyone else sees that
                 they were not shortlisted, and the round's leaderboard becomes public.
               </>
@@ -235,7 +251,10 @@ export default function HackathonRounds() {
     let picked: number[];
     if (perTrack[round.number]) {
       const byTrack = new Map<number, LeaderboardEntry[]>();
-      for (const e of ranked) (byTrack.get(e.problem_statement_id) ?? byTrack.set(e.problem_statement_id, []).get(e.problem_statement_id)!).push(e);
+      for (const e of ranked) {
+        const key = e.problem_statement_id ?? 0;
+        (byTrack.get(key) ?? byTrack.set(key, []).get(key)!).push(e);
+      }
       picked = [...byTrack.values()].flatMap((list) => list.slice(0, n).map((e) => e.team_id));
     } else {
       picked = ranked.slice(0, n).map((e) => e.team_id);
@@ -276,9 +295,10 @@ export default function HackathonRounds() {
           <p className="text-[10px] uppercase tracking-widest text-slate-500 mb-1">Rounds</p>
           <h1 className="font-pixel text-lg sm:text-xl text-white text-shadow-neon leading-snug">{hackathon.name}</h1>
           <p className="text-sm text-slate-400 mt-3 leading-relaxed">
-            Round 1 is the hackathon itself: every team can submit until its deadline. Add a round to run a second stage
-            (for example finals): shortlist the teams that advance, then publish the round so they can submit again. Each
-            round has its own leaderboard, and judges can mark submissions to count towards it.
+            Round 1 is the hackathon itself: every team takes part until its deadline. Add a round to run a second stage
+            (for example finals): shortlist the teams that advance, then publish the round. Each round is either a
+            submission round (teams submit a project, scored by AI and judges) or a game round (members play the assessment
+            games you pick, and the team is scored from their results). Each round has its own leaderboard.
           </p>
         </div>
 
@@ -312,9 +332,13 @@ export default function HackathonRounds() {
                     <p className="text-[10px] uppercase tracking-widest text-slate-500">Round {round.number}</p>
                     <h2 className="text-lg font-semibold text-white">{round.name}</h2>
                     <p className="text-xs text-slate-400 mt-1">
-                      {round.submission_count} submission{round.submission_count === 1 ? '' : 's'} ·{' '}
-                      {deadline ? `${isPast(deadline) ? 'closed' : 'closes'} ${formatDateTime(deadline)}` : 'no deadline'} ·{' '}
-                      {weightLabel(round.judge_weight)}
+                      {round.kind === 'game' ? (
+                        <>Game round · {(round.games ?? []).map((g) => g.name).join(', ')} · </>
+                      ) : (
+                        <>{round.submission_count} submission{round.submission_count === 1 ? '' : 's'} · </>
+                      )}
+                      {deadline ? `${isPast(deadline) ? 'closed' : 'closes'} ${formatDateTime(deadline)}` : 'no deadline'}
+                      {round.kind !== 'game' && <> · {weightLabel(round.judge_weight)}</>}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -383,6 +407,84 @@ export default function HackathonRounds() {
                   </button>
                 </div>
 
+                <div className="mb-4">
+                  <span className="block text-xs pixel-caps text-slate-300 mb-2">Round type</span>
+                  <div role="radiogroup" aria-label="Round type" className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        ['submission', 'Submission round', 'Teams submit a project; AI and judges score it'],
+                        ['game', 'Game round', "Members play assessment games; scored from their results"],
+                      ] as const
+                    ).map(([value, label, hint]) => {
+                      const locked = value === 'game' && round.kind !== 'game' && round.submission_count > 0;
+                      return (
+                        <button
+                          key={value}
+                          type="button"
+                          role="radio"
+                          aria-checked={d.kind === value}
+                          disabled={locked}
+                          title={locked ? 'Teams have already submitted to this round' : hint}
+                          onClick={() => setD({ kind: value })}
+                          className={`px-3 py-2 rounded-lg text-xs border text-left transition disabled:opacity-40 ${
+                            d.kind === value ? 'border-neon-cyan bg-neon-cyan/10 text-neon-cyan' : 'border-white/15 text-slate-300 hover:border-white/30'
+                          }`}
+                        >
+                          <span className="block font-semibold">{label}</span>
+                          <span className="block text-[10px] text-slate-400 mt-0.5">{hint}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {d.kind === 'game' && (
+                  <div className="mb-4 p-4 rounded-lg border border-neon-purple/30 bg-neon-purple/[0.04] space-y-4">
+                    <div>
+                      <span className="block text-xs pixel-caps text-slate-300 mb-2">Games that count</span>
+                      <div className="flex flex-wrap gap-2">
+                        {games.map((g) => {
+                          const on = d.gameSlugs.includes(g.slug);
+                          return (
+                            <button
+                              key={g.slug}
+                              type="button"
+                              aria-pressed={on}
+                              onClick={() => setD({ gameSlugs: on ? d.gameSlugs.filter((x) => x !== g.slug) : [...d.gameSlugs, g.slug] })}
+                              className={`px-3 py-1 rounded text-xs border ${on ? 'border-neon-cyan text-neon-cyan bg-neon-cyan/10' : 'border-white/15 text-slate-400'}`}
+                            >
+                              {g.name}
+                              {!g.available && ' (coming soon)'}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs pixel-caps text-slate-300 mb-2">Count attempts from (optional)</label>
+                        <DateTimeInput value={d.opensAt} onChange={(e) => setD({ opensAt: e.target.value })} />
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          Empty: from {round.number === 1 ? "the hackathon's start" : 'when you publish the round'}. Attempts count until the{' '}
+                          {round.number === 1 ? "hackathon's submission deadline" : "round's deadline"}.
+                        </p>
+                      </div>
+                      <div>
+                        <label className="block text-xs pixel-caps text-slate-300 mb-2">Which attempt counts</label>
+                        <select
+                          value={d.attemptRule}
+                          onChange={(e) => setD({ attemptRule: e.target.value as AttemptRule })}
+                          className="w-full rounded px-4 py-3 neon-input neon-select"
+                        >
+                          <option value="best">Best attempt per game</option>
+                          <option value="first">First attempt per game (no replays)</option>
+                        </select>
+                      </div>
+                    </div>
+                    {round.kind === 'game' && <p className="text-[11px] text-slate-400">{windowText(round)}</p>}
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs pixel-caps text-slate-300 mb-2">Round name</label>
@@ -407,20 +509,27 @@ export default function HackathonRounds() {
                   )}
                 </div>
 
-                {round.number > 1 && (
+                {(round.number > 1 || d.kind === 'game') && (
                   <div className="mt-4">
-                    <label className="block text-xs pixel-caps text-slate-300 mb-2">What shortlisted teams should submit</label>
+                    <label className="block text-xs pixel-caps text-slate-300 mb-2">
+                      {d.kind === 'game' ? 'Instructions for players' : 'What shortlisted teams should submit'}
+                    </label>
                     <textarea
                       value={d.instructions}
                       onChange={(e) => setD({ instructions: e.target.value })}
                       rows={3}
                       maxLength={5000}
-                      placeholder="e.g. Upload a 10-slide pitch deck and your updated repository. Finals presentations are on 12 Dec at 10:00."
+                      placeholder={
+                        d.kind === 'game'
+                          ? 'e.g. Every member plays Escape Theta once before Friday 18:00.'
+                          : 'e.g. Upload a 10-slide pitch deck and your updated repository. Finals presentations are on 12 Dec at 10:00.'
+                      }
                       className="w-full rounded px-4 py-3 neon-input text-sm"
                     />
                   </div>
                 )}
 
+                {d.kind !== 'game' && (
                 <div className="mt-4">
                   <label className="block text-xs pixel-caps text-slate-300 mb-2">
                     How this round is scored: <span className="text-white normal-case">{weightLabel(d.judgeWeight)}</span>
@@ -443,6 +552,7 @@ export default function HackathonRounds() {
                     Judges mark each submission out of 1000 on the teams page; the marks are averaged across judges.
                   </p>
                 </div>
+                )}
 
                 <div className="mt-4 flex justify-end">
                   <button
@@ -454,6 +564,13 @@ export default function HackathonRounds() {
                     {busy[`save-${round.number}`] ? 'Saving...' : 'Save settings'}
                   </button>
                 </div>
+
+                {round.kind === 'game' && (
+                  <div className="mt-6 pt-5 border-t border-white/10">
+                    <h3 className="font-pixel text-[10px] text-slate-300 uppercase tracking-widest mb-3">Game scores</h3>
+                    <GameRoundScoresTable hackathonId={hackathonId} round={round} />
+                  </div>
+                )}
 
                 {round.number > 1 && (
                   <div className="mt-6 pt-5 border-t border-white/10">
@@ -531,7 +648,10 @@ export default function HackathonRounds() {
                                 <span className="text-[11px] text-slate-400 whitespace-nowrap">
                                   {result ? (
                                     <>
-                                      <span className="text-white font-semibold">{result.total_score}</span> · {result.problem_statement_title.slice(0, 28)}
+                                      <span className="text-white font-semibold">{result.total_score}</span> ·{' '}
+                                      {result.kind === 'game'
+                                        ? `${result.members_played}/${result.member_count} played`
+                                        : (result.problem_statement_title ?? '').slice(0, 28)}
                                     </>
                                   ) : (
                                     'no score'

@@ -153,11 +153,23 @@ export interface HackathonRound {
   shortlisted_team_ids?: number[] | null;
   shortlisted_teams?: { id: number; name: string }[] | null;
   submission_count: number;
+  /** "submission" (teams submit projects) or "game" (scored from the members' game results). */
+  kind?: RoundKind;
+  game_slugs?: string[];
+  games?: { slug: string; name: string; skills?: string | null; available: boolean }[];
+  opens_at?: string | null;
+  attempt_rule?: AttemptRule;
+  /** Game rounds: attempts in this window count. */
+  window_start?: string | null;
+  window_end?: string | null;
 }
+
+export type RoundKind = 'submission' | 'game';
+export type AttemptRule = 'best' | 'first';
 
 export interface RoundStatus {
   team_id: number | null;
-  rounds: { number: number; name: string; shortlisted: boolean }[];
+  rounds: { number: number; name: string; kind?: RoundKind; shortlisted: boolean }[];
 }
 
 export interface Evaluation {
@@ -197,10 +209,14 @@ export const isFallbackScore = (source?: LlmSource | string | null) =>
 export interface LeaderboardEntry {
   team_id: number;
   team_name: string;
-  problem_statement_id: number;
-  problem_statement_title: string;
-  submission_id: number;
-  type: SubmissionType;
+  /** Empty for game rounds, which have one entry per team and no submission. */
+  problem_statement_id?: number | null;
+  problem_statement_title?: string | null;
+  submission_id?: number | null;
+  type?: SubmissionType | null;
+  kind?: RoundKind;
+  members_played?: number | null;
+  member_count?: number | null;
   total_score: number;
   percentage: number;
   verdict: string;
@@ -210,6 +226,19 @@ export interface LeaderboardEntry {
   judge_score?: number | null;
   judge_count?: number;
   awaiting_judges?: boolean;
+}
+
+export interface GameRoundScores {
+  round: number;
+  window_start?: string | null;
+  window_end?: string | null;
+  attempt_rule: AttemptRule;
+  teams: {
+    team_id: number;
+    team_name: string;
+    score: number;
+    members: { user_id: number; username: string; zetheta_linked: boolean; played: boolean; score: number; best_percent: Record<string, number | null> }[];
+  }[];
 }
 
 export interface TeamReportEntry {

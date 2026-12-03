@@ -93,6 +93,12 @@ async def create_submission(
     if round_number < 1:
         raise HTTPException(status_code=400, detail="Invalid round")
     deadline = team.hackathon.submission_deadline
+    game_round = get_round(db, team.hackathon_id, round_number)
+    if game_round and game_round.is_game:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{round_name(round_number, game_round)} is a game round: it is scored from the games your team plays, so there is nothing to submit.",
+        )
     if round_number > 1:
         # Later rounds are for shortlisted teams, once the organiser publishes the round.
         round_row = get_round(db, team.hackathon_id, round_number)

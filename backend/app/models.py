@@ -226,9 +226,22 @@ class HackathonRound(Base):
     # Scores and rankings for this round stay with organisers and judges until the
     # organiser publishes the results (so scores can be checked and corrected first).
     results_published = Column(Boolean, nullable=True, default=False)
+    # "submission" (teams submit projects) or "game" (members play assessment games
+    # and the round is scored from their game results). NULL = submission.
+    kind = Column(String, nullable=True, default="submission")
+    game_slugs = Column(JSON, nullable=True)  # game rounds: the games that count
+    # Game rounds: attempts between opens_at and the round's deadline count. NULL
+    # opens_at = from the hackathon's start (round 1) or from when the round was published.
+    opens_at = Column(DateTime, nullable=True)
+    published_at = Column(DateTime, nullable=True)
+    attempt_rule = Column(String, nullable=True, default="best")  # "best" or "first" attempt per game
     created_at = Column(DateTime, default=dt.datetime.utcnow)
 
     hackathon = relationship("Hackathon", back_populates="rounds")
+
+    @property
+    def is_game(self) -> bool:
+        return self.kind == "game"
     shortlist = relationship("RoundShortlist", back_populates="round", cascade="all, delete-orphan")
 
 

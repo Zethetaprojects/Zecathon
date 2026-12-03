@@ -4,7 +4,9 @@ import { OG_IMAGE, SITE_URL } from '../seo/pages';
 import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
 import { hackathonsApi, problemStatementsApi } from '../api/hackathons';
 import { submissionsApi } from '../api/teams';
-import { Hackathon, ProblemStatement, Rubric, Submission } from '../types';
+import { Hackathon, HackathonRound, ProblemStatement, Rubric, Submission } from '../types';
+import { roundsApi } from '../api/rounds';
+import { GameRoundCards } from '../components/GameRounds';
 import { formatError } from '../utils/formatError';
 import { isManagerRole } from '../utils/role';
 import { useAuth } from '../hooks/useAuth';
@@ -453,6 +455,17 @@ export default function HackathonDetail() {
     [hackathon, user?.id],
   );
 
+  // Rounds, for game rounds (scored from games instead of submissions).
+  const [rounds, setRounds] = useState<HackathonRound[]>([]);
+  useEffect(() => {
+    if (!hackathon?.id) return;
+    roundsApi
+      .publicList(hackathon.id)
+      .then((res) => setRounds(res.data))
+      .catch(() => setRounds([]));
+  }, [hackathon?.id]);
+  const roundOneIsGame = rounds.find((r) => r.number === 1)?.kind === 'game';
+
   useEffect(() => {
     if (!myTeam) return;
     submissionsApi
@@ -804,6 +817,17 @@ export default function HackathonDetail() {
           </div>
         )}
 
+        {rounds.some((r) => r.kind === 'game') && (
+          <div className="mb-8">
+            <GameRoundCards
+              rounds={rounds}
+              inRound={(r) =>
+                !myTeam || isManager ? null : r.number === 1 ? true : Boolean(r.shortlisted_team_ids?.includes(myTeam.id))
+              }
+            />
+          </div>
+        )}
+
         {/* Organiser lock bar */}
         {hasOrganiserTools && (
           <div
@@ -915,6 +939,8 @@ export default function HackathonDetail() {
                   submitBlocked={
                     !myTeam
                       ? undefined
+                      : roundOneIsGame
+                        ? 'Round 1 is a game round'
                       : notStarted && !isManager
                         ? 'Opens when the hackathon starts'
                         : submissionsClosed

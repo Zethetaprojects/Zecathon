@@ -124,6 +124,7 @@ class MemberGameScore(BaseModel):
     zetheta_linked: bool
     best_percent: dict[str, Optional[float]]
     score: float  # mean of best percents over the counted games; a game not played = 0
+    played: bool = False
 
 
 class TeamGameScore(BaseModel):
@@ -355,24 +356,7 @@ def hackathon_team_game_scores(hackathon_id: int, db: Session = Depends(get_db),
         db.query(Team).filter(Team.hackathon_id == h.id)
         .options(selectinload(Team.members).selectinload(TeamMember.user)).all()
     )
-    subs = [m.user.zetheta_sub for t in teams for m in t.members if m.user and m.user.zetheta_sub]
-    best = svc.best_by_game(svc.attempts_for(db, subs), svc.games_by_client(db),
-                            window_start=h.game_window_start, window_end=h.game_window_end)
-
-    out = []
-    for t in teams:
-        members = []
-        for m in t.members:
-            u = m.user
-            if not u:
-                continue
-            per = {s: (best[(u.zetheta_sub, s)].percent if u.zetheta_sub and (u.zetheta_sub, s) in best else None)
-                   for s in slugs}
-            score = round(sum(v or 0 for v in per.values()) / len(slugs), 2) if slugs else 0.0
-            members.append(MemberGameScore(user_id=u.id, username=u.username,
-                                           zetheta_linked=bool(u.zetheta_sub), best_percent=per, score=score))
-        team_score = round(sum(m.score for m in members) / len(members), 2) if members else 0.0
-        out.append(TeamGameScore(team_id=t.id, team_name=t.name, score=team_score, members=members))
-    out.sort(key=lambda x: (-x.score, x.team_name.lower()))
+    out = [TeamGameScore(**t) for t in svc.team_scores(db, teams, slugs, window_start=h.game_window_start,
+                                                       window_end=h.game_window_end)]
     return HackathonGameScoresOut(hackathon_id=h.id, games=[GameOut.of(g) for g in games],
                                   window_start=h.game_window_start, window_end=h.game_window_end, teams=out)

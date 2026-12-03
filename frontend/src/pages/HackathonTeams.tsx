@@ -573,6 +573,15 @@ export default function HackathonTeams() {
         </p>
       );
     }
+    if (currentRound?.kind === 'game') {
+      return (
+        <p className="text-xs text-neon-purple">
+          {currentRound.name} is a game round: there is nothing to submit. Each member plays{' '}
+          {(currentRound.games ?? []).map((g) => g.name).join(', ')} with a connected ZeTheta account, and the team is scored
+          from their results{isParticipantView ? ' (the games are on the hackathon page)' : ' (see Rounds for each member\'s scores)'}.
+        </p>
+      );
+    }
     if (problemStatements.length === 0) {
       return hackathon?.problem_statements_hidden ? (
         <p className="text-xs text-neon-purple">
@@ -764,11 +773,15 @@ export default function HackathonTeams() {
                       {!currentRound.published && <span className="text-neon-yellow"> · draft, not visible to teams yet</span>}
                     </>
                   )}
-                  {currentRound.judge_weight > 0 && <> · judges&apos; marks count {currentRound.judge_weight}%</>}
+                  {currentRound.kind === 'game' && <> · game round</>}
+                  {currentRound.kind !== 'game' && currentRound.judge_weight > 0 && <> · judges&apos; marks count {currentRound.judge_weight}%</>}
                 </p>
                 {currentRound.instructions && <p className="text-slate-300 whitespace-pre-line">{currentRound.instructions}</p>}
                 {isParticipantView && myTeam && activeRound > 1 && inRound(myTeam) && (
-                  <p className="text-neon-cyan">Your team advanced to this round. Submit below before the deadline.</p>
+                  <p className="text-neon-cyan">
+                    Your team advanced to this round.{' '}
+                    {currentRound.kind === 'game' ? 'Play its games from the hackathon page before the deadline.' : 'Submit below before the deadline.'}
+                  </p>
                 )}
               </div>
             )}

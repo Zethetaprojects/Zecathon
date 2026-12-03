@@ -45,7 +45,6 @@ export default function Submit() {
   const [acknowledged, setAcknowledged] = useState(false);
 
   useEffect(() => {
-    if (roundNumber === 1) return;
     roundsApi
       .list(Number(hackathonId))
       .then((res) => setRound(res.data.find((r) => r.number === roundNumber) ?? null))
@@ -173,6 +172,23 @@ export default function Submit() {
   const closed = isPast(deadline);
   const isManager = isManagerRole(user?.role);
   const roundName = round?.name ?? `Round ${roundNumber}`;
+
+  if (round?.kind === 'game') {
+    return (
+      <PageLayout className="px-4 py-8 sm:px-6 lg:px-8">
+        <div className="max-w-3xl mx-auto glass-panel p-8 text-center">
+          <h2 className="font-pixel text-lg text-neon-purple mb-2">GAME ROUND</h2>
+          <p className="text-slate-300 mb-4">
+            {roundName} is scored from the games your team's members play, so there is nothing to submit. The games are listed
+            on the hackathon page.
+          </p>
+          <Link to={`/hackathons/${hackathonId}`} className="text-neon-cyan hover:text-white text-sm">
+            ← Back to the hackathon
+          </Link>
+        </div>
+      </PageLayout>
+    );
+  }
 
   if (roundNumber > 1 && (!round || !round.shortlisted_team_ids?.includes(team.id) || (!round.published && !isManager))) {
     return (

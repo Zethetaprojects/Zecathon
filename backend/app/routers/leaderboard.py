@@ -6,10 +6,10 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.auth import require_permission
 from app.database import get_db
-from app.models import Evaluation, Hackathon, ProblemStatement, Submission, Team, User, UserRole
+from app.models import Evaluation, Hackathon, HackathonRound, ProblemStatement, Submission, Team, User, UserRole
 from app.routers.common import can_access_hackathon, can_manage_hackathon
 from app.schemas import LeaderboardEntry
-from app.services.rounds import get_round, published_result_rounds, round_score
+from app.services.rounds import game_round_scores, get_round, is_game_round, published_result_rounds, round_score
 from app.services.scoring.constants import verdict_for_score
 
 router = APIRouter()
@@ -26,12 +26,20 @@ def default_round(db: Session, hackathon_id: int) -> int:
         .filter(or_(Evaluation.id.isnot(None), Submission.judge_scores.any()))
         .distinct()
     ]
+    # Game rounds are scored as soon as they open (round 1, or once published).
+    numbers += [
+        r.number
+        for r in db.query(HackathonRound).filter(HackathonRound.hackathon_id == hackathon_id, HackathonRound.kind == "game")
+        if r.number == 1 or r.published
+    ]
     return max(numbers, default=1)
 
 
 def _build_leaderboard(db: Session, hackathon_id: int, round_number: Optional[int] = None) -> List[LeaderboardEntry]:
     round_number = round_number or default_round(db, hackathon_id)
     row = get_round(db, hackathon_id, round_number)
+    if is_game_round(row):
+        return _game_leaderboard(db, hackathon_id, round_number, row)
     judge_weight = row.judge_weight if row else 0
 
     rows = (
@@ -71,6 +79,23 @@ def _build_leaderboard(db: Session, hackathon_id: int, round_number: Optional[in
             )
         )
     entries.sort(key=lambda e: e.total_score, reverse=True)
+    return entries
+
+
+def _game_leaderboard(db: Session, hackathon_id: int, round_number: int, row) -> List[LeaderboardEntry]:
+    """A game round: one entry per team that has played, scored 0-1000 from game percents."""
+    hackathon = db.get(Hackathon, hackathon_id)
+    entries = []
+    for t in game_round_scores(db, hackathon, round_number, row):
+        played = sum(1 for m in t["members"] if m["played"])
+        if not played:
+            continue
+        total = round(t["score"] * 10)
+        entries.append(LeaderboardEntry(
+            team_id=t["team_id"], team_name=t["team_name"], total_score=total, percentage=round(t["score"], 2),
+            verdict=verdict_for_score(total), needs_review=False, round_number=round_number, kind="game",
+            members_played=played, member_count=len(t["members"]),
+        ))
     return entries
 
 

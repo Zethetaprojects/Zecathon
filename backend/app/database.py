@@ -60,6 +60,11 @@ MIGRATION_SPECS = {
     ],
     "hackathon_rounds": [
         ("results_published", "BOOLEAN"),
+        ("kind", "VARCHAR"),
+        ("game_slugs", "JSON"),
+        ("opens_at", "TIMESTAMP"),
+        ("published_at", "TIMESTAMP"),
+        ("attempt_rule", "VARCHAR"),
     ],
     "evaluations": [
         ("category_max_points", "JSON"),

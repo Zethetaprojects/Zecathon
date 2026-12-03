@@ -78,6 +78,36 @@ Then `cd /opt/zecathon && sudo git pull --ff-only origin main && sudo bash gcp/u
 1. Get a ZeTheta client for the game (`./deploy/oauth-client.sh create --name "<Game>" … --scopes "openid profile email results:write"`); the game follows `Zetheta-new-website/docs/integration/game-oauth-mode.md` and posts results to the ZeTheta Results API with `score` and `maxScore`.
 2. In Zeckathon, **Admin → Games**: set the game's **Play URL** and its **ZeTheta client id**. The game goes live on the site as soon as it has a play URL. Results that arrived before the client id was set count as soon as it is.
 
+## Game rounds
+
+Any round of a hackathon, round 1 included, can be a **game round** instead of a submission round. Organisers set it on the hackathon's **Rounds** page.
+
+**Settings**
+
+- **Round type:** "Game round".
+- **Games that count:** one or more games from the catalogue.
+- **Which attempt counts:** the best attempt per game, or the first attempt only (no replays).
+- **Count attempts from (optional):** when left empty, attempts count from the hackathon's start (round 1) or from the moment the round is published (later rounds).
+- **End of the window:** the round's deadline. For round 1 that is the hackathon's submission deadline.
+
+**How it works**
+
+- Teams take part as in any round: every team in round 1, the shortlisted teams in later rounds.
+- Each member plays the games on the game's own site, signed in with ZeTheta. The game posts results to ZeTheta, and ZeTheta forwards them here.
+- **Member score:** the average, over the round's games, of the member's counted attempt as a percent. A game the member hasn't played counts as 0.
+- **Team score:** the average of its members' scores. On the leaderboard it is shown out of 1000, like submission rounds.
+- **Players must connect ZeTheta.** Results are matched by ZeTheta account, so games played before a member connects ZeTheta don't count. The hackathon page asks unconnected members to connect first.
+- Nothing can be submitted to a game round.
+- A round that already has submissions can't be turned into a game round.
+
+**Visibility**
+
+- Results stay private until the organiser publishes them, as with any round.
+- Organisers, judges and staff see each member's score per game under the round on the Rounds page, via `GET /api/hackathons/{id}/rounds/{n}/game-scores`.
+- Shortlisting for the next round can use a game round's ranking ("Select top N").
+
+The older staff-only "Game scores" switch on a hackathon still works and is separate. It shows game scores to organisers without making them a round.
+
 ## Endpoints (Zeckathon)
 
 | Endpoint | Who |

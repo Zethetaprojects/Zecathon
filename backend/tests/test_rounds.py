@@ -82,7 +82,7 @@ def test_shortlisted_team_submits_to_round_two_after_publish(auth_client, partic
     shown = participant_client.get(f"/api/hackathons/{hid}/rounds").json()[1]
     assert shown["shortlisted_team_ids"] == [t1] and shown["name"] == "Finals"
     status = participant_client.get(f"/api/hackathons/{hid}/rounds/my-status").json()
-    assert status["rounds"] == [{"number": 2, "name": "Finals", "shortlisted": True}]
+    assert status["rounds"] == [{"number": 2, "name": "Finals", "kind": "submission", "shortlisted": True}]
 
     r = _submit(participant_client, t1, ps_id, 2)
     assert r.status_code == 201 and r.json()["round_number"] == 2

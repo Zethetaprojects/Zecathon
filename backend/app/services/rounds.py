@@ -64,3 +64,55 @@ def round_score(
         final = ai
     awaiting = weight > 0 and judge_avg is None
     return final, ai, judge_avg, len(scores), awaiting
+
+
+# ---------------------------------------------------------------- game rounds
+
+def is_game_round(round_row: Optional[HackathonRound]) -> bool:
+    return bool(round_row and round_row.is_game)
+
+
+def game_window(hackathon, number: int, round_row: Optional[HackathonRound]):
+    """(start, end) of the attempts that count in a game round, naive UTC; None = open.
+
+    Starts at the round's own opening time, else the hackathon's start (round 1) or the
+    moment the round was published (later rounds). Ends at the round's deadline (the
+    hackathon's submission deadline for round 1).
+    """
+    start = round_row.opens_at if round_row else None
+    if start is None:
+        start = hackathon.start_date if number == 1 else (round_row.published_at if round_row else None)
+    end = hackathon.submission_deadline if number == 1 else (round_row.submission_deadline if round_row else None)
+    return start, end
+
+
+def round_teams(db: Session, hackathon, number: int, round_row: Optional[HackathonRound]):
+    """Teams taking part in a round: every team in round 1, the shortlist afterwards."""
+    from sqlalchemy.orm import selectinload
+
+    from app.models import Team, TeamMember
+
+    query = db.query(Team).filter(Team.hackathon_id == hackathon.id).options(
+        selectinload(Team.members).selectinload(TeamMember.user)
+    )
+    if number > 1:
+        ids = [s.team_id for s in round_row.shortlist] if round_row else []
+        if not ids:
+            return []
+        query = query.filter(Team.id.in_(ids))
+    return query.all()
+
+
+def game_round_scores(db: Session, hackathon, number: int, round_row: HackathonRound) -> List[dict]:
+    """Per-team game scores (percent 0-100, with member breakdown) for a game round."""
+    from app.models import Game
+    from app.services import games as games_svc
+
+    known = {slug for (slug,) in db.query(Game.slug)}
+    slugs = [s for s in (round_row.game_slugs or []) if s in known]
+    if not slugs:
+        return []
+    start, end = game_window(hackathon, number, round_row)
+    teams = round_teams(db, hackathon, number, round_row)
+    return games_svc.team_scores(db, teams, slugs, window_start=start, window_end=end,
+                                 rule=round_row.attempt_rule or "best")

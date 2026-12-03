@@ -13,12 +13,12 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session, selectinload
 
-from app.auth import get_current_active_user, require_permission
+from app.auth import get_current_active_user, is_platform_admin, require_permission
 from app.database import get_db
-from app.models import Hackathon, HackathonRound, JudgeScore, RoundShortlist, Submission, Team, TeamMember, User, UserRole
+from app.models import Game, Hackathon, HackathonRound, JudgeScore, RoundShortlist, Submission, Team, TeamMember, User, UserRole
 from app.routers.common import can_access_hackathon, can_manage_hackathon
 from app.schemas import EvaluationOut, JudgeScoreIn, JudgeScoreOut, ReviewIn, RoundOut, RoundUpdate, ShortlistUpdate
-from app.services.rounds import get_round, last_round_number, round_name
+from app.services.rounds import game_round_scores, game_window, get_round, last_round_number, round_name
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -59,6 +59,18 @@ def _round_out(db: Session, hackathon: Hackathon, number: int, row: HackathonRou
         results_published=bool(row and row.results_published),
         submission_count=submission_count,
     )
+    if row and row.is_game:
+        games = {g.slug: g for g in db.query(Game).filter(Game.slug.in_(row.game_slugs or []))}
+        start, end = game_window(hackathon, number, row)
+        out.kind = "game"
+        out.game_slugs = [s for s in (row.game_slugs or []) if s in games]
+        out.games = [
+            {"slug": g.slug, "name": g.name, "skills": g.skills, "available": bool(g.play_url and g.is_active)}
+            for g in (games[s] for s in out.game_slugs)
+        ]
+        out.opens_at = row.opens_at
+        out.attempt_rule = row.attempt_rule or "best"
+        out.window_start, out.window_end = start, end
     if number > 1 and row and (staff or row.published):
         teams = sorted((s.team for s in row.shortlist if s.team), key=lambda t: t.name.lower())
         out.shortlisted_team_ids = [t.id for t in teams]
@@ -97,6 +109,36 @@ def list_public_rounds(hackathon_id: int, db: Session = Depends(get_db)):
     return _all_rounds(db, hackathon, anonymous)
 
 
+def _round_submission_count(db: Session, hackathon_id: int, number: int) -> int:
+    return (
+        db.query(Submission)
+        .join(Team, Submission.team_id == Team.id)
+        .filter(Team.hackathon_id == hackathon_id, Submission.round_number == number)
+        .count()
+    )
+
+
+def _apply_game_settings(db: Session, row: HackathonRound, payload: RoundUpdate) -> None:
+    """Round type, counted games, opening time and attempt rule (validated together)."""
+    fields = payload.model_fields_set
+    if "kind" in fields and payload.kind and payload.kind != (row.kind or "submission"):
+        if payload.kind == "game" and _round_submission_count(db, row.hackathon_id, row.number):
+            raise HTTPException(status_code=400, detail="Teams have already submitted to this round, so it cannot become a game round")
+        row.kind = payload.kind
+    if "game_slugs" in fields and payload.game_slugs is not None:
+        known = {slug for (slug,) in db.query(Game.slug)}
+        unknown = [s for s in payload.game_slugs if s not in known]
+        if unknown:
+            raise HTTPException(status_code=400, detail=f"Unknown games: {', '.join(unknown)}")
+        row.game_slugs = payload.game_slugs
+    if "opens_at" in fields:
+        row.opens_at = payload.opens_at
+    if "attempt_rule" in fields and payload.attempt_rule:
+        row.attempt_rule = payload.attempt_rule
+    if row.kind == "game" and not row.game_slugs:
+        raise HTTPException(status_code=400, detail="Pick at least one game for a game round")
+
+
 @router.post("/{hackathon_id}/rounds", response_model=RoundOut, status_code=status.HTTP_201_CREATED)
 def add_round(
     hackathon_id: int,
@@ -116,7 +158,10 @@ def add_round(
         submission_deadline=payload.submission_deadline,
         judge_weight=payload.judge_weight if payload.judge_weight is not None else 0,
         published=False,  # publish after shortlisting
+        kind="submission",
+        attempt_rule="best",
     )
+    _apply_game_settings(db, row, payload)
     db.add(row)
     db.commit()
     db.refresh(row)
@@ -138,7 +183,8 @@ def update_round(
         if number != 1:
             raise HTTPException(status_code=404, detail="Round not found")
         # Round 1 gets a settings row the first time it is named or weighted.
-        row = HackathonRound(hackathon_id=hackathon_id, number=1, judge_weight=0, published=True, results_published=False)
+        row = HackathonRound(hackathon_id=hackathon_id, number=1, judge_weight=0, published=True, results_published=False,
+                             kind="submission", attempt_rule="best")
         db.add(row)
 
     fields = payload.model_fields_set
@@ -148,6 +194,7 @@ def update_round(
         row.instructions = payload.instructions
     if "judge_weight" in fields and payload.judge_weight is not None:
         row.judge_weight = payload.judge_weight
+    _apply_game_settings(db, row, payload)
     if "results_published" in fields and payload.results_published is not None:
         if payload.results_published and number > 1 and not row.published:
             raise HTTPException(status_code=400, detail="Publish the round itself before publishing its results")
@@ -161,6 +208,8 @@ def update_round(
             if payload.published and not row.shortlist:
                 raise HTTPException(status_code=400, detail="Shortlist at least one team before publishing this round")
             row.published = payload.published
+            if row.published and not row.published_at:
+                row.published_at = dt.datetime.utcnow()
     db.commit()
     db.refresh(row)
     logger.info("Round %s of hackathon id=%s updated by user id=%s (%s)", number, hackathon_id, current_user.id, sorted(fields))
@@ -267,9 +316,40 @@ def my_round_status(
     return {
         "team_id": team.id,
         "rounds": [
-            {"number": r.number, "name": round_name(r.number, r), "shortlisted": any(s.team_id == team.id for s in r.shortlist)}
+            {"number": r.number, "name": round_name(r.number, r), "kind": r.kind or "submission",
+             "shortlisted": any(s.team_id == team.id for s in r.shortlist)}
             for r in rounds
         ],
+    }
+
+
+@router.get("/{hackathon_id}/rounds/{number}/game-scores")
+def round_game_scores(
+    hackathon_id: int,
+    number: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """A game round's team scores with each member's counted percent per game.
+
+    For the hackathon's organisers, its judges and Zeckathon staff, published or not.
+    """
+    hackathon = _hackathon(db, hackathon_id)
+    allowed = is_platform_admin(current_user) or can_manage_hackathon(current_user, hackathon) or (
+        current_user.role == UserRole.judge and can_access_hackathon(current_user, hackathon)
+    )
+    if not allowed:
+        raise HTTPException(status_code=403, detail="Only this hackathon's organisers, judges and staff can see member game scores")
+    row = get_round(db, hackathon_id, number)
+    if not row or not row.is_game:
+        raise HTTPException(status_code=404, detail="This round is not a game round")
+    start, end = game_window(hackathon, number, row)
+    return {
+        "round": number,
+        "window_start": start.isoformat() + "Z" if start else None,
+        "window_end": end.isoformat() + "Z" if end else None,
+        "attempt_rule": row.attempt_rule or "best",
+        "teams": game_round_scores(db, hackathon, number, row),
     }
 
 

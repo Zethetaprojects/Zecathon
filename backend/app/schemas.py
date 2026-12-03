@@ -429,10 +429,12 @@ class SubmissionReport(SubmissionDetail):
 class LeaderboardEntry(BaseModel):
     team_id: int
     team_name: str
-    problem_statement_id: int
-    problem_statement_title: str
-    submission_id: int
-    type: SubmissionType
+    # Submission rounds: one entry per submission. Game rounds: one entry per team,
+    # with no problem statement or submission (kind == "game").
+    problem_statement_id: Optional[int] = None
+    problem_statement_title: Optional[str] = None
+    submission_id: Optional[int] = None
+    type: Optional[SubmissionType] = None
     total_score: int
     percentage: float
     verdict: str
@@ -443,6 +445,10 @@ class LeaderboardEntry(BaseModel):
     judge_score: Optional[float] = None
     judge_count: int = 0
     awaiting_judges: bool = False
+    kind: str = "submission"
+    # Game rounds: how many of the team's members have a counting attempt.
+    members_played: Optional[int] = None
+    member_count: Optional[int] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -463,6 +469,19 @@ class RoundOut(BaseModel):
     shortlisted_team_ids: Optional[List[int]] = None
     shortlisted_teams: Optional[List[Dict[str, Any]]] = None
     submission_count: int = 0
+    # "submission" or "game". Game rounds are scored from the members' game results.
+    kind: str = "submission"
+    game_slugs: List[str] = []
+    games: List[Dict[str, Any]] = []  # {slug, name, skills, available} for the counted games
+    opens_at: Optional[datetime] = None
+    attempt_rule: str = "best"
+    # Game rounds: the attempts that count fall in this window (computed).
+    window_start: Optional[datetime] = None
+    window_end: Optional[datetime] = None
+
+
+ROUND_KINDS = ("submission", "game")
+ATTEMPT_RULES = ("best", "first")
 
 
 class RoundUpdate(BaseModel):
@@ -472,6 +491,34 @@ class RoundUpdate(BaseModel):
     judge_weight: Optional[int] = None
     published: Optional[bool] = None
     results_published: Optional[bool] = None
+    kind: Optional[str] = None
+    game_slugs: Optional[List[str]] = None
+    opens_at: Optional[datetime] = None
+    attempt_rule: Optional[str] = None
+
+    @field_validator("kind")
+    @classmethod
+    def _kind(cls, v):
+        if v is not None and v not in ROUND_KINDS:
+            raise ValueError("Round type must be 'submission' or 'game'")
+        return v
+
+    @field_validator("attempt_rule")
+    @classmethod
+    def _rule(cls, v):
+        if v is not None and v not in ATTEMPT_RULES:
+            raise ValueError("Attempt rule must be 'best' or 'first'")
+        return v
+
+    @field_validator("game_slugs")
+    @classmethod
+    def _slugs(cls, v):
+        return list(dict.fromkeys(v)) if v is not None else None
+
+    @field_validator("opens_at")
+    @classmethod
+    def _opens(cls, v):
+        return to_naive_utc(v)
 
     @field_validator("name")
     @classmethod

@@ -140,6 +140,22 @@ def best_by_game(
     window_end: dt.datetime | None = None,
 ) -> dict[tuple[str, str], GameAttempt]:
     """Best counting attempt per (sub, game slug). Best = highest percent; ties go to the earlier attempt."""
+    return pick_by_game(attempts, client_map, window_start=window_start, window_end=window_end, rule="best")
+
+
+def pick_by_game(
+    attempts: Iterable[GameAttempt],
+    client_map: dict[str, Game],
+    *,
+    window_start: dt.datetime | None = None,
+    window_end: dt.datetime | None = None,
+    rule: str = "best",
+) -> dict[tuple[str, str], GameAttempt]:
+    """The counting attempt per (sub, game slug) inside the window.
+
+    rule "best": the highest percent (ties go to the earlier attempt).
+    rule "first": the earliest counting attempt, so replaying cannot improve the score.
+    """
     best: dict[tuple[str, str], GameAttempt] = {}
     for a in attempts:
         game = client_map.get(a.client_id)
@@ -151,9 +167,51 @@ def best_by_game(
             continue
         key = (a.zetheta_sub, game.slug)
         cur = best.get(key)
-        if cur is None or a.percent > cur.percent or (a.percent == cur.percent and a.occurred_at < cur.occurred_at):
+        if cur is None:
+            best[key] = a
+        elif rule == "first":
+            if a.occurred_at < cur.occurred_at:
+                best[key] = a
+        elif a.percent > cur.percent or (a.percent == cur.percent and a.occurred_at < cur.occurred_at):
             best[key] = a
     return best
+
+
+def team_scores(
+    db: Session,
+    teams,
+    slugs: list[str],
+    *,
+    window_start: dt.datetime | None = None,
+    window_end: dt.datetime | None = None,
+    rule: str = "best",
+) -> list[dict]:
+    """Game scores for teams, as percents (0-100).
+
+    A member's score is the mean, over the counted games, of their counting attempt's
+    percent (a game they have not played counts as 0). A team's score is the mean of its
+    members' scores, so every member's play matters. Teams are returned best first.
+    """
+    subs = [m.user.zetheta_sub for t in teams for m in t.members if m.user and m.user.zetheta_sub]
+    picked = pick_by_game(attempts_for(db, subs), games_by_client(db),
+                          window_start=window_start, window_end=window_end, rule=rule)
+    out = []
+    for t in teams:
+        members = []
+        for m in t.members:
+            u = m.user
+            if not u:
+                continue
+            per = {s: (picked[(u.zetheta_sub, s)].percent if u.zetheta_sub and (u.zetheta_sub, s) in picked else None)
+                   for s in slugs}
+            score = round(sum(v or 0 for v in per.values()) / len(slugs), 2) if slugs else 0.0
+            members.append({"user_id": u.id, "username": u.username, "zetheta_linked": bool(u.zetheta_sub),
+                            "best_percent": per, "score": score,
+                            "played": any(v is not None for v in per.values())})
+        team_score = round(sum(m["score"] for m in members) / len(members), 2) if members else 0.0
+        out.append({"team_id": t.id, "team_name": t.name, "score": team_score, "members": members})
+    out.sort(key=lambda x: (-x["score"], x["team_name"].lower()))
+    return out
 
 
 def attempt_counts(attempts: Iterable[GameAttempt], client_map: dict[str, Game]) -> dict[tuple[str, str], int]:

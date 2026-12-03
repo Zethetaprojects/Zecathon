@@ -1,5 +1,5 @@
 import api from './client';
-import { Evaluation, HackathonRound, JudgeScore, RoundStatus } from '../types';
+import { AttemptRule, Evaluation, GameRoundScores, HackathonRound, JudgeScore, RoundKind, RoundStatus } from '../types';
 
 export interface RoundSettings {
   name?: string | null;
@@ -8,6 +8,10 @@ export interface RoundSettings {
   judge_weight?: number;
   published?: boolean;
   results_published?: boolean;
+  kind?: RoundKind;
+  game_slugs?: string[];
+  opens_at?: string | null;
+  attempt_rule?: AttemptRule;
 }
 
 export const roundsApi = {
@@ -18,6 +22,8 @@ export const roundsApi = {
   update: (hackathonId: number, number: number, data: RoundSettings) =>
     api.put<HackathonRound>(`/hackathons/${hackathonId}/rounds/${number}`, data),
   remove: (hackathonId: number, number: number) => api.delete(`/hackathons/${hackathonId}/rounds/${number}`),
+  gameScores: (hackathonId: number, number: number) =>
+    api.get<GameRoundScores>(`/hackathons/${hackathonId}/rounds/${number}/game-scores`),
   setShortlist: (hackathonId: number, number: number, teamIds: number[]) =>
     api.put<HackathonRound>(`/hackathons/${hackathonId}/rounds/${number}/shortlist`, { team_ids: teamIds }),
 };

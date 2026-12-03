@@ -65,7 +65,11 @@ export default function PublicLeaderboard() {
           {rounds.length > 1 && round !== undefined && (
             <div className="mb-5">
               <RoundTabs rounds={rounds.filter((r) => r.results_published)} active={round} onChange={setRound} />
-              {activeRound && activeRound.judge_weight > 0 && (
+              {activeRound?.kind === 'game' ? (
+                <p className="text-[11px] text-slate-500 mt-2">
+                  This round is scored from the games the team's members play: each member's {activeRound.attempt_rule === 'first' ? 'first' : 'best'} attempt per game, averaged across the team.
+                </p>
+              ) : activeRound && activeRound.judge_weight > 0 && (
                 <p className="text-[11px] text-slate-500 mt-2">
                   {activeRound.judge_weight === 100
                     ? "This round is scored by the judges' marks."
