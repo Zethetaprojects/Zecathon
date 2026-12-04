@@ -1031,9 +1031,6 @@ export default function HackathonTeams() {
               ) : teams.length === 0 ? (
                 <div
                   className="glass-panel p-8 text-center cursor-pointer"
-                  data-egg-trigger="empty-state"
-                  data-egg-message="Still hopeful! +25 XP"
-                  data-egg-color="pink"
                 >
                   <p className="text-slate-300">No teams yet.</p>
                   <p className="text-xs text-slate-500 mt-1">Teams appear here as participants create or join them.</p>

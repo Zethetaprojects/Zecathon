@@ -247,9 +247,7 @@ body {
 @media print {
   .no-print,
   nav,
-  footer,
-  .egg-mascot,
-  .easter-egg {
+  footer {
     display: none !important;
   }
 

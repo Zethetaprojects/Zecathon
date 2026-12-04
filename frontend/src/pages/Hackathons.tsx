@@ -16,9 +16,6 @@ function EmptyState({ canCreate }: { canCreate: boolean }) {
   return (
     <div
       className="glass-panel p-10 sm:p-16 text-center micro-lift cursor-pointer"
-      data-egg-trigger="empty-state"
-      data-egg-message="Still hopeful! +25 XP"
-      data-egg-color="pink"
     >
       <div className="w-24 h-24 mx-auto mb-6 rounded-full bg-neon-cyan/10 border border-neon-cyan/20 flex items-center justify-center">
         <svg className="w-12 h-12 text-neon-cyan" fill="none" viewBox="0 0 24 24" stroke="currentColor">

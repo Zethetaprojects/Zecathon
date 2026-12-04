@@ -193,9 +193,6 @@ export default function Leaderboard() {
           ) : entries.length === 0 ? (
             <div
               className="text-center py-12 cursor-pointer"
-              data-egg-trigger="empty-state"
-              data-egg-message="Still hopeful! +25 XP"
-              data-egg-color="pink"
             >
               {staff ? (
                 <>

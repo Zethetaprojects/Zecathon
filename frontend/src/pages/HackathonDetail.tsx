@@ -702,18 +702,12 @@ export default function HackathonDetail() {
                 <PartnerBadge hackathon={hackathon} />
                 <span
                   className={`px-2.5 py-1 rounded text-[10px] border uppercase tracking-wider cursor-pointer ${statusStyles[status.status]}`}
-                  data-egg-trigger="status-badge"
-                  data-egg-message="Status checked! +25 XP"
-                  data-egg-color="cyan"
                 >
                   {status.label}
                 </span>
                 {status.status !== 'ended' && target && (
                   <span
                     className="font-mono text-xs text-white cursor-pointer"
-                    data-egg-trigger="countdown-click"
-                    data-egg-message="Time is ticking... +25 XP"
-                    data-egg-color="yellow"
                   >
                     <Countdown targetDate={target} label={label} />
                   </span>
@@ -916,9 +910,6 @@ export default function HackathonDetail() {
           ) : statements.length === 0 ? (
             <div
               className="p-8 rounded-xl border border-dashed border-white/15 text-center cursor-pointer"
-              data-egg-trigger="empty-state"
-              data-egg-message="Still hopeful! +25 XP"
-              data-egg-color="pink"
             >
               <p className="text-slate-300 text-sm">No problem statements yet.</p>
               <p className="text-slate-500 text-xs mt-1">
@@ -1062,9 +1053,6 @@ export default function HackathonDetail() {
                     setEditingRubric((v) => !v);
                   }}
                   className="px-3 py-1.5 rounded text-xs neon-btn neon-btn-ghost"
-                  data-egg-trigger="rubric-toggle"
-                  data-egg-message="Rubric curious! +25 XP"
-                  data-egg-color="purple"
                 >
                   {editingRubric ? 'Cancel' : 'Edit rubric'}
                 </button>

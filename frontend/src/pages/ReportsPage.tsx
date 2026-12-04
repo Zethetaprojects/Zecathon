@@ -79,9 +79,6 @@ export default function ReportsPage() {
         ) : reports.length === 0 ? (
           <div
             className="glass-panel p-10 text-center cursor-pointer"
-            data-egg-trigger="empty-state"
-            data-egg-message="Still hopeful! +25 XP"
-            data-egg-color="pink"
           >
             <p className="text-slate-300 text-sm">No hackathons to report on yet.</p>
           </div>

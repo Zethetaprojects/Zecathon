@@ -1,23 +1,10 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
-import { useEasterEggs } from '../hooks/useEasterEggs';
 
 // Footer from the site mockup. Signed-in users get platform links in place of
-// "Get started"; the footer easter eggs are kept on the new links.
+// "Get started".
 export default function Footer() {
   const { user, can } = useAuth();
-  const { discover } = useEasterEggs();
-  const [ccClicks, setCcClicks] = useState(0);
-
-  const handleCopyrightClick = () => {
-    const next = ccClicks + 1;
-    setCcClicks(next);
-    if (next === 3) {
-      discover('copyright-click', 'You read the fine print. +75 XP', 'yellow');
-    }
-  };
-
   const toTop = (e: React.MouseEvent) => {
     if (window.location.pathname === '/') {
       e.preventDefault();
@@ -116,13 +103,13 @@ export default function Footer() {
             <a href="https://www.zetheta.com" target="_blank" rel="noopener">
               Zetheta.com
             </a>
-            <a href="https://github.com/Zethetaprojects" target="_blank" rel="noreferrer" data-egg-trigger="github-click" data-egg-message="GitHub star incoming! +25 XP" data-egg-color="cyan">
+            <a href="https://github.com/Zethetaprojects" target="_blank" rel="noreferrer">
               GitHub
             </a>
-            <a href="https://x.com/ZethetaOfficial" target="_blank" rel="noreferrer" data-egg-trigger="twitter-click" data-egg-message="Tweet tweet! +25 XP" data-egg-color="cyan">
+            <a href="https://x.com/ZethetaOfficial" target="_blank" rel="noreferrer">
               X / Twitter
             </a>
-            <a href="https://www.linkedin.com/company/zetheta/" target="_blank" rel="noreferrer" data-egg-trigger="linkedin-click" data-egg-message="Professional network expanded. +25 XP" data-egg-color="cyan">
+            <a href="https://www.linkedin.com/company/zetheta/" target="_blank" rel="noreferrer">
               LinkedIn
             </a>
             <a href="https://www.instagram.com/zetheta.official/" target="_blank" rel="noreferrer">
@@ -135,23 +122,8 @@ export default function Footer() {
           <span>
             Need help? Reach out at <a href="mailto:contactus@zetheta.com">contactus@zetheta.com</a>
           </span>
-          <span onClick={handleCopyrightClick} className="select-none">
+          <span>
             &copy; 2026 Zetheta Algorithms Private Limited. All rights reserved.
-            {/* Hidden teddy easter egg */}
-            <button
-              type="button"
-              className="zk-teddy"
-              title="?"
-              aria-label="?"
-              onClick={(e) => {
-                e.stopPropagation();
-                discover('hidden-teddy', 'You found the hidden teddy bear! +150 XP', 'pink');
-              }}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 2a4 4 0 0 0-4 4 4 4 0 0 0-4-4 4 4 0 0 0-4 4c0 3.5 5 6 8 6s8-2.5 8-6a4 4 0 0 0-4-4Zm-2 11c-2 0-5 2-5 5v4h14v-4c0-3-3-5-5-5h-4Zm-2 3h2v2H8v-2Zm6 0h2v2h-2v-2Z" />
-              </svg>
-            </button>
           </span>
           <span>
             <Link to="/privacy">Privacy Policy</Link> &nbsp;&middot;&nbsp; <Link to="/terms">Terms of Service</Link>

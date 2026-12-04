@@ -5,10 +5,7 @@ import LoadingScreen from './components/LoadingScreen';
 import { AuthProvider } from './hooks/useAuth';
 import { ConfirmProvider } from './hooks/useConfirm';
 import { MusicProvider } from './components/MusicProvider';
-import { EasterEggProvider } from './hooks/useEasterEggs';
 import ErrorBoundary from './components/ErrorBoundary';
-import EasterEggOverlay from './components/EasterEggOverlay';
-import ConsoleEasterEgg from './components/ConsoleEasterEgg';
 import TabAttention from './components/TabAttention';
 import LandingPage from './pages/LandingPage';
 import Login from './pages/Login';
@@ -62,11 +59,8 @@ function App() {
   return (
     <ErrorBoundary>
       <MusicProvider>
-        <EasterEggProvider>
           <AuthProvider>
             <ConfirmProvider>
-              <EasterEggOverlay />
-              <ConsoleEasterEgg />
               <TabAttention />
               <RouteHead />
               <TermsGate />
@@ -127,7 +121,6 @@ function App() {
               </Suspense>
             </ConfirmProvider>
           </AuthProvider>
-        </EasterEggProvider>
       </MusicProvider>
     </ErrorBoundary>
   );

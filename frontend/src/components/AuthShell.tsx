@@ -1,10 +1,8 @@
 import { ReactNode } from 'react';
 import PageLayout from './PageLayout';
-import { useEasterEggs } from '../hooks/useEasterEggs';
 
 /** Two-panel login/register layout from the site mockup (visual left, form right). */
 export default function AuthShell({ children }: { children: ReactNode }) {
-  const { discover } = useEasterEggs();
   return (
     <PageLayout site>
       <div className="au-wrap">
@@ -14,10 +12,7 @@ export default function AuthShell({ children }: { children: ReactNode }) {
               <div className="au-top">
                 <i></i>AI-powered contest evaluation
               </div>
-              <div
-                className="au-core"
-                onClick={() => discover('star-click', 'You caught a shooting star! +50 XP', 'cyan')}
-              >
+              <div className="au-core">
                 <div className="au-ring"></div>
                 <div className="au-ring au-ring2"></div>
                 <div className="au-ring au-ring3"></div>

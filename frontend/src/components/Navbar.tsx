@@ -3,8 +3,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { scrollToSection } from '../utils/scrollToSection';
 import { useAuth } from '../hooks/useAuth';
 import { useMusic } from './MusicProvider';
-import { useEasterEggs } from '../hooks/useEasterEggs';
-import EasterEggHunt from './EasterEggHunt';
 
 function SoundMixer() {
   const {
@@ -59,9 +57,6 @@ function SoundMixer() {
     <div className="relative" data-sound-ignore>
       <button
         onClick={() => setOpen((o) => !o)}
-        data-egg-trigger="sound-toggle"
-        data-egg-message="Space soundtrack unlocked! +25 XP"
-        data-egg-color="cyan"
         title={enabled ? 'Sound mixer' : 'Enable sound'}
         className={`micro-lift micro-pop w-9 h-9 rounded-lg border flex items-center justify-center transition relative ${
           enabled
@@ -166,8 +161,6 @@ export default function Navbar() {
   const { user, logout, can } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const { discover, setMode } = useEasterEggs();
-  const logoClicksRef = useRef<number[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [lit, setLit] = useState<string>('');
@@ -200,14 +193,6 @@ export default function Navbar() {
   };
 
   const handleLogoClick = (e: React.MouseEvent) => {
-    const now = Date.now();
-    logoClicksRef.current = logoClicksRef.current.filter((t) => now - t < 2000);
-    logoClicksRef.current.push(now);
-    if (logoClicksRef.current.length >= 5) {
-      logoClicksRef.current = [];
-      discover('logo-fan', 'Logo fanatic! Disco mode unlocked 🎉', 'pink');
-      setMode('disco');
-    }
     if (isHome) {
       e.preventDefault();
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -274,7 +259,6 @@ export default function Navbar() {
           {user ? (
             <>
               <div className="zk-tools">
-                <EasterEggHunt />
                 <SoundMixer />
               </div>
               <Link to="/profile" className="v2-user" title={`Signed in as ${user.username}`}>

@@ -108,9 +108,6 @@ export default function PublicLeaderboard() {
           ) : entries.length === 0 ? (
             <div
               className="text-center py-12 cursor-pointer"
-              data-egg-trigger="empty-state"
-              data-egg-message="Still hopeful! +25 XP"
-              data-egg-color="pink"
             >
               <p className="text-slate-300 mb-2">Results not published yet.</p>
               <p className="text-xs text-slate-500">The organisers will publish the scores once judging is complete.</p>

@@ -1,8 +1,6 @@
 import { ReactNode } from 'react';
 import Navbar from './Navbar';
 import Footer from './Footer';
-import EasterEgg from './EasterEgg';
-import EggMascot from './EggMascot';
 
 interface Props {
   children: ReactNode;
@@ -26,8 +24,6 @@ export default function PageLayout({ children, className = '', site = false }: P
       <div className="v2-aur2" aria-hidden="true"></div>
       <div className="v2-dots" aria-hidden="true"></div>
       <Navbar />
-      <EasterEgg />
-      <EggMascot />
       <main className={`zk-main flex-1 ${site ? 'zk-ua' : ''} ${className}`}>{children}</main>
       <Footer />
     </div>
