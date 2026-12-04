@@ -145,7 +145,7 @@ html,body{margin:0;background:#05060b}
 .v2-card{flex:0 0 230px;min-height:230px;border-radius:18px;padding:22px;display:flex;flex-direction:column;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);transition:transform .2s,border-color .2s}
 .v2-ecard{flex-basis:300px;border-style:dashed;border-color:rgba(255,255,255,.22);align-items:center;justify-content:center;text-align:center;gap:20px;font-size:16px;color:#9da2c6}
 .v2-ecard .v2-link{font-family:'Orbitron','Inter',sans-serif;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;padding:13px 20px;border-radius:12px;border:1px solid rgba(255,210,31,.5);background:rgba(255,210,31,.08);color:#ffd21f}
-.v2-ghost{gap:12px;justify-content:flex-end;border-style:dashed;opacity:.55}
+.v2-ghost{flex-basis:300px;min-height:330px;gap:12px;justify-content:flex-end;border-style:dashed;opacity:.55}
 .v2-ghost i{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,rgba(255,255,255,.05),rgba(255,255,255,.14),rgba(255,255,255,.05));background-size:200% 100%;animation:v2shim 1.8s linear infinite}
 .v2-ghost i:nth-child(1){width:40%;height:22px;margin-bottom:auto;border-radius:8px}
 .v2-ghost i:nth-child(2){width:85%}

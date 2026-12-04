@@ -194,8 +194,7 @@ export default function LandingPage() {
     scrollToSection('formats');
   };
 
-  // Open-contests rail: real cards padded with skeleton "ghost" cards, then the
-  // whole set repeated (hidden from assistive tech) for the seamless marquee.
+  // Open-contests rail. While loading, skeleton cards hold the space.
   let openRail: React.ReactNode;
   if (loading) {
     openRail = (
@@ -224,17 +223,21 @@ export default function LandingPage() {
       </div>
     );
   } else {
-    const ghosts = Math.max(0, 3 - contests.length);
-    const set = (hidden: boolean) => [
-      ...contests.map((h) => <OpenCard key={`${hidden ? 'b' : 'a'}-${h.id}`} h={h} user={user} hidden={hidden} />),
-      ...Array.from({ length: ghosts }, (_, i) => <GhostCard key={`${hidden ? 'b' : 'a'}-g${i}`} />),
-    ];
-    openRail = (
-      <div className="v2-track" style={sx(`--sp:${Math.max(24, (contests.length + ghosts) * 8)}s`)}>
-        {set(false)}
-        {set(true)}
-      </div>
-    );
+    // Only real contests: no placeholder cards. One contest stands still; two or more
+    // are repeated (hidden from assistive tech) for the seamless marquee.
+    const set = (hidden: boolean) =>
+      contests.map((h) => <OpenCard key={`${hidden ? 'b' : 'a'}-${h.id}`} h={h} user={user} hidden={hidden} />);
+    openRail =
+      contests.length < 2 ? (
+        <div className="v2-track" style={{ animation: 'none' }}>
+          {set(false)}
+        </div>
+      ) : (
+        <div className="v2-track" style={sx(`--sp:${Math.max(24, contests.length * 8)}s`)}>
+          {set(false)}
+          {set(true)}
+        </div>
+      );
   }
 
   return (
