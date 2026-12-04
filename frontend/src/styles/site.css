@@ -150,7 +150,11 @@ html,body{margin:0;background:#05060b}
 .v2-ghost i:nth-child(1){width:40%;height:22px;margin-bottom:auto;border-radius:8px}
 .v2-ghost i:nth-child(2){width:85%}
 .v2-ghost i:nth-child(3){width:60%}
-.v2-pcard{position:relative;overflow:hidden}
+.v2-pcard{position:relative;overflow:hidden;flex-basis:300px;min-height:330px}
+/* Past and open contest cards sit side by side, so they share one size. */
+/* Text starts under the tag, at the same height as on the open contest cards. */
+.v2-pcard .v2-ctag{margin-bottom:0}
+.v2-pcard b{margin-top:22px!important}
 .v2-pfmt{display:block;margin:-4px 0 8px;font-family:'Orbitron',sans-serif;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--c)}
 .v2-ocard{flex-basis:300px;background:radial-gradient(120% 80% at 0% 0%,rgba(52,227,181,.12),transparent 70%),rgba(255,255,255,.03);border-color:rgba(52,227,181,.35)}
 .v2-otag{display:inline-flex;align-items:center;gap:8px;color:#34e3b5!important;border-color:rgba(52,227,181,.45)!important;background:rgba(52,227,181,.08)!important}

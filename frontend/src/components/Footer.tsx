@@ -116,16 +116,16 @@ export default function Footer() {
             <a href="https://www.zetheta.com" target="_blank" rel="noopener">
               Zetheta.com
             </a>
-            <a href="https://github.com" target="_blank" rel="noreferrer" data-egg-trigger="github-click" data-egg-message="GitHub star incoming! +25 XP" data-egg-color="cyan">
+            <a href="https://github.com/Zethetaprojects" target="_blank" rel="noreferrer" data-egg-trigger="github-click" data-egg-message="GitHub star incoming! +25 XP" data-egg-color="cyan">
               GitHub
             </a>
-            <a href="https://x.com" target="_blank" rel="noreferrer" data-egg-trigger="twitter-click" data-egg-message="Tweet tweet! +25 XP" data-egg-color="cyan">
+            <a href="https://x.com/ZethetaOfficial" target="_blank" rel="noreferrer" data-egg-trigger="twitter-click" data-egg-message="Tweet tweet! +25 XP" data-egg-color="cyan">
               X / Twitter
             </a>
-            <a href="https://www.linkedin.com" target="_blank" rel="noreferrer" data-egg-trigger="linkedin-click" data-egg-message="Professional network expanded. +25 XP" data-egg-color="cyan">
+            <a href="https://www.linkedin.com/company/zetheta/" target="_blank" rel="noreferrer" data-egg-trigger="linkedin-click" data-egg-message="Professional network expanded. +25 XP" data-egg-color="cyan">
               LinkedIn
             </a>
-            <a href="https://www.instagram.com" target="_blank" rel="noreferrer">
+            <a href="https://www.instagram.com/zetheta.official/" target="_blank" rel="noreferrer">
               Instagram
             </a>
           </div>
