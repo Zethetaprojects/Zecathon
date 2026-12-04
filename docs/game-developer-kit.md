@@ -46,6 +46,8 @@ All endpoints are also listed at `https://zetheta.online/.well-known/openid-conf
 - Codes are single use and expire in 60 seconds. Signed-out players see ZeTheta's login page and can create an account there. Add `prompt=create` to open sign-up directly. There is no consent screen.
 - Keep your own game session after login. You don't need ZeTheta's tokens after the callback.
 
+**Playing from the ZeTheta website.** Students also open your game from the Games page on ZeTheta, already signed in there. To get them into the game with no login screen, give us a **sign-in link**: a route such as `https://<your-game>/auth/zetheta` that, when opened, goes straight to ZeTheta's authorize URL (no button to press). Because the student already has a ZeTheta session, ZeTheta sends them back to your callback at once, and they land in the game signed in. Then send their practice result as in section 2, and it appears on their ZeTheta profile.
+
 ## 2. Practice results → ZeTheta
 
 When a practice play ends, call this **from your server, never from the browser**:
@@ -213,14 +215,15 @@ Content-Type: application/json
 ## 7. What to send us
 
 1. **Launch URL**: the route that accepts `?token=` (section 3).
-2. **Redirect URIs** for Sign in with ZeTheta, if they differ from the ones in your credentials. Also your local development URL.
-3. **Events API URL**, only if you built section 6.
-4. **How your score works**, in one or two sentences, for example "One point per bug found out of 20". We show it to players next to the game. If you use facets, list their keys.
+2. **Sign-in link**: the route that starts Sign in with ZeTheta straight away (section 1, "Playing from the ZeTheta website").
+3. **Redirect URIs** for Sign in with ZeTheta, if they differ from the ones in your credentials. Also your local development URL.
+4. **Events API URL**, only if you built section 6.
+5. **How your score works**, in one or two sentences, for example "One point per bug found out of 20". We show it to players next to the game. If you use facets, list their keys.
 
 ## 8. Testing
 
 We give you a test hackathon whose round uses your game, and a test player account.
 
-1. Sign in with ZeTheta on your game, play, and check the result appears under **Games** on the ZeTheta dashboard as **Practice**.
+1. Sign in on zetheta.online, open **Games**, and press **Play** on your game. You should land in the game signed in, with no login screen. Play, and check the result appears under **Games** as **Practice**.
 2. Press **Play** in the test round on Zeckathon. Check that you receive and verify the token.
 3. Finish the play and report the score. Check that it appears in the round on Zeckathon, and on the ZeTheta dashboard as **Competition**.
