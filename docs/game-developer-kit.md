@@ -168,6 +168,9 @@ Content-Type: application/json
 | `401` | Wrong or missing API key. |
 | `404` | Unknown `launchId`, or a launch of another game. |
 | `409` | The `externalId` was already used for a different launch. |
+| `422` | The body has the wrong shape: an unknown field, a wrong type, or a missing required field. |
+
+Only network errors and `5xx` are worth retrying. Every other status is final.
 
 ## 5. Result fields (both endpoints)
 
