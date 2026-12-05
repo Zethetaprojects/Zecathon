@@ -62,6 +62,8 @@ MIGRATION_SPECS = {
         ("display_name", "VARCHAR"),
         ("accepted_terms_at", "TIMESTAMP"),
         ("must_change_password", "BOOLEAN"),
+        ("merged_into_id", "INTEGER"),
+        ("merged_zetheta_sub", "VARCHAR"),
     ],
     "problem_statements": [
         ("rubric", "JSON"),

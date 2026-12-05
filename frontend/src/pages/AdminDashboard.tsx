@@ -161,6 +161,7 @@ export default function AdminDashboard() {
             <div className="flex flex-wrap items-center gap-3">
               <Link to="/admin/games" className="text-xs text-neon-cyan hover:text-white transition">Games</Link>
               <Link to="/admin/support" className="text-xs text-neon-cyan hover:text-white transition">Support inbox</Link>
+              <Link to="/admin/duplicates" className="text-xs text-neon-cyan hover:text-white transition">Duplicates</Link>
               {isSuper && (
                 <>
                   <Link

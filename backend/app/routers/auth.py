@@ -1,8 +1,10 @@
+import logging
 from datetime import datetime
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordRequestForm
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.auth import (
@@ -22,6 +24,7 @@ from app.auth import (
 )
 from app.database import get_db
 from app.models import User, UserRole, effective_role_permissions
+from app.services import user_merge
 from app.schemas import (
     AdminPasswordUpdate,
     AdminUserCreate,
@@ -36,6 +39,7 @@ from app.schemas import (
 )
 
 router = APIRouter()
+log = logging.getLogger(__name__)
 
 # Rate limits. Many legitimate users can share one IP (a campus Wi-Fi NAT, or
 # Cloudflare if real-IP restoration is missing), so per-IP limits are generous
@@ -216,6 +220,44 @@ def update_user_role(
     db.commit()
     db.refresh(user)
     return user
+
+
+class MergeIn(BaseModel):
+    keep_id: int
+    remove_id: int
+
+
+@router.get("/admin/users/duplicates", response_model=list)
+def list_duplicate_users(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("manage_users")),
+):
+    """Groups of active accounts that look like the same person."""
+    return user_merge.find_duplicates(db)
+
+
+@router.post("/admin/users/merge", response_model=dict)
+def merge_duplicate_users(
+    payload: MergeIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("manage_users")),
+):
+    """Move everything from remove_id to keep_id, then deactivate remove_id."""
+    keep, remove = db.get(User, payload.keep_id), db.get(User, payload.remove_id)
+    if not keep or not remove:
+        raise HTTPException(status_code=404, detail="User not found")
+    staff = (UserRole.superadmin, UserRole.admin)
+    if (keep.role in staff or remove.role in staff) and not is_superadmin(current_user):
+        raise HTTPException(status_code=403, detail="Only superadmin can merge admin accounts")
+    if remove.id == current_user.id:
+        raise HTTPException(status_code=400, detail="You can't merge away the account you're signed in with")
+    try:
+        result = user_merge.merge_users(db, keep=keep, remove=remove)
+    except user_merge.MergeError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=str(exc))
+    log.info("User %s merged into %s by user id=%s: %s", remove.id, keep.id, current_user.id, result["moved"])
+    return result
 
 
 @router.get("/admin/stats", response_model=dict)

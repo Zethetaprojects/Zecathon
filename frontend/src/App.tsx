@@ -47,6 +47,7 @@ const ChangePassword = lazy(() => import('./pages/ChangePassword'));
 const PlayGame = lazy(() => import('./pages/PlayGame'));
 const AdminGames = lazy(() => import('./pages/AdminGames'));
 const AdminSupport = lazy(() => import('./pages/AdminSupport'));
+const AdminDuplicates = lazy(() => import('./pages/AdminDuplicates'));
 const AdminUserGames = lazy(() => import('./pages/AdminUserGames'));
 
 const pageFallback = (
@@ -104,6 +105,7 @@ function App() {
                     <Route index element={<AdminDashboard />} />
                     <Route path="games" element={<AdminGames />} />
                     <Route path="support" element={<AdminSupport />} />
+                    <Route path="duplicates" element={<AdminDuplicates />} />
                     <Route path="users/:id/games" element={<AdminUserGames />} />
                     <Route element={<SuperAdminRoute />}>
                       <Route path="settings" element={<SuperadminSettings />} />

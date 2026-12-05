@@ -142,6 +142,17 @@ def _unique_username(db: Session, claims: dict) -> str:
     return candidate
 
 
+def _merged_message(db: Session, merged: User) -> str:
+    """Tell someone whose duplicate account was merged which account to use, without
+    showing the whole address."""
+    kept = db.get(User, merged.merged_into_id) if merged.merged_into_id else None
+    if not kept or not kept.email or "@" not in kept.email:
+        return "This account was merged into another Zeckathon account. Contact support if you need help."
+    local, domain = kept.email.split("@", 1)
+    return (f"This account was merged into your other Zeckathon account. Sign in to ZeTheta with "
+            f"{local[:2]}***@{domain} instead.")
+
+
 def _resolve_user(db: Session, claims: dict, link_user_id: int | None) -> User:
     sub = str(claims["sub"])
     linked = db.query(User).filter(User.zetheta_sub == sub).first()
@@ -165,10 +176,16 @@ def _resolve_user(db: Session, claims: dict, link_user_id: int | None) -> User:
             db.commit()
         return linked
 
+    merged = db.query(User).filter(User.merged_zetheta_sub == sub).first()
+    if merged:
+        raise ZethetaError(_merged_message(db, merged))
+
     email = (claims.get("email") or "").strip().lower()
     if not email:
         raise ZethetaError("ZeTheta did not share an email address, which Zeckathon needs.")
     existing = db.query(User).filter(User.email.ilike(email)).first()
+    if existing and existing.merged_into_id:
+        raise ZethetaError(_merged_message(db, existing))
     if existing:
         # Linking on email is only safe when ZeTheta has verified the address; otherwise
         # anyone could claim an existing account by signing up on ZeTheta with its email.

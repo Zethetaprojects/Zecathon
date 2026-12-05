@@ -144,6 +144,11 @@ class User(Base):
     must_change_password = Column(Boolean, nullable=True, default=False)
     display_name = Column(String, nullable=True)
     accepted_terms_at = Column(DateTime, nullable=True)
+    # Set when an admin merged this (duplicate) account into another: the account is then
+    # deactivated. merged_zetheta_sub is the ZeTheta id it had, when the kept account already
+    # had its own, so a login with it can say which account to use instead.
+    merged_into_id = Column(Integer, nullable=True)
+    merged_zetheta_sub = Column(String, nullable=True, index=True)
 
     @property
     def zetheta_linked(self) -> bool:
