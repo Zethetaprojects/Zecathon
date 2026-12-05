@@ -81,6 +81,8 @@ def ensure_event(db: Session, *, game: Game, hackathon: Hackathon, round_row: Ha
         body["config"] = {"maxAttemptsPerPlayer": 1}
     data = _call(game, "POST", base, body)
     external = data.get("eventId")
+    if external is None and isinstance(data.get("data"), dict):  # some games wrap it: {"success":…, "data":{"eventId":…}}
+        external = data["data"].get("eventId")
     if not isinstance(external, str) or not external:
         raise GameEventError(f"{game.name} didn't return an event id")
     db.add(GameEvent(game_id=game.id, hackathon_id=hackathon.id, round_number=round_row.number,

@@ -227,15 +227,17 @@ class _FakeEvents:
     """Stands in for a game's events API (POST create, PATCH update)."""
 
     def __init__(self):
-        self.calls, self.fail = [], False
+        self.calls, self.fail, self.wrap = [], False, False
 
     def __call__(self, method, url, json=None, timeout=None, headers=None):
         import httpx
         self.calls.append((method, url, json, headers["Authorization"]))
         if self.fail:
             raise httpx.ConnectError("down")
-        return httpx.Response(201 if method == "POST" else 200, json={"eventId": "evt_abc123", **(json or {})},
-                              request=httpx.Request(method, url))
+        answer = {"eventId": "evt_abc123", **(json or {})}
+        if self.wrap:  # some games answer {"success": true, "data": {"eventId": …}}
+            answer = {"success": True, "data": answer}
+        return httpx.Response(201 if method == "POST" else 200, json=answer, request=httpx.Request(method, url))
 
 
 def test_game_with_events_api_gets_round_created_and_scores_from_facets(db, auth_client, admin_client, participant_client, monkeypatch):
@@ -290,6 +292,22 @@ def test_game_with_events_api_gets_round_created_and_scores_from_facets(db, auth
     auth_client.put(f"/api/hackathons/{hid}/rounds/1", json={"submission_deadline": _iso(datetime.utcnow() + timedelta(days=3))})
     fake.fail = True
     assert launch().status_code == 503
+
+
+def test_event_id_wrapped_in_data_is_accepted(db, auth_client, admin_client, participant_client, monkeypatch):
+    from app.services import game_events
+    fake = _FakeEvents()
+    fake.wrap = True
+    monkeypatch.setattr(game_events.httpx, "request", fake)
+    _launchable(db, admin_client)
+    admin_client.put("/api/games/admin/games/escape-theta", json={"events_url": "https://escape-theta.example/api/events/external"})
+    admin_client.post("/api/games/admin/games/escape-theta/events-key")
+    hid, ps_id, (t1,) = _setup(auth_client, participant_client)
+    auth_client.put(f"/api/hackathons/{hid}/rounds/1", json={"kind": "game", "game_slugs": ["escape-theta"]})
+    r = participant_client.post("/api/games/launch", json={"hackathon_id": hid, "round": 1, "game": "escape-theta"})
+    assert r.status_code == 200, r.text
+    token = parse_qs(urlparse(r.json()["url"]).query)["token"][0]
+    assert jose_jwt.get_unverified_claims(token)["event"]["id"] == "evt_abc123"
 
 
 def test_launched_results_are_copied_to_the_players_zetheta_account(db, auth_client, admin_client, participant_client, monkeypatch):
