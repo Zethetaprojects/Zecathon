@@ -39,6 +39,11 @@ def results_url() -> str:
     return f"{issuer()}/api/games/round-results"
 
 
+def return_url(hackathon_id: int, round_number: int) -> str:
+    """The contest page, scrolled to this round, where the player sees their score."""
+    return f"{issuer()}/hackathons/{hackathon_id}#round-{round_number}"
+
+
 def jwks_url() -> str:
     return f"{issuer()}/api/games/launch/jwks.json"
 
@@ -142,6 +147,7 @@ def launch(db: Session, *, user: User, game: Game, hackathon: Hackathon, round_r
         "team": {"id": team.id, "name": team.name},
         "launch_id": row.id,
         "results_url": results_url(),
+        "return_url": return_url(hackathon.id, round_row.number),
     }
     token = jwt.encode(claims, private_pem, algorithm=ALGORITHM, headers={"kid": kid})
     parts = urlparse(game.launch_url)

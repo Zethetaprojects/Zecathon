@@ -177,6 +177,7 @@ def test_launch_token_and_round_results(db, auth_client, admin_client, participa
     assert claims["jti"] == launch_id and claims["sub"].startswith("zk:")
     assert claims["event"]["id"] == f"zk-h{hid}-r1" and claims["team"]["id"] == t1
     assert claims["results_url"].endswith("/api/games/round-results")
+    assert claims["return_url"] == f"https://www.zeckathon.com/hackathons/{hid}#round-1"
 
     post = lambda body, k=key: participant_client.post("/api/games/round-results", json=body, headers={"Authorization": f"Bearer {k}"})
     assert post({"launchId": launch_id, "score": 7, "maxScore": 10}, k="zkg_wrong").status_code == 401

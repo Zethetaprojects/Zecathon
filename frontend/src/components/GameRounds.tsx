@@ -324,7 +324,15 @@ export function GameRoundCards({
   const [launching, setLaunching] = useState('');
   const [error, setError] = useState('');
   const gameRounds = rounds.filter((r) => r.kind === 'game' && (r.number === 1 || r.published));
-  if (gameRounds.length === 0) return null;
+
+  // Games send players back to /hackathons/<id>#round-<n> (the launch token's return_url).
+  const shown = gameRounds.length > 0;
+  useEffect(() => {
+    if (shown && window.location.hash.startsWith('#round-')) {
+      document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ block: 'start' });
+    }
+  }, [shown]);
+  if (!shown) return null;
 
   const connect = async () => {
     setLinking(true);
@@ -356,7 +364,7 @@ export function GameRoundCards({
         const taking = inRound(round);
         const live = round.game_status === 'live';
         return (
-          <section key={round.number} className="glass-panel p-5 sm:p-6 border border-neon-purple/30">
+          <section key={round.number} id={`round-${round.number}`} className="glass-panel p-5 sm:p-6 border border-neon-purple/30 scroll-mt-24">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
               <p className="text-[10px] uppercase tracking-widest text-neon-purple">Round {round.number} · game round</p>
               <div className="flex items-center gap-3">

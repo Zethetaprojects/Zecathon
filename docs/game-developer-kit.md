@@ -125,7 +125,8 @@ You choose the route and tell us. Your normal login stays as it is.
   },
   "team": { "id": 41, "name": "Team Phoenix" },
   "launch_id": "6f1c0e8a9b2d4c7e8f90a1b2c3d4e5f6",
-  "results_url": "https://www.zeckathon.com/api/games/round-results"
+  "results_url": "https://www.zeckathon.com/api/games/round-results",
+  "return_url": "https://www.zeckathon.com/hackathons/36#round-1"
 }
 ```
 
@@ -138,6 +139,7 @@ You choose the route and tell us. Your normal login stays as it is.
 | `event.attempt_rule` | `best`: replays allowed, best result counts. `first`: only the first counts; Zeckathon refuses further launches itself. |
 | `team` | The player's team, if you want to show it. Zeckathon does the team scoring. |
 | `launch_id` (= `jti`) | **Keep it on your server with the player's session.** You send it back with the score. |
+| `return_url` | Where the player goes when they finish: the contest page, opened at this round. Keep it with the session too. See "When the player finishes" below. |
 
 ## 4. Competition results → Zeckathon
 
@@ -171,6 +173,19 @@ Content-Type: application/json
 | `422` | The body has the wrong shape: an unknown field, a wrong type, or a missing required field. |
 
 Only network errors and `5xx` are worth retrying. Every other status is final.
+
+### When the player finishes
+
+Show your normal end screen with the player's score, and a **Back to Zeckathon** button.
+
+1. **Send the result first** (above), and show the button once it returns `201` or `200`.
+2. The button opens the token's **`return_url`** in the same tab, exactly as given. Don't build the URL yourself.
+3. If the send keeps failing, still show the button. Tell the player their score is saved and will appear on Zeckathon shortly, and keep retrying from your server.
+4. **Don't redirect on your own.** The player should see their score first. If they close the tab, nothing is lost: the result is already sent.
+
+`return_url` opens the contest page at the round's card. There the player sees which team members have played and their own score for each game. That list refreshes every 30 seconds while the round is open. If they quit before finishing, use the same button. Send a result with `completed: false` only if your game scores unfinished plays.
+
+**Played from ZeTheta (practice, section 2).** The button says **Back to ZeTheta** and opens `https://zetheta.online/candidate/games`, the student's Games page, where every attempt is listed.
 
 ## 5. Result fields (both endpoints)
 

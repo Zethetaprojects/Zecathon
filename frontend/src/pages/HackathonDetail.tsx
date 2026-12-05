@@ -413,7 +413,7 @@ export default function HackathonDetail() {
     if (authLoading) return;
     fetchHackathon().then((h) => {
       // Old /hackathons/{id} links to a partner hackathon move to its partner URL.
-      if (h && !partner && h.partner_slug && h.partner_number) navigate(hackathonPath(h), { replace: true });
+      if (h && !partner && h.partner_slug && h.partner_number) navigate(hackathonPath(h) + window.location.hash, { replace: true });
     });
   }, [id, partner, number, authLoading, user?.id]);
 
