@@ -99,6 +99,11 @@ async def create_submission(
             status_code=400,
             detail=f"{round_name(round_number, game_round)} is a game round: it is scored from the games your team plays, so there is nothing to submit.",
         )
+    if game_round and game_round.is_interview:
+        raise HTTPException(
+            status_code=400,
+            detail=f"{round_name(round_number, game_round)} is an AI interview round: each member records their interview from the hackathon page, so there is nothing to submit.",
+        )
     if round_number > 1:
         # Later rounds are for shortlisted teams, once the organiser publishes the round.
         round_row = get_round(db, team.hackathon_id, round_number)

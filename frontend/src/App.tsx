@@ -33,6 +33,8 @@ const HackathonDetail = lazy(() => import('./pages/HackathonDetail'));
 const HackathonTeams = lazy(() => import('./pages/HackathonTeams'));
 const EditHackathon = lazy(() => import('./pages/EditHackathon'));
 const HackathonRounds = lazy(() => import('./pages/HackathonRounds'));
+const InterviewRound = lazy(() => import('./pages/InterviewRound'));
+const InterviewResult = lazy(() => import('./pages/InterviewResult'));
 const Submit = lazy(() => import('./pages/Submit'));
 const Leaderboard = lazy(() => import('./pages/Leaderboard'));
 const PublicLeaderboard = lazy(() => import('./pages/PublicLeaderboard'));
@@ -113,6 +115,8 @@ function App() {
                   </Route>
                   <Route path="/hackathons" element={<Hackathons />} />
                     <Route path="/hackathons/:id/teams" element={<HackathonTeams />} />
+                  <Route path="/hackathons/:id/rounds/:number/interview" element={<InterviewRound />} />
+                  <Route path="/hackathons/:id/rounds/:number/interview/:inviteId" element={<InterviewResult />} />
                   <Route element={<PermissionRoute feature="view_leaderboard" />}>
                     <Route path="/hackathons/:id/leaderboard" element={<Leaderboard />} />
                   </Route>

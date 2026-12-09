@@ -7,6 +7,7 @@ import { submissionsApi } from '../api/teams';
 import { Hackathon, HackathonRound, ProblemStatement, Rubric, Submission } from '../types';
 import { roundsApi } from '../api/rounds';
 import { GameRoundCards } from '../components/GameRounds';
+import { InterviewRoundCards } from '../components/InterviewRounds';
 import { formatError } from '../utils/formatError';
 import { isManagerRole } from '../utils/role';
 import { useAuth } from '../hooks/useAuth';
@@ -814,6 +815,18 @@ export default function HackathonDetail() {
         {rounds.some((r) => r.kind === 'game') && (
           <div className="mb-8">
             <GameRoundCards
+              hackathonId={hackathonId}
+              rounds={rounds}
+              inRound={(r) =>
+                !myTeam || isManager ? null : r.number === 1 ? true : Boolean(r.shortlisted_team_ids?.includes(myTeam.id))
+              }
+            />
+          </div>
+        )}
+
+        {rounds.some((r) => r.kind === 'interview') && (
+          <div className="mb-8">
+            <InterviewRoundCards
               hackathonId={hackathonId}
               rounds={rounds}
               inRound={(r) =>

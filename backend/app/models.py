@@ -250,6 +250,10 @@ class HackathonRound(Base):
     @property
     def is_game(self) -> bool:
         return self.kind == "game"
+
+    @property
+    def is_interview(self) -> bool:
+        return self.kind == "interview"
     shortlist = relationship("RoundShortlist", back_populates="round", cascade="all, delete-orphan")
 
 
@@ -565,3 +569,71 @@ class SupportMessage(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     resolved = Column(Boolean, nullable=False, default=False)
     created_at = Column(DateTime, default=dt.datetime.utcnow, nullable=False)
+
+
+class InterviewAssessment(Base):
+    """The ZIOS assessment behind an "AI interview" round: one problem statement, drafted by
+    ZIOS into question sets that organisers review and publish. A round has at most one live
+    assessment; one that failed to draft is kept (replaced=True) when the organiser retries."""
+
+    __tablename__ = "interview_assessments"
+
+    id = Column(Integer, primary_key=True)
+    hackathon_id = Column(Integer, ForeignKey("hackathons.id"), nullable=False, index=True)
+    round_number = Column(Integer, nullable=False)
+    zios_id = Column(String, nullable=False, unique=True)
+    external_ref = Column(String, nullable=False)
+    title = Column(String, nullable=False)
+    status = Column(String, nullable=False, default="generating")  # generating/drafted/failed/archived
+    error = Column(Text, nullable=True)
+    published = Column(Boolean, nullable=False, default=False)  # every set published
+    config = Column(JSON, nullable=True)  # set_count, questions_per_set, points, time_limit_min...
+    test_mode = Column(Boolean, nullable=False, default=True)
+    replaced = Column(Boolean, nullable=False, default=False)
+    last_evaluation_id = Column(String, nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime, default=dt.datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=dt.datetime.utcnow, onupdate=dt.datetime.utcnow)
+
+
+class InterviewInvite(Base):
+    """One participant's ZIOS interview in an AI interview round (one person on one set)."""
+
+    __tablename__ = "interview_invites"
+    __table_args__ = (UniqueConstraint("assessment_id", "user_id", name="uq_interview_invite_user"),)
+
+    id = Column(Integer, primary_key=True)
+    assessment_id = Column(Integer, ForeignKey("interview_assessments.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    team_id = Column(Integer, ForeignKey("teams.id"), nullable=True)
+    zios_interview_id = Column(String, nullable=True, unique=True)
+    kit_id = Column(String, nullable=True)
+    set_label = Column(String, nullable=True)
+    # The candidate's link. ZIOS returns it once, so it is kept; only its owner is given it.
+    invite_link = Column(Text, nullable=True)
+    expires_at = Column(DateTime, nullable=True)
+    status = Column(String, nullable=False, default="invited")
+    error = Column(Text, nullable=True)
+    started_at = Column(DateTime, nullable=True)
+    completed_at = Column(DateTime, nullable=True)
+    time_expired = Column(Boolean, nullable=True)
+    scoring_status = Column(String, nullable=True)
+    total = Column(Integer, nullable=True)
+    max_total = Column(Integer, nullable=True)
+    flag_count = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=dt.datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=dt.datetime.utcnow, onupdate=dt.datetime.utcnow)
+
+    assessment = relationship("InterviewAssessment")
+    user = relationship("User")
+    team = relationship("Team")
+
+
+class ZiosDelivery(Base):
+    """ZIOS webhook deliveries already handled (they arrive at least once)."""
+
+    __tablename__ = "zios_deliveries"
+
+    id = Column(String, primary_key=True)
+    event = Column(String, nullable=False)
+    received_at = Column(DateTime, default=dt.datetime.utcnow, nullable=False)

@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.auth import get_current_active_user, is_platform_admin, require_permission
 from app.database import get_db
-from app.models import Game, Hackathon, HackathonRound, JudgeScore, RoundShortlist, Submission, Team, TeamMember, User, UserRole
+from app.models import Game, Hackathon, HackathonRound, InterviewAssessment, InterviewInvite, JudgeScore, RoundShortlist, Submission, Team, TeamMember, User, UserRole
 from app.routers.common import can_access_hackathon, can_manage_hackathon
 from app.schemas import EvaluationOut, JudgeScoreIn, JudgeScoreOut, ReviewIn, RoundOut, RoundUpdate, ShortlistUpdate
 from app.services.games import scoring_info
@@ -79,6 +79,20 @@ def _round_out(db: Session, hackathon: Hackathon, number: int, row: HackathonRou
         out.game_status = game_status(hackathon, number, row)
         if number == 1:
             out.submission_deadline = end
+    if row and row.is_interview:
+        start, end = game_window(hackathon, number, row)
+        out.kind = "interview"
+        out.opens_at = row.opens_at
+        out.window_start, out.window_end = start, end
+        out.game_status = game_status(hackathon, number, row)
+        if number == 1:
+            out.submission_deadline = end
+        a = (db.query(InterviewAssessment)
+             .filter(InterviewAssessment.hackathon_id == hackathon.id, InterviewAssessment.round_number == number,
+                     InterviewAssessment.replaced.is_(False))
+             .order_by(InterviewAssessment.id.desc()).first())
+        out.interview = {"status": a.status, "published": a.published, "time_limit_min": (a.config or {}).get("time_limit_min"),
+                         "questions": (a.config or {}).get("questions_per_set")} if a else None
     if number > 1 and row and (staff or row.published):
         teams = sorted((s.team for s in row.shortlist if s.team), key=lambda t: t.name.lower())
         out.shortlisted_team_ids = [t.id for t in teams]
@@ -126,6 +140,15 @@ def _round_submission_count(db: Session, hackathon_id: int, number: int) -> int:
     )
 
 
+def _interviews_taken(db: Session, row: HackathonRound) -> bool:
+    return bool(
+        db.query(InterviewInvite.id)
+        .join(InterviewAssessment, InterviewInvite.assessment_id == InterviewAssessment.id)
+        .filter(InterviewAssessment.hackathon_id == row.hackathon_id, InterviewAssessment.round_number == row.number)
+        .first()
+    )
+
+
 def _apply_game_settings(db: Session, row: HackathonRound, payload: RoundUpdate, deadline=None) -> None:
     """Round type, counted games, opening time and attempt rule. Everything is checked
     before anything changes, so a refused update leaves the round as it was."""
@@ -136,8 +159,12 @@ def _apply_game_settings(db: Session, row: HackathonRound, payload: RoundUpdate,
     rule = payload.attempt_rule if ("attempt_rule" in fields and payload.attempt_rule) else (row.attempt_rule or "best")
     closes_at = deadline if deadline is not None else row.submission_deadline
 
-    if kind == "game" and (row.kind or "submission") != "game" and _round_submission_count(db, row.hackathon_id, row.number):
-        raise HTTPException(status_code=400, detail="Teams have already submitted to this round, so it cannot become a game round")
+    current = row.kind or "submission"
+    if kind != "submission" and current != kind and _round_submission_count(db, row.hackathon_id, row.number):
+        label = "a game round" if kind == "game" else "an AI interview round"
+        raise HTTPException(status_code=400, detail=f"Teams have already submitted to this round, so it cannot become {label}")
+    if current == "interview" and kind != "interview" and row.id and _interviews_taken(db, row):
+        raise HTTPException(status_code=400, detail="People already have interviews in this round, so its type can't change")
     if "game_slugs" in fields and payload.game_slugs:
         known = {slug for (slug,) in db.query(Game.slug)}
         unknown = [s for s in payload.game_slugs if s not in known]
@@ -145,8 +172,8 @@ def _apply_game_settings(db: Session, row: HackathonRound, payload: RoundUpdate,
             raise HTTPException(status_code=400, detail=f"Unknown games: {', '.join(unknown)}")
     if kind == "game" and not slugs:
         raise HTTPException(status_code=400, detail="Pick at least one game for a game round")
-    if kind == "game" and opens_at and closes_at and opens_at >= closes_at:
-        raise HTTPException(status_code=400, detail="The game round must close after it opens")
+    if kind in ("game", "interview") and opens_at and closes_at and opens_at >= closes_at:
+        raise HTTPException(status_code=400, detail="The round must close after it opens")
 
     row.kind, row.game_slugs, row.opens_at, row.attempt_rule = kind, slugs, opens_at, rule
 
@@ -207,7 +234,7 @@ def update_round(
     if "judge_weight" in fields and payload.judge_weight is not None:
         row.judge_weight = payload.judge_weight
     # Round 1 games can close at their own time (the hackathon's deadline otherwise).
-    sets_deadline = "submission_deadline" in fields and (number > 1 or (payload.kind or row.kind) == "game")
+    sets_deadline = "submission_deadline" in fields and (number > 1 or (payload.kind or row.kind) in ("game", "interview"))
     _apply_game_settings(db, row, payload, payload.submission_deadline if sets_deadline else None)
     if sets_deadline:
         row.submission_deadline = payload.submission_deadline
@@ -253,6 +280,8 @@ def delete_round(
     )
     if has_submissions:
         raise HTTPException(status_code=400, detail="Teams have already submitted to this round, so it cannot be removed")
+    if _interviews_taken(db, row):
+        raise HTTPException(status_code=400, detail="People already have interviews in this round, so it cannot be removed")
     db.delete(row)
     db.commit()
     logger.info("Round %s removed from hackathon id=%s by user id=%s", number, hackathon_id, current_user.id)

@@ -157,6 +157,8 @@ export interface HackathonRound {
   submission_count: number;
   /** "submission" (teams submit projects) or "game" (scored from the members' game results). */
   kind?: RoundKind;
+  /** AI interview rounds: the round's ZIOS assessment, or null before the questions are drafted. */
+  interview?: { status: string; published: boolean; time_limit_min?: number | null; questions?: number | null } | null;
   game_slugs?: string[];
   /** launch: played through a Zeckathon launch token, so ZeTheta isn't needed. */
   games?: { slug: string; name: string; skills?: string | null; available: boolean; launch?: boolean; scoring?: GameScoring }[];
@@ -169,7 +171,7 @@ export interface HackathonRound {
 }
 
 export type GameStatus = 'upcoming' | 'live' | 'closed';
-export type RoundKind = 'submission' | 'game';
+export type RoundKind = 'submission' | 'game' | 'interview';
 export type AttemptRule = 'best' | 'first';
 
 export interface RoundStatus {

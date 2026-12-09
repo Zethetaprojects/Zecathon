@@ -52,6 +52,14 @@ class Settings(BaseSettings):
     # Accepted alongside the current secret while rotating it.
     zetheta_results_webhook_secret_previous: str = ""
 
+    # ZIOS AI video interviews (assessment mode), used by "AI interview" rounds. Empty = off.
+    zios_api: str = ""  # e.g. https://interview-api.zetheta.online (no trailing slash)
+    zios_key: str = ""  # zios_test_... or zios_live_... (server-side only)
+    # Signs events sent to each interview's callback_url (the key's webhook secret).
+    zios_webhook_secret: str = ""
+    # Signs events sent to a company endpoint registered for /api/zios/webhook, if any.
+    zios_endpoint_secret: str = ""
+
     # ZECATHON_ENV_FILE points at a different (or nonexistent) .env file. Scripts use it to
     # ignore backend/.env, because on Windows an env var set to "" is dropped, not blanked.
     model_config = SettingsConfigDict(

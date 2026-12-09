@@ -500,10 +500,12 @@ class RoundOut(BaseModel):
     # Game rounds: the attempts that count fall in this window (computed).
     window_start: Optional[datetime] = None
     window_end: Optional[datetime] = None
-    game_status: Optional[str] = None  # game rounds: upcoming / live / closed
+    game_status: Optional[str] = None  # game and interview rounds: upcoming / live / closed
+    # AI interview rounds: {status, published} of the round's ZIOS assessment, or None before drafting.
+    interview: Optional[Dict[str, Any]] = None
 
 
-ROUND_KINDS = ("submission", "game")
+ROUND_KINDS = ("submission", "game", "interview")
 ATTEMPT_RULES = ("best", "first")
 
 
@@ -523,7 +525,7 @@ class RoundUpdate(BaseModel):
     @classmethod
     def _kind(cls, v):
         if v is not None and v not in ROUND_KINDS:
-            raise ValueError("Round type must be 'submission' or 'game'")
+            raise ValueError("Round type must be 'submission', 'game' or 'interview'")
         return v
 
     @field_validator("attempt_rule")

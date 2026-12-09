@@ -37,6 +37,14 @@ const draftOf = (r: HackathonRound): Draft => ({
   attemptRule: r.attempt_rule ?? 'best',
 });
 
+function interviewLabel(r: HackathonRound) {
+  const i = r.interview;
+  if (!i) return 'questions not set up yet';
+  if (i.status === 'generating') return 'drafting questions';
+  if (i.status === 'failed') return 'drafting failed';
+  return i.published ? 'questions published' : 'questions in review';
+}
+
 function weightLabel(w: number) {
   if (w === 0) return 'AI evaluation only';
   if (w === 100) return "Judges' marks only";
@@ -128,8 +136,9 @@ export default function HackathonRounds() {
       const d = drafts[round.number];
       if (d.kind === 'game' && d.gameSlugs.length === 0) throw new Error('Pick at least one game for a game round.');
       const payload: RoundSettings = { name: d.name.trim() || null, judge_weight: d.judgeWeight, kind: d.kind };
-      if (round.number > 1 || d.kind === 'game') payload.instructions = d.instructions.trim() || null;
-      if (round.number > 1 || d.kind === 'game') payload.submission_deadline = d.deadline ? new Date(d.deadline).toISOString() : null;
+      if (round.number > 1 || d.kind !== 'submission') payload.instructions = d.instructions.trim() || null;
+      if (round.number > 1 || d.kind !== 'submission') payload.submission_deadline = d.deadline ? new Date(d.deadline).toISOString() : null;
+      if (d.kind === 'interview') payload.opens_at = d.opensAt ? new Date(d.opensAt).toISOString() : null;
       if (d.kind === 'game') {
         payload.game_slugs = d.gameSlugs;
         payload.attempt_rule = d.attemptRule;
@@ -186,7 +195,7 @@ export default function HackathonRounds() {
             title: `Publish ${round.name}?`,
             message: (
               <>
-                The {saved.length} shortlisted team{saved.length === 1 ? '' : 's'} will see that they advanced and can {round.kind === 'game' ? "play the round's games" : 'submit'}
+                The {saved.length} shortlisted team{saved.length === 1 ? '' : 's'} will see that they advanced and can {round.kind === 'game' ? "play the round's games" : round.kind === 'interview' ? 'take the AI interview' : 'submit'}
                 {round.submission_deadline ? ` until ${formatDateTime(round.submission_deadline)}` : ''}. Everyone else sees that
                 they were not shortlisted, and the round's leaderboard becomes public.
               </>
@@ -332,17 +341,19 @@ export default function HackathonRounds() {
                     <p className="text-[10px] uppercase tracking-widest text-slate-500">Round {round.number}</p>
                     <h2 className="text-lg font-semibold text-white flex flex-wrap items-center gap-3">
                       {round.name}
-                      {round.kind === 'game' && <GameStatusBadge status={round.game_status} />}
-                      {round.kind === 'game' && <GameRoundClock round={round} />}
+                      {round.kind !== 'submission' && round.kind && <GameStatusBadge status={round.game_status} />}
+                      {round.kind !== 'submission' && round.kind && <GameRoundClock round={round} />}
                     </h2>
                     <p className="text-xs text-slate-400 mt-1">
                       {round.kind === 'game' ? (
                         <>Game round · {(round.games ?? []).map((g) => g.name).join(', ')} · </>
+                      ) : round.kind === 'interview' ? (
+                        <>AI interview round · {interviewLabel(round)} · </>
                       ) : (
                         <>{round.submission_count} submission{round.submission_count === 1 ? '' : 's'} · </>
                       )}
                       {deadline ? `${isPast(deadline) ? 'closed' : 'closes'} ${formatDateTime(deadline)}` : 'no deadline'}
-                      {round.kind !== 'game' && <> · {weightLabel(round.judge_weight)}</>}
+                      {(round.kind ?? 'submission') === 'submission' && <> · {weightLabel(round.judge_weight)}</>}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -418,9 +429,10 @@ export default function HackathonRounds() {
                       [
                         ['submission', 'Submission round', 'Teams submit a project; AI and judges score it'],
                         ['game', 'Game round', "Members play assessment games; scored from their results"],
+                        ['interview', 'AI interview', 'Each member records a video interview; AI suggests marks'],
                       ] as const
                     ).map(([value, label, hint]) => {
-                      const locked = value === 'game' && round.kind !== 'game' && round.submission_count > 0;
+                      const locked = value !== 'submission' && round.kind !== value && round.submission_count > 0;
                       return (
                         <button
                           key={value}
@@ -489,6 +501,38 @@ export default function HackathonRounds() {
                   </div>
                 )}
 
+                {d.kind === 'interview' && (
+                  <div className="mb-4 p-4 rounded-lg border border-neon-cyan/30 bg-neon-cyan/[0.04] space-y-4">
+                    <p className="text-xs text-slate-300">
+                      Each member of the {round.number === 1 ? 'teams' : 'shortlisted teams'} records a timed video interview on ZIOS,
+                      on a laptop with camera, microphone and screen sharing. You draft the questions from a problem statement,
+                      review and publish them, then ask the AI to suggest marks. The marks are suggestions for you to review: nobody
+                      is passed or failed automatically.
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs pixel-caps text-slate-300 mb-2">Interviews open at (optional)</label>
+                        <DateTimeInput value={d.opensAt} onChange={(e) => setD({ opensAt: e.target.value })} />
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          Empty: from {round.number === 1 ? "the hackathon's start" : 'when you publish the round'}.
+                        </p>
+                      </div>
+                      <div className="self-end">
+                        {round.kind === 'interview' ? (
+                          <Link
+                            to={`/hackathons/${hackathonId}/rounds/${round.number}/interview`}
+                            className="inline-block px-4 py-2 rounded neon-btn neon-btn-primary text-xs"
+                          >
+                            {round.interview ? 'Open the interview' : 'Set up the questions'}
+                          </Link>
+                        ) : (
+                          <p className="text-[11px] text-slate-400">Save the settings, then set up the questions.</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs pixel-caps text-slate-300 mb-2">Round name</label>
@@ -500,13 +544,13 @@ export default function HackathonRounds() {
                       className="w-full rounded px-4 py-3 neon-input"
                     />
                   </div>
-                  {round.number > 1 || d.kind === 'game' ? (
+                  {round.number > 1 || d.kind !== 'submission' ? (
                     <div>
                       <label className="block text-xs pixel-caps text-slate-300 mb-2">
-                        {d.kind === 'game' ? 'Games close at' : 'Submission deadline'}
+                        {d.kind === 'game' ? 'Games close at' : d.kind === 'interview' ? 'Interviews close at' : 'Submission deadline'}
                       </label>
                       <DateTimeInput value={d.deadline} onChange={(e) => setD({ deadline: e.target.value })} />
-                      {d.kind === 'game' && round.number === 1 && (
+                      {d.kind !== 'submission' && round.number === 1 && (
                         <p className="text-[11px] text-slate-500 mt-1">Empty: the hackathon's submission deadline.</p>
                       )}
                     </div>
@@ -518,10 +562,10 @@ export default function HackathonRounds() {
                   )}
                 </div>
 
-                {(round.number > 1 || d.kind === 'game') && (
+                {(round.number > 1 || d.kind !== 'submission') && (
                   <div className="mt-4">
                     <label className="block text-xs pixel-caps text-slate-300 mb-2">
-                      {d.kind === 'game' ? 'Instructions for players' : 'What shortlisted teams should submit'}
+                      {d.kind === 'game' ? 'Instructions for players' : d.kind === 'interview' ? 'Instructions for candidates' : 'What shortlisted teams should submit'}
                     </label>
                     <textarea
                       value={d.instructions}
@@ -531,6 +575,8 @@ export default function HackathonRounds() {
                       placeholder={
                         d.kind === 'game'
                           ? 'e.g. Every member plays Escape Theta once before Friday 18:00.'
+                          : d.kind === 'interview'
+                          ? 'e.g. Every member takes the 30-minute interview before Friday 18:00, on a laptop in a quiet room.'
                           : 'e.g. Upload a 10-slide pitch deck and your updated repository. Finals presentations are on 12 Dec at 10:00.'
                       }
                       className="w-full rounded px-4 py-3 neon-input text-sm"
@@ -538,7 +584,7 @@ export default function HackathonRounds() {
                   </div>
                 )}
 
-                {d.kind !== 'game' && (
+                {d.kind === 'submission' && (
                 <div className="mt-4">
                   <label className="block text-xs pixel-caps text-slate-300 mb-2">
                     How this round is scored: <span className="text-white normal-case">{weightLabel(d.judgeWeight)}</span>

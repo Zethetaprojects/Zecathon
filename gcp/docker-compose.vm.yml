@@ -70,6 +70,11 @@ services:
       ZETHETA_ROLE_MAP: ${ZETHETA_ROLE_MAP:-candidate:participant,employer:employer,college:organizer,admin:participant}
       ZETHETA_RESULTS_WEBHOOK_SECRET: ${ZETHETA_RESULTS_WEBHOOK_SECRET:-}
       ZETHETA_RESULTS_WEBHOOK_SECRET_PREVIOUS: ${ZETHETA_RESULTS_WEBHOOK_SECRET_PREVIOUS:-}
+      # AI interview rounds (ZIOS). Empty = the round type says "not set up".
+      ZIOS_API: ${ZIOS_API:-}
+      ZIOS_KEY: ${ZIOS_KEY:-}
+      ZIOS_WEBHOOK_SECRET: ${ZIOS_WEBHOOK_SECRET:-}
+      ZIOS_ENDPOINT_SECRET: ${ZIOS_ENDPOINT_SECRET:-}
     volumes:
       - zecathon_uploads:/data/uploads
       - zecathon_logs:/app/logs

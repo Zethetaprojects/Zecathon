@@ -10,7 +10,7 @@ from app.config import settings
 from app.database import engine, Base, ensure_columns, _ensure_user_role_enum
 from app.logger import setup_logging
 from app.routers import auth, hackathons, problem_statements, teams, submissions, evaluate, leaderboard, reports, rounds
-from app.routers import game_launch, games, seo, support, zetheta_auth
+from app.routers import game_launch, games, interviews, seo, support, zetheta_auth
 
 
 def _seed_games():
@@ -83,6 +83,8 @@ app.include_router(support.router, prefix="/api/support", tags=["support"])
 app.include_router(seo.router, prefix="/api/seo", tags=["seo"])
 app.include_router(hackathons.router, prefix="/api/hackathons", tags=["hackathons"])
 app.include_router(rounds.router, prefix="/api/hackathons", tags=["rounds"])
+app.include_router(interviews.router, prefix="/api/hackathons", tags=["interviews"])
+app.include_router(interviews.webhook_router, prefix="/api/zios", tags=["interviews"])
 app.include_router(problem_statements.router, prefix="/api/problem-statements", tags=["problem-statements"])
 app.include_router(teams.router, prefix="/api/teams", tags=["teams"])
 app.include_router(rounds.judge_router, prefix="/api/submissions", tags=["rounds"])
