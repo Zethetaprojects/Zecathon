@@ -135,6 +135,9 @@ class UserOut(BaseModel):
     has_password: bool = True
     must_change_password: bool = False
     accepted_terms_at: Optional[datetime] = None
+    has_cv: bool = False
+    cv_filename: Optional[str] = None
+    cv_uploaded_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -351,6 +354,7 @@ class TeamMemberOut(BaseModel):
     username: str
     role: str
     joined_at: datetime
+    has_cv: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 

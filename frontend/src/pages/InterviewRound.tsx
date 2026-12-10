@@ -11,6 +11,7 @@ import BackButton from '../components/BackButton';
 import LoadingScreen from '../components/LoadingScreen';
 import CopyButton from '../components/CopyButton';
 import { STATUS_LABEL, statusTone } from '../components/InterviewRounds';
+import CvButton from '../components/CvButton';
 
 /**
  * Organiser page for an AI interview round (ZIOS assessment mode): draft the questions
@@ -919,7 +920,7 @@ function CandidatesTab({
             {shown.map((p) => (
               <tr key={`${p.user_id}-${p.id}`} className="border-b border-white/5">
                 <td className="p-3 text-white">
-                  {p.name}
+                  {p.name} <CvButton userId={p.user_id} hasCv={p.has_cv} name={p.name} className="ml-1" />
                   {p.outside_round && <span className="block text-[10px] text-slate-500">no longer in the round</span>}
                 </td>
                 <td className="p-3 text-slate-300">{p.team ?? '—'}</td>
@@ -1149,7 +1150,7 @@ function ResultsTab({ h, n, state, assessment, onError }: { h: number; n: number
                       />
                     </td>
                   )}
-                  <td className="p-3 text-white">{p.name}</td>
+                  <td className="p-3 text-white">{p.name} <CvButton userId={p.user_id} hasCv={p.has_cv} name={p.name} className="ml-1" /></td>
                   <td className="p-3 text-slate-300">{p.team ?? '—'}</td>
                   <td className="p-3 text-slate-300">{p.set_label}</td>
                   <td className="p-3 text-white">{p.total != null ? `${p.total} / ${p.max_total}` : <span className="text-slate-500">Not scored yet</span>}</td>

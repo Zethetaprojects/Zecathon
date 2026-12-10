@@ -15,6 +15,9 @@ export interface User {
   /** An admin set a temporary password: the person must choose their own first. */
   must_change_password?: boolean;
   accepted_terms_at?: string | null;
+  has_cv?: boolean;
+  cv_filename?: string | null;
+  cv_uploaded_at?: string | null;
 }
 
 // Feature toggles a superadmin can switch per role (mirrors backend FEATURES).
@@ -109,6 +112,7 @@ export interface TeamMember {
   username: string;
   role: string;
   joined_at: string;
+  has_cv?: boolean;
 }
 
 export type SubmissionType = 'tech' | 'non_tech';

@@ -116,7 +116,7 @@ def _person(u: Optional[User]) -> str:
 
 def _invite_out(inv: InterviewInvite, staff: bool = True) -> dict:
     out = {
-        "id": inv.id, "user_id": inv.user_id, "name": _person(inv.user),
+        "id": inv.id, "user_id": inv.user_id, "name": _person(inv.user), "has_cv": bool(inv.user and inv.user.cv_path),
         "team_id": inv.team_id, "team": inv.team.name if inv.team else None,
         "set_label": inv.set_label, "kit_id": inv.kit_id, "status": inv.status, "error": inv.error,
         "started_at": inv.started_at, "completed_at": inv.completed_at, "time_expired": bool(inv.time_expired),
@@ -420,7 +420,8 @@ def candidates(hackathon_id: int, number: int, sync: bool = False, db: Session =
     for person, team in _participants(db, hackathon, row):
         inv = invites.pop(person.id, None)
         people.append(_invite_out(inv) if inv else {
-            "id": None, "user_id": person.id, "name": _person(person), "team_id": team.id, "team": team.name,
+            "id": None, "user_id": person.id, "name": _person(person), "has_cv": bool(person.cv_path),
+            "team_id": team.id, "team": team.name,
             "status": "not_invited"})
     # People invited earlier who are no longer in the round (left the team, taken off the shortlist).
     people.extend({**_invite_out(inv), "outside_round": True} for inv in invites.values())

@@ -149,6 +149,15 @@ class User(Base):
     # had its own, so a login with it can say which account to use instead.
     merged_into_id = Column(Integer, nullable=True)
     merged_zetheta_sub = Column(String, nullable=True, index=True)
+    # The person's CV: a private file (never under the public /uploads URLs), given only to
+    # them, admins, judges and the organisers of contests they take part in.
+    cv_path = Column(String, nullable=True)
+    cv_filename = Column(String, nullable=True)
+    cv_uploaded_at = Column(DateTime, nullable=True)
+
+    @property
+    def has_cv(self) -> bool:
+        return bool(self.cv_path)
 
     @property
     def zetheta_linked(self) -> bool:
@@ -322,6 +331,10 @@ class TeamMember(Base):
     @property
     def username(self) -> str | None:
         return self.user.username if self.user else None
+
+    @property
+    def has_cv(self) -> bool:
+        return bool(self.user and self.user.cv_path)
 
 
 class SubmissionType(str, enum.Enum):

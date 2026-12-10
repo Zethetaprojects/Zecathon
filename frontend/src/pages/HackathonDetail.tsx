@@ -781,6 +781,13 @@ export default function HackathonDetail() {
         )}
 
         {/* Key facts */}
+        {myTeam && !isManager && user && !user.has_cv && (
+          <div className="mb-6 px-4 py-3 rounded-lg border border-neon-cyan/30 bg-neon-cyan/5 text-sm text-slate-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <span>Add your CV to your profile so the organisers of this contest can see it.</span>
+            <Link to="/profile" className="neon-btn neon-btn-primary px-4 py-1.5 text-xs whitespace-nowrap text-center">Add your CV</Link>
+          </div>
+        )}
+
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-8">
           {[
             { k: 'Status', v: status.label },

@@ -10,6 +10,7 @@ import HackathonGameScores from '../components/HackathonGameScores';
 import { formatDateTime, isPast } from '../utils/hackathon';
 import { useAuth } from '../hooks/useAuth';
 import { useConfirm } from '../hooks/useConfirm';
+import CvButton from '../components/CvButton';
 import PageLayout from '../components/PageLayout';
 import EvaluationReport from '../components/EvaluationReport';
 import BackButton from '../components/BackButton';
@@ -494,6 +495,7 @@ export default function HackathonTeams() {
                 <p className="text-sm text-white truncate">
                   {m.username}
                   {m.user_id === user?.id && <span className="text-slate-500 ml-1">(you)</span>}
+                  {!isParticipantView && <CvButton userId={m.user_id} hasCv={m.has_cv} name={m.username} className="ml-2" />}
                 </p>
                 {m.role === 'leader' && <p className="text-[10px] uppercase tracking-wider text-neon-cyan">Team leader</p>}
               </div>

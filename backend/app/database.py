@@ -64,6 +64,9 @@ MIGRATION_SPECS = {
         ("must_change_password", "BOOLEAN"),
         ("merged_into_id", "INTEGER"),
         ("merged_zetheta_sub", "VARCHAR"),
+        ("cv_path", "VARCHAR"),
+        ("cv_filename", "VARCHAR"),
+        ("cv_uploaded_at", "TIMESTAMP"),
     ],
     "problem_statements": [
         ("rubric", "JSON"),

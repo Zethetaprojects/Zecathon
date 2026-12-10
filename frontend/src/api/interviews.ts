@@ -69,6 +69,7 @@ export interface Candidate {
   id: number | null;
   user_id: number;
   name: string;
+  has_cv?: boolean;
   team_id: number | null;
   team: string | null;
   status: string;

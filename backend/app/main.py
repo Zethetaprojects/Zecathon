@@ -10,7 +10,7 @@ from app.config import settings
 from app.database import engine, Base, ensure_columns, _ensure_user_role_enum
 from app.logger import setup_logging
 from app.routers import auth, hackathons, problem_statements, teams, submissions, evaluate, leaderboard, reports, rounds
-from app.routers import game_launch, games, interviews, seo, support, zetheta_auth
+from app.routers import cv, game_launch, games, interviews, seo, support, zetheta_auth
 
 
 def _seed_games():
@@ -65,8 +65,12 @@ _ACTIVE_UPLOAD_SUFFIXES = (".svg", ".html", ".htm", ".xml", ".xhtml")
 async def upload_security_headers(request: Request, call_next):
     """Uploaded files are user content served from the app's own origin, so make
     sure the browser never runs scripts from them (they could read the login token)."""
-    response = await call_next(request)
     path = request.url.path
+    if path.startswith("/uploads/private/"):
+        # CVs live here; they are only given out by /api/users/{id}/cv, after a permission check.
+        from fastapi.responses import JSONResponse
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
+    response = await call_next(request)
     if path.startswith("/uploads/"):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Content-Security-Policy"] = "script-src 'none'; base-uri 'none'; form-action 'none'"
@@ -77,6 +81,7 @@ async def upload_security_headers(request: Request, call_next):
 
 app.include_router(zetheta_auth.router, prefix="/api/auth/zetheta", tags=["auth"])
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
+app.include_router(cv.router, prefix="/api", tags=["cv"])
 app.include_router(game_launch.router, prefix="/api/games", tags=["games"])
 app.include_router(games.router, prefix="/api/games", tags=["games"])
 app.include_router(support.router, prefix="/api/support", tags=["support"])

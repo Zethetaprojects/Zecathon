@@ -8,6 +8,7 @@ import { formatError } from '../utils/formatError';
 import PageLayout from '../components/PageLayout';
 import LoadingScreen from '../components/LoadingScreen';
 import PlayerGamesView from '../components/PlayerGamesView';
+import CvCard from '../components/CvCard';
 
 const ROLE_LABEL: Record<string, string> = {
   superadmin: 'Superadmin', admin: 'Admin', organizer: 'Organizer', judge: 'Judge',
@@ -83,6 +84,8 @@ export default function ProfilePage() {
 
         {error && <div className="mb-6 px-4 py-3 rounded bg-neon-pink/10 border border-neon-pink/30 text-neon-pink text-sm">{error}</div>}
         {notice && <div className="mb-6 px-4 py-3 rounded bg-neon-cyan/10 border border-neon-cyan/30 text-neon-cyan text-sm" role="status">{notice}</div>}
+
+        <CvCard />
 
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
           <h2 className="font-pixel text-sm text-white">Assessment games</h2>

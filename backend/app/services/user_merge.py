@@ -140,6 +140,10 @@ def merge_users(db: Session, *, keep: User, remove: User) -> dict:
                 {GameAttempt.zetheta_sub: keep.zetheta_sub}, synchronize_session=False)
             remove.merged_zetheta_sub = old_sub  # so its ZeTheta login can point to the kept account
 
+    if remove.cv_path and not keep.cv_path:
+        keep.cv_path, keep.cv_filename, keep.cv_uploaded_at = remove.cv_path, remove.cv_filename, remove.cv_uploaded_at
+        remove.cv_path = remove.cv_filename = remove.cv_uploaded_at = None
+        moved["CV"] += 1
     keep.display_name = keep.display_name or remove.display_name
     if not keep.has_password and remove.has_password:
         keep.hashed_password, keep.must_change_password = remove.hashed_password, remove.must_change_password
