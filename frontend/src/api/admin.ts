@@ -23,6 +23,18 @@ export interface PlatformStats {
   evaluations: number;
 }
 
+export interface SignupStats {
+  as_of: string;
+  today: number;
+  yesterday: number;
+  last_7_days: number;
+  last_30_days: number;
+  total: number;
+  today_via_zetheta: number;
+  daily: { date: string; count: number }[];
+  today_users: { id: number; name: string; username: string; role: string; created_at: string; via_zetheta: boolean }[];
+}
+
 export interface RolePermissions {
   superadmin: Record<string, boolean>;
   admin: Record<string, boolean>;
@@ -77,6 +89,7 @@ export const adminApi = {
   mergeUsers: (keepId: number, removeId: number) =>
     api.post<MergeResult>('/auth/admin/users/merge', { keep_id: keepId, remove_id: removeId }),
   stats: () => api.get<PlatformStats>('/auth/admin/stats'),
+  signups: () => api.get<SignupStats>('/auth/admin/signups'),
   getSettings: () => api.get<GlobalSettings>('/auth/admin/settings'),
   updateSettings: (payload: GlobalSettingsUpdate) => api.put<GlobalSettings>('/auth/admin/settings', payload),
 };

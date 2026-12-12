@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { adminApi, CreateUserPayload, PlatformStats } from '../api/admin';
+import { adminApi, CreateUserPayload, PlatformStats, SignupStats } from '../api/admin';
 import { User, UserRole } from '../types';
 import { formatError } from '../utils/formatError';
 import { isSuperAdmin } from '../utils/role';
@@ -213,6 +213,8 @@ export default function AdminDashboard() {
           </div>
         )}
 
+        <SignupsPanel />
+
         {isSuper && stats && (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
             {[
@@ -377,5 +379,89 @@ export default function AdminDashboard() {
         )}
       </div>
     </PageLayout>
+  );
+}
+
+const istTime = (iso: string) =>
+  new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : `${iso}Z`).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+const dayLabel = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+
+/** New accounts per day (India time): tiles, the last 14 days and who joined today. */
+function SignupsPanel() {
+  const [data, setData] = useState<SignupStats | null>(null);
+  const [error, setError] = useState('');
+  const [open, setOpen] = useState(false);
+  const load = () =>
+    adminApi
+      .signups()
+      .then((r) => setData(r.data))
+      .catch((err) => setError(formatError(err, 'Could not load sign-ups')));
+  useEffect(() => {
+    load();
+  }, []);
+
+  if (error) return <div className="mb-6 px-4 py-3 rounded bg-neon-pink/10 border border-neon-pink/30 text-neon-pink text-sm">{error}</div>;
+  if (!data) return null;
+  const max = Math.max(1, ...data.daily.map((d) => d.count));
+
+  return (
+    <section className="glass-panel p-5 mb-6" aria-labelledby="signups-h">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
+        <h2 id="signups-h" className="font-pixel text-xs text-neon-cyan">NEW SIGN-UPS</h2>
+        <span className="text-[11px] text-slate-500">
+          India time · as of {istTime(data.as_of)} ·{' '}
+          <button type="button" onClick={load} className="text-neon-cyan hover:text-white">Refresh</button>
+        </span>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-5">
+        {[
+          ['Today', data.today, `${data.today_via_zetheta} via ZeTheta`],
+          ['Yesterday', data.yesterday, ''],
+          ['Last 7 days', data.last_7_days, ''],
+          ['Last 30 days', data.last_30_days, ''],
+          ['All accounts', data.total, ''],
+        ].map(([label, value, hint]) => (
+          <div key={label as string} className="rounded-lg border border-white/10 bg-black/20 p-3 text-center">
+            <div className="font-pixel text-xl text-white">{value}</div>
+            <div className="text-[10px] pixel-caps text-slate-400 mt-1">{label}</div>
+            {hint && <div className="text-[10px] text-slate-500 mt-0.5">{hint}</div>}
+          </div>
+        ))}
+      </div>
+      <div className="flex items-end gap-1.5 h-28" role="img" aria-label={`Sign-ups per day: ${data.daily.map((d) => `${dayLabel(d.date)} ${d.count}`).join(', ')}`}>
+        {data.daily.map((d, i) => (
+          <div key={d.date} className="flex-1 flex flex-col items-center justify-end h-full" title={`${dayLabel(d.date)}: ${d.count}`}>
+            <span className="text-[10px] text-slate-400 mb-1">{d.count || ''}</span>
+            <div
+              className={`w-full rounded-t ${i === data.daily.length - 1 ? 'bg-neon-cyan' : 'bg-neon-cyan/40'}`}
+              style={{ height: `${(d.count / max) * 80}%`, minHeight: d.count ? 3 : 1 }}
+            />
+            <span className="text-[9px] text-slate-500 mt-1 whitespace-nowrap">{i % 2 === 1 || i === data.daily.length - 1 ? dayLabel(d.date) : ''}</span>
+          </div>
+        ))}
+      </div>
+      {data.today_users.length > 0 && (
+        <div className="mt-4">
+          <button type="button" onClick={() => setOpen(!open)} className="text-xs text-neon-cyan hover:text-white" aria-expanded={open}>
+            {open ? 'Hide' : 'Show'} today's {data.today_users.length} sign-up{data.today_users.length === 1 ? '' : 's'}
+          </button>
+          {open && (
+            <ul className="mt-2 divide-y divide-white/5 text-sm">
+              {data.today_users.map((u) => (
+                <li key={u.id} className="py-1.5 flex flex-wrap justify-between gap-2">
+                  <span className="text-white">
+                    {u.name} <span className="text-slate-500 text-xs">@{u.username} · {u.role}</span>
+                  </span>
+                  <span className="text-xs text-slate-400">
+                    {istTime(u.created_at)}
+                    {u.via_zetheta ? ' · ZeTheta' : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </section>
   );
 }

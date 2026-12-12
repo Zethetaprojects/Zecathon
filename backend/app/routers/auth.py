@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime
+import datetime as dt
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status, Request
@@ -280,6 +281,52 @@ def admin_stats(
         "teams": db.query(Team).count(),
         "submissions": db.query(Submission).count(),
         "evaluations": db.query(Evaluation).count(),
+    }
+
+
+IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+
+
+@router.get("/admin/signups", response_model=dict)
+def admin_signups(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_permission("view_admin_panel")),
+):
+    """New accounts per day (India time), for the admin panel. Merged duplicates are left out."""
+    now = dt.datetime.now(IST)
+    today = now.replace(hour=0, minute=0, second=0, microsecond=0)
+
+    def utc(local: dt.datetime) -> dt.datetime:
+        return local.astimezone(dt.timezone.utc).replace(tzinfo=None)
+
+    since = utc(today - dt.timedelta(days=29))
+    rows = (
+        db.query(User)
+        .filter(User.created_at >= since, User.merged_into_id.is_(None))
+        .order_by(User.created_at.desc())
+        .all()
+    )
+    days = [(today - dt.timedelta(days=i)).date() for i in range(29, -1, -1)]
+    per_day = {d: 0 for d in days}
+    for u in rows:
+        d = u.created_at.replace(tzinfo=dt.timezone.utc).astimezone(IST).date()
+        if d in per_day:
+            per_day[d] += 1
+    todays = [u for u in rows if u.created_at >= utc(today)]
+    return {
+        "as_of": now.isoformat(),
+        "today": per_day[days[-1]],
+        "yesterday": per_day[days[-2]],
+        "last_7_days": sum(per_day[d] for d in days[-7:]),
+        "last_30_days": sum(per_day.values()),
+        "total": db.query(User).filter(User.merged_into_id.is_(None)).count(),
+        "today_via_zetheta": sum(1 for u in todays if u.zetheta_sub),
+        "daily": [{"date": d.isoformat(), "count": per_day[d]} for d in days[-14:]],
+        "today_users": [
+            {"id": u.id, "name": u.display_name or u.username, "username": u.username, "role": u.role.value,
+             "created_at": u.created_at, "via_zetheta": bool(u.zetheta_sub)}
+            for u in todays[:100]
+        ],
     }
 
 

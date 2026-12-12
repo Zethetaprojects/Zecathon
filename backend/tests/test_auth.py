@@ -145,3 +145,21 @@ def test_linked_participants_change_their_password_on_zetheta(participant_client
     db.commit()
     r = participant_client.put("/api/auth/me/password", json={"current_password": "Secret123!", "new_password": "N3w-pass!"})
     assert r.status_code == 400 and "ZeTheta" in r.json()["detail"]
+
+
+def test_admin_signups_counts_today_and_hides_from_participants(db, admin_client, participant_client):
+    import datetime as dt
+    from app.models import User
+    old = User(username="old1", email="old1@example.com", hashed_password="!", created_at=dt.datetime.utcnow() - dt.timedelta(days=3))
+    merged = User(username="dup1", email="dup1@example.com", hashed_password="!", merged_into_id=1)
+    db.add_all([old, merged])
+    db.commit()
+    r = admin_client.get("/api/auth/admin/signups")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    names = [u["username"] for u in body["today_users"]]
+    assert "dup1" not in names and "old1" not in names
+    assert body["today"] == len(body["today_users"]) and body["today"] >= 2  # the test's own accounts
+    assert body["last_7_days"] >= body["today"] + 1 and len(body["daily"]) == 14
+    assert body["daily"][-1]["count"] == body["today"]
+    assert participant_client.get("/api/auth/admin/signups").status_code == 403
