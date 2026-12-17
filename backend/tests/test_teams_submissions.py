@@ -276,3 +276,40 @@ def test_team_leader_can_change_leader_and_remove_member(auth_client, participan
     assert r.status_code == 200
     team = r.json()
     assert not any(m["username"] == "carol" for m in team["members"])
+
+
+def test_delete_hackathon_removes_rounds_and_game_data(auth_client, participant_client, db):
+    """A contest whose games were played has launches, attempts and rounds; deleting it must
+    remove them too (in production the foreign keys refuse to leave them behind)."""
+    from datetime import datetime
+    from app.models import Game, GameAttempt, GameLaunch, HackathonRound, Submission, Team, TeamMember
+
+    hackathon_id = auth_client.post("/api/hackathons", json={"name": "Played Hack", "description": "x"}).json()["id"]
+    ps_id = auth_client.post(f"/api/hackathons/{hackathon_id}/problem-statements", data={"title": "P"}).json()["id"]
+    team_id = participant_client.post("/api/teams", json={"hackathon_id": hackathon_id, "name": "Players"}).json()["id"]
+    r = participant_client.post(
+        "/api/submissions",
+        data={"team_id": team_id, "problem_statement_id": ps_id, "type": "tech", "submission_url": "https://github.com/example/repo"},
+    )
+    assert r.status_code == 201
+    user_id = db.query(TeamMember).filter_by(team_id=team_id).first().user_id
+    game = Game(slug="del-g", name="G")
+    db.add(game)
+    db.flush()
+    db.add(HackathonRound(hackathon_id=hackathon_id, number=2, name="Game round"))
+    db.add(GameLaunch(id="DL1", game_id=game.id, user_id=user_id, hackathon_id=hackathon_id, round_number=2,
+                      team_id=team_id, expires_at=datetime.utcnow()))
+    db.add(GameAttempt(zetheta_result_id="dr1", zetheta_sub="s", client_id="c", activity="a",
+                       occurred_at=datetime.utcnow(), launch_id="DL1", hackathon_id=hackathon_id, round_number=2))
+    db.commit()
+
+    r = auth_client.delete(f"/api/hackathons/{hackathon_id}")
+    assert r.status_code == 204, r.text
+    db.expire_all()
+    assert auth_client.get(f"/api/hackathons/{hackathon_id}").status_code == 404
+    assert db.query(Team).filter_by(hackathon_id=hackathon_id).count() == 0
+    assert db.query(Submission).filter_by(team_id=team_id).count() == 0
+    assert db.query(HackathonRound).filter_by(hackathon_id=hackathon_id).count() == 0
+    assert db.query(GameLaunch).filter_by(hackathon_id=hackathon_id).count() == 0
+    assert db.query(GameAttempt).filter_by(hackathon_id=hackathon_id).count() == 0
+    assert db.query(Game).filter_by(slug="del-g").count() == 1

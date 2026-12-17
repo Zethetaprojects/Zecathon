@@ -3,7 +3,7 @@ from typing import List
 
 import logging
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form
-from sqlalchemy import func
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.auth import get_current_active_user, require_permission
@@ -410,20 +410,50 @@ def delete_hackathon(
         raise HTTPException(status_code=403, detail="Only the hackathon organiser or an admin can delete this hackathon")
 
     logger.info("Deleting hackathon id=%s name=%s by user id=%s", hackathon.id, hackathon.name, current_user.id)
-    # Explicitly delete children in dependency order to keep reports/leaderboard consistent.
-    teams = db.query(Team).filter(Team.hackathon_id == hackathon_id).all()
-    for team in teams:
-        for submission in team.submissions:
-            if submission.evaluation:
-                db.delete(submission.evaluation)
-            db.delete(submission)
-        for member in team.members:
-            db.delete(member)
-        db.delete(team)
+    # Delete everything that belongs to the contest, children first: the foreign keys have no
+    # ON DELETE CASCADE, so a leftover game launch or round would make the delete fail.
+    from app.models import (
+        Evaluation, GameAttempt, GameEvent, GameLaunch, HackathonRound, InterviewAssessment,
+        InterviewInvite, JudgeScore, RoundShortlist, Submission,
+    )
 
-    problem_statements = db.query(ProblemStatement).filter(ProblemStatement.hackathon_id == hackathon_id).all()
-    for ps in problem_statements:
-        db.delete(ps)
+    team_ids = select(Team.id).where(Team.hackathon_id == hackathon_id).scalar_subquery()
+    statement_ids = select(ProblemStatement.id).where(ProblemStatement.hackathon_id == hackathon_id).scalar_subquery()
+    submission_ids = (
+        select(Submission.id)
+        .where(or_(Submission.team_id.in_(team_ids), Submission.problem_statement_id.in_(statement_ids)))
+        .scalar_subquery()
+    )
+    launch_ids = (
+        select(GameLaunch.id)
+        .where(or_(GameLaunch.hackathon_id == hackathon_id, GameLaunch.team_id.in_(team_ids)))
+        .scalar_subquery()
+    )
+    round_ids = select(HackathonRound.id).where(HackathonRound.hackathon_id == hackathon_id).scalar_subquery()
+    assessment_ids = (
+        select(InterviewAssessment.id).where(InterviewAssessment.hackathon_id == hackathon_id).scalar_subquery()
+    )
+    steps = [
+        delete(Evaluation).where(Evaluation.submission_id.in_(submission_ids)),
+        delete(JudgeScore).where(JudgeScore.submission_id.in_(submission_ids)),
+        delete(Submission).where(Submission.id.in_(submission_ids)),
+        delete(GameAttempt).where(or_(GameAttempt.hackathon_id == hackathon_id, GameAttempt.launch_id.in_(launch_ids))),
+        delete(GameEvent).where(GameEvent.hackathon_id == hackathon_id),
+        delete(GameLaunch).where(GameLaunch.id.in_(launch_ids)),
+        delete(RoundShortlist).where(or_(RoundShortlist.round_id.in_(round_ids), RoundShortlist.team_id.in_(team_ids))),
+        delete(InterviewInvite).where(
+            or_(InterviewInvite.assessment_id.in_(assessment_ids), InterviewInvite.team_id.in_(team_ids))
+        ),
+        delete(InterviewAssessment).where(InterviewAssessment.hackathon_id == hackathon_id),
+        delete(HackathonRound).where(HackathonRound.hackathon_id == hackathon_id),
+        delete(TeamMember).where(TeamMember.team_id.in_(team_ids)),
+        delete(Team).where(Team.hackathon_id == hackathon_id),
+        delete(ProblemStatement).where(ProblemStatement.hackathon_id == hackathon_id),
+    ]
+    for step in steps:
+        db.execute(step.execution_options(synchronize_session=False))
+    db.expire_all()
+    hackathon = db.get(Hackathon, hackathon_id)
 
     db.delete(hackathon)
     db.commit()
