@@ -299,7 +299,7 @@ export default function AdminDashboard() {
         ) : (
           <div className="glass-panel overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table className="m-cards w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-white/10 text-xs pixel-caps text-slate-400">
                     <th className="py-3 px-4">ID</th>

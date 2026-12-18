@@ -903,7 +903,7 @@ function CandidatesTab({
       </div>
 
       <div className="glass-panel overflow-x-auto">
-        <table className="w-full text-left text-sm">
+        <table className="m-cards w-full text-left text-sm">
           <thead>
             <tr className="text-[11px] pixel-caps text-slate-400 border-b border-white/10">
               <th className="p-3">Person</th>
@@ -1119,7 +1119,7 @@ function ResultsTab({ h, n, state, assessment, onError }: { h: number; n: number
           Marks are suggestions for reviewers. They are not a decision. Ordered by total; open a person to see why each mark was given.
         </p>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="m-cards w-full text-left text-sm">
             <thead>
               <tr className="text-[11px] pixel-caps text-slate-400 border-b border-white/10">
                 {state.can_edit && <th className="p-3"><span className="sr-only">Select</span></th>}

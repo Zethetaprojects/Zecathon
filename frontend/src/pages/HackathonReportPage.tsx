@@ -185,7 +185,7 @@ export default function HackathonReportPage() {
               </label>
             </div>
             <div className="overflow-x-auto rounded border border-white/10">
-              <table className="w-full text-left text-sm">
+              <table className="m-cards w-full text-left text-sm">
                 <thead className="bg-white/5 text-[10px] uppercase tracking-wider text-slate-400">
                   <tr>
                     <th className="px-4 py-3">#</th>

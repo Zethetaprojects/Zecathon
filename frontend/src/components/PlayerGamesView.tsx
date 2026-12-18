@@ -61,7 +61,7 @@ export default function PlayerGamesView({ data, canPlay, onVoid }: Props) {
         <p className="text-sm text-slate-400 glass-panel p-6">No games played yet.</p>
       ) : (
         <div className="glass-panel overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="m-cards w-full text-sm">
             <thead>
               <tr className="text-left text-[10px] uppercase tracking-widest text-slate-500 border-b border-white/10">
                 <th className="px-4 py-3">When</th>

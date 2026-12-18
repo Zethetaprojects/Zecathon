@@ -152,7 +152,7 @@ export function GameRoundScoresTable({ hackathonId, round }: { hackathonId: numb
     <div>
       {toolbar}
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="m-cards w-full text-sm">
           <thead>
             <tr className="text-left text-[10px] uppercase tracking-widest text-slate-500 border-b border-white/10">
               <th className="px-3 py-2">#</th>
@@ -239,7 +239,7 @@ function TeamProgress({ hackathonId, round }: { hackathonId: number; round: Hack
         </p>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="m-cards w-full text-sm">
           <thead>
             <tr className="text-left text-[10px] uppercase tracking-widest text-slate-500 border-b border-white/10">
               <th className="px-2 py-1.5">Member</th>

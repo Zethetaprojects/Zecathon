@@ -112,7 +112,7 @@ export default function HackathonGameScores({ hackathon, onChanged }: { hackatho
           <p className="text-sm text-slate-400">No teams yet.</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="m-cards w-full text-sm">
               <thead>
                 <tr className="text-left text-[10px] uppercase tracking-widest text-slate-500 border-b border-white/10">
                   <th className="px-3 py-2">#</th>

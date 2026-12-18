@@ -75,7 +75,7 @@ export default function AdminDuplicates() {
                 <div key={gi} className="glass-panel p-4">
                   <p className="text-[11px] pixel-caps text-neon-yellow mb-3">{g.reason}</p>
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
+                    <table className="m-cards w-full text-left text-sm">
                       <thead>
                         <tr className="text-[11px] pixel-caps text-slate-400 border-b border-white/10">
                           <th className="py-2 pr-3">Keep</th>
