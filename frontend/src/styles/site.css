@@ -788,3 +788,15 @@ table.m-cards td[data-label=""],table.m-cards td:not([data-label]){padding-left:
 table.m-cards td[data-label=""]::before,table.m-cards td:not([data-label])::before{display:none}
 table.m-cards td:empty{display:none}
 }
+
+/* Phones: Support and the home page's WorkLens block fit narrow screens. */
+@media (max-width:640px){
+.sp-grid,.dt-show{grid-template-columns:minmax(0,1fr)}
+.sp-mail,.sp-faq{padding:24px 18px}
+.sp-form{padding:26px 18px}
+.sp-mail a,.sp-mail b{overflow-wrap:anywhere}
+.dt-left{padding:26px 18px}
+.dt-badge{align-self:stretch;flex-wrap:wrap;letter-spacing:.12em}
+.dt-name{font-size:26px;overflow-wrap:anywhere}
+.thon{white-space:normal}
+}
