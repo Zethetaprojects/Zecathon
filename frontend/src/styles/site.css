@@ -513,6 +513,21 @@ html,body{margin:0;background:#05060b}
 @keyframes aufloat{0%,100%{transform:translate(-50%,-50%)}50%{transform:translate(-50%,calc(-50% - 12px))}}
 @keyframes aublink{0%,100%{opacity:1}50%{opacity:.3}}
 @media (max-width:980px){.au-grid{grid-template-columns:1fr}.au-vis{min-height:420px}}
+/* Phones: the form first and fully on screen. minmax(0,1fr) lets the column shrink below its
+   longest word; the decorative emblem panel is dropped so the form is not a screen further down. */
+@media (max-width:640px){
+.au-wrap{padding:16px 0 56px}
+.au-wrap .v2-wrap{padding:0 14px}
+.au-grid{grid-template-columns:minmax(0,1fr);border-radius:22px}
+.au-vis{display:none}
+.au-form{padding:30px 20px;min-width:0}
+.au-h{font-size:26px;line-height:1.2;overflow-wrap:anywhere}
+.au-s{font-size:15px;margin:8px 0 24px}
+.au-role{grid-template-columns:1fr}
+.au-opt{white-space:normal}
+.zk-sso{height:auto;min-height:54px;padding:12px 16px;font-size:12px;letter-spacing:.1em;line-height:1.4}
+.pg-alt{font-size:14px}
+}
 @media (prefers-reduced-motion:reduce){.au-wrap *{animation:none!important}}
 .hw-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
 .hw-card{position:relative;padding:34px 30px;display:flex;flex-direction:column;gap:16px;overflow:hidden}
