@@ -82,6 +82,29 @@ export interface Hackathon {
   team_count?: number;
   /** Statements exist but are withheld from this viewer until the hackathon starts. */
   problem_statements_hidden?: boolean;
+  /** Tracks (docs/tracks.md): each team picks one. Empty = a hackathon without tracks. */
+  tracks?: Track[];
+  /** After this (UTC) teams can no longer pick or change their track themselves. */
+  track_deadline?: string | null;
+}
+
+export interface Track {
+  id: number;
+  hackathon_id: number;
+  name: string;
+  /** e.g. "Tech", "Ideathon" */
+  label?: string | null;
+  description?: string | null;
+  sort_order: number;
+  team_count?: number | null;
+}
+
+export interface MyTrack {
+  team_id: number | null;
+  track_id: number | null;
+  can_change: boolean;
+  locked_reason?: string | null;
+  track_deadline?: string | null;
 }
 
 export interface ProblemStatement {
@@ -95,6 +118,10 @@ export interface ProblemStatement {
   submission_count?: number;
   /** Optional rubric for this statement only; falls back to the hackathon rubric. */
   rubric?: Rubric | null;
+  /** Only this track's teams see it (null = every team). */
+  track_id?: number | null;
+  /** Tied to this round (null = any round); hidden from participants until it opens. */
+  round_number?: number | null;
 }
 
 export interface Team {
@@ -104,6 +131,7 @@ export interface Team {
   join_code?: string;
   created_at: string;
   members?: TeamMember[];
+  track_id?: number | null;
 }
 
 export interface TeamMember {
@@ -165,7 +193,14 @@ export interface HackathonRound {
   interview?: { status: string; published: boolean; time_limit_min?: number | null; questions?: number | null } | null;
   game_slugs?: string[];
   /** launch: played through a Zeckathon launch token, so ZeTheta isn't needed. */
-  games?: { slug: string; name: string; skills?: string | null; available: boolean; launch?: boolean; scoring?: GameScoring }[];
+  /** track_id: null = a common game every team plays; else only that track's teams play it. */
+  games?: { slug: string; name: string; skills?: string | null; available: boolean; launch?: boolean; scoring?: GameScoring; track_id?: number | null }[];
+  /** The tracks this round is for (null = every team). */
+  track_ids?: number[] | null;
+  /** Game rounds: extra games per track, {"<track id>": [slugs]}. */
+  track_games?: Record<string, string[]>;
+  /** Rounds 2+: "shortlist" (only shortlisted teams) or "everyone" (no cut). */
+  open_to?: 'shortlist' | 'everyone';
   opens_at?: string | null;
   attempt_rule?: AttemptRule;
   /** Game rounds: attempts in this window count. */
@@ -180,7 +215,7 @@ export type AttemptRule = 'best' | 'first';
 
 export interface RoundStatus {
   team_id: number | null;
-  rounds: { number: number; name: string; kind?: RoundKind; shortlisted: boolean }[];
+  rounds: { number: number; name: string; kind?: RoundKind; shortlisted: boolean; open_to?: 'shortlist' | 'everyone' }[];
 }
 
 export interface Evaluation {
@@ -237,6 +272,8 @@ export interface LeaderboardEntry {
   judge_score?: number | null;
   judge_count?: number;
   awaiting_judges?: boolean;
+  track_id?: number | null;
+  track_name?: string | null;
 }
 
 export interface GameRoundScores {
@@ -248,6 +285,7 @@ export interface GameRoundScores {
   teams: {
     team_id: number;
     team_name: string;
+    track_id?: number | null;
     score: number;
     members_played: number;
     finished_at?: string | null;
@@ -274,6 +312,9 @@ export interface GameProgress {
   window_end?: string | null;
   results_published: boolean;
   team_score: number | null;
+  track_id?: number | null;
+  /** The games this team plays in the round (common games plus its track's). */
+  games?: string[];
   members: {
     user_id: number;
     username: string;

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { teamInRound } from '../utils/tracks';
 import { hackathonsApi } from '../api/hackathons';
 import { submissionsApi } from '../api/teams';
 import { roundsApi } from '../api/rounds';
@@ -190,7 +191,7 @@ export default function Submit() {
     );
   }
 
-  if (roundNumber > 1 && (!round || !round.shortlisted_team_ids?.includes(team.id) || (!round.published && !isManager))) {
+  if (roundNumber > 1 && (!round || !teamInRound(round, team) || (!round.published && !isManager))) {
     return (
       <PageLayout className="px-4 py-8 sm:px-6 lg:px-8">
         <div className="max-w-3xl mx-auto glass-panel p-8 text-center">

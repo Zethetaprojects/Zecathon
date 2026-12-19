@@ -12,6 +12,9 @@ export interface RoundSettings {
   game_slugs?: string[];
   opens_at?: string | null;
   attempt_rule?: AttemptRule;
+  track_ids?: number[] | null;
+  track_games?: Record<string, string[]>;
+  open_to?: 'shortlist' | 'everyone';
 }
 
 export const roundsApi = {

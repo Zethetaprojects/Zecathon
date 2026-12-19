@@ -3,8 +3,10 @@ import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { hackathonsApi } from '../api/hackathons';
 import { teamsApi, submissionsApi } from '../api/teams';
 import { roundsApi } from '../api/rounds';
+import { tracksApi } from '../api/tracks';
 import { Hackathon, HackathonRound, Team, TeamMember, ProblemStatement, Submission, Evaluation, isFallbackScore } from '../types';
 import { formatError } from '../utils/formatError';
+import { teamInRound } from '../utils/tracks';
 import { isManagerRole } from '../utils/role';
 import HackathonGameScores from '../components/HackathonGameScores';
 import { formatDateTime, isPast } from '../utils/hackathon';
@@ -203,7 +205,7 @@ export default function HackathonTeams() {
       if (roundParam || list.length < 2) return;
       const latest = [...list].reverse();
       const pick = isParticipantView
-        ? latest.find((r) => r.number > 1 && r.published && myTeam && r.shortlisted_team_ids?.includes(myTeam.id))
+        ? latest.find((r) => r.number > 1 && r.published && teamInRound(r, myTeam))
         : latest.find((r) => r.submission_count > 0);
       if (pick) setActiveRound(pick.number);
     });
@@ -215,10 +217,40 @@ export default function HackathonTeams() {
   const roundDeadline = activeRound === 1 ? hackathon?.submission_deadline : currentRound?.submission_deadline;
   const submissionsClosed = isPast(roundDeadline);
   const roundSubs = (teamId: number) => (submissionsByTeam[teamId] ?? []).filter((s) => (s.round_number ?? 1) === activeRound);
-  const inRound = (team: Team) => activeRound === 1 || Boolean(currentRound?.shortlisted_team_ids?.includes(team.id));
-  // With "one statement per team", a team's first submission fixes its track.
-  const trackOf = (team: Team) =>
-    hackathon?.one_statement_per_team ? submissionsByTeam[team.id]?.[0]?.problem_statement_id : undefined;
+  const inRound = (team: Team) => (activeRound === 1 && !currentRound?.track_ids) || teamInRound(currentRound, team);
+  // With "one statement per team", a team's first submission fixes its statement: for the whole
+  // hackathon, or per round for statements tied to a round (tracks).
+  const psRound = (id: number) => problemStatements.find((p) => p.id === id)?.round_number ?? null;
+  const chosenFor = (team: Team, ps: ProblemStatement) => {
+    if (!hackathon?.one_statement_per_team) return undefined;
+    const subs = submissionsByTeam[team.id] ?? [];
+    const match = ps.round_number
+      ? subs.find((s) => (s.round_number ?? 1) === activeRound && psRound(s.problem_statement_id) !== null)
+      : subs.find((s) => psRound(s.problem_statement_id) === null);
+    return match?.problem_statement_id;
+  };
+  // Statements this team can work on in the active round: its track's (or every track's), for this round or any.
+  const statementsFor = (team: Team) =>
+    problemStatements.filter(
+      (p) => (p.round_number == null || p.round_number === activeRound) && (p.track_id == null || p.track_id === team.track_id),
+    );
+  const tracks = hackathon?.tracks ?? [];
+  const setTeamTrack = async (team: Team, trackId: number | null) => {
+    const name = tracks.find((t) => t.id === trackId)?.name ?? 'no track';
+    const ok = await confirm({
+      title: `Move ${team.name} to ${name}?`,
+      message: 'The team then plays that track\'s games and sees its problem statements. Submissions already made stay as they are.',
+      confirmLabel: 'Move team',
+    });
+    if (!ok) return;
+    try {
+      await tracksApi.setTeamTrack(team.id, trackId);
+      setTeams((list) => list.map((t) => (t.id === team.id ? { ...t, track_id: trackId } : t)));
+      flash(`${team.name} is now in ${name}.`);
+    } catch (err: any) {
+      setError(formatError(err, 'Could not change the track'));
+    }
+  };
 
   // ---- actions --------------------------------------------------------------
 
@@ -584,6 +616,15 @@ export default function HackathonTeams() {
         </p>
       );
     }
+    if (statementsFor(team).length === 0 && problemStatements.length > 0) {
+      return (
+        <p className="text-xs text-slate-500">
+          {tracks.length && team.track_id == null
+            ? 'Pick a track first: each track has its own problem statements.'
+            : 'No problem statements for this round yet.'}
+        </p>
+      );
+    }
     if (problemStatements.length === 0) {
       return hackathon?.problem_statements_hidden ? (
         <p className="text-xs text-neon-purple">
@@ -597,8 +638,9 @@ export default function HackathonTeams() {
     }
     return (
       <ul className="space-y-2">
-        {problemStatements.map((ps: ProblemStatement, i: number) => {
+        {statementsFor(team).map((ps: ProblemStatement, i: number) => {
           const sub = roundSubs(team.id).find((s) => s.problem_statement_id === ps.id);
+          const chosen = chosenFor(team, ps);
           const ev = sub?.evaluation;
           return (
             <li key={ps.id} className="flex flex-col md:flex-row md:items-center justify-between gap-3 p-3 rounded-lg bg-black/20 border border-white/10">
@@ -669,13 +711,13 @@ export default function HackathonTeams() {
                     Let team resubmit
                   </button>
                 )}
-                {!sub && canSubmit && trackOf(team) !== undefined && trackOf(team) !== ps.id && (
+                {!sub && canSubmit && chosen !== undefined && chosen !== ps.id && (
                   <span className="px-3 py-1.5 rounded-lg text-xs text-slate-400 border border-white/15">Team chose another statement</span>
                 )}
-                {!sub && canSubmit && trackOf(team) === undefined && submissionsClosed && !isManager && (
+                {!sub && canSubmit && chosen === undefined && submissionsClosed && !isManager && (
                   <span className="px-3 py-1.5 rounded-lg text-xs text-neon-pink border border-neon-pink/30">Submissions closed</span>
                 )}
-                {!sub && canSubmit && trackOf(team) === undefined && (!submissionsClosed || isManager) && (
+                {!sub && canSubmit && chosen === undefined && (!submissionsClosed || isManager) && (
                   <Link
                     to={`/hackathons/${hackathonId}/submit/${team.id}/${ps.id}${activeRound > 1 ? `?round=${activeRound}` : ''}`}
                     className={`px-3 py-1.5 rounded-lg text-xs ${submissionsClosed ? 'border border-neon-yellow/50 text-neon-yellow hover:bg-neon-yellow/10' : 'neon-btn neon-btn-cyan'}`}
@@ -1048,7 +1090,28 @@ export default function HackathonTeams() {
                           <p className="text-[11px] text-slate-500">
                             {team.members?.length ?? 0} member{team.members?.length === 1 ? '' : 's'}
                             {teamLimit ? ` of ${teamLimit}` : ''}
+                            {tracks.length > 0 && !isManager && (
+                              <span className={team.track_id ? 'text-neon-cyan' : 'text-neon-yellow'}>
+                                {' · '}
+                                {tracks.find((t) => t.id === team.track_id)?.name ?? 'No track yet'}
+                              </span>
+                            )}
                           </p>
+                          {tracks.length > 0 && isManager && (
+                            <select
+                              aria-label={`Track of ${team.name}`}
+                              value={team.track_id ?? ''}
+                              onChange={(e) => setTeamTrack(team, e.target.value ? Number(e.target.value) : null)}
+                              className="mt-1 rounded px-2 py-1 neon-input text-xs"
+                            >
+                              <option value="">No track</option>
+                              {tracks.map((t) => (
+                                <option key={t.id} value={t.id}>
+                                  {t.name}
+                                </option>
+                              ))}
+                            </select>
+                          )}
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">

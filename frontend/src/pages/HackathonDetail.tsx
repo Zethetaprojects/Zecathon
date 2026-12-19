@@ -4,10 +4,12 @@ import { OG_IMAGE, SITE_URL } from '../seo/pages';
 import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
 import { hackathonsApi, problemStatementsApi } from '../api/hackathons';
 import { submissionsApi } from '../api/teams';
-import { Hackathon, HackathonRound, ProblemStatement, Rubric, Submission } from '../types';
+import { Hackathon, HackathonRound, ProblemStatement, Rubric, Submission, Track } from '../types';
 import { roundsApi } from '../api/rounds';
 import { GameRoundCards } from '../components/GameRounds';
 import { InterviewRoundCards } from '../components/InterviewRounds';
+import { StatementPlacement, TrackPicker, trackName } from '../components/Tracks';
+import { teamInRound } from '../utils/tracks';
 import { formatError } from '../utils/formatError';
 import { isManagerRole } from '../utils/role';
 import { useAuth } from '../hooks/useAuth';
@@ -94,9 +96,13 @@ function ProblemStatementCard({
   submitHref,
   submitBlocked,
   hackathonRubric,
+  tracks = [],
+  rounds = [],
   onSaved,
   onDeleted,
 }: {
+  tracks?: Track[];
+  rounds?: HackathonRound[];
   ps: ProblemStatement;
   index: number;
   editable: boolean;
@@ -116,6 +122,7 @@ function ProblemStatementCard({
   const [file, setFile] = useState<File | null>(null);
   const [removeFile, setRemoveFile] = useState(false);
   const [rubricState, setRubricState] = useState<RubricPairState>(() => rubricPairFrom(ps.rubric, hackathonRubric));
+  const [placement, setPlacement] = useState({ trackId: ps.track_id ?? null, roundNumber: ps.round_number ?? null });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -129,6 +136,7 @@ function ProblemStatementCard({
     setFile(null);
     setRemoveFile(false);
     setRubricState(rubricPairFrom(ps.rubric, hackathonRubric));
+    setPlacement({ trackId: ps.track_id ?? null, roundNumber: ps.round_number ?? null });
     setError('');
     setEditing(true);
   };
@@ -159,6 +167,8 @@ function ProblemStatementCard({
       if (file) form.append('file', file);
       else if (removeFile) form.append('remove_file', 'true');
       form.append('rubric', rubric ? JSON.stringify(rubric) : '');
+      form.append('track_id', placement.trackId ? String(placement.trackId) : '');
+      form.append('round_number', placement.roundNumber ? String(placement.roundNumber) : '');
       await problemStatementsApi.update(ps.id, form);
       setEditing(false);
       onSaved();
@@ -222,6 +232,13 @@ function ProblemStatementCard({
             <input type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} className={FILE_INPUT_CLASS} />
             <p className="text-[11px] text-slate-500 mt-1">Choosing a file replaces the current attachment.</p>
           </div>
+          <StatementPlacement
+            tracks={tracks}
+            rounds={rounds}
+            trackId={placement.trackId}
+            roundNumber={placement.roundNumber}
+            onChange={setPlacement}
+          />
           <details className="rounded-lg border border-white/10 p-3" open={Boolean(ps.rubric)}>
             <summary className="cursor-pointer text-xs text-neon-cyan">Scoring for this statement (optional)</summary>
             <p className="text-[11px] text-slate-400 my-3">
@@ -250,7 +267,16 @@ function ProblemStatementCard({
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <h3 className="text-base sm:text-lg font-semibold text-white leading-snug">{ps.title}</h3>
+            <div className="min-w-0">
+              {(ps.track_id || ps.round_number) && (
+                <p className="text-[11px] uppercase tracking-wider text-neon-purple mb-1">
+                  {[trackName(tracks, ps.track_id), ps.round_number ? rounds.find((r) => r.number === ps.round_number)?.name ?? `Round ${ps.round_number}` : null]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              )}
+              <h3 className="text-base sm:text-lg font-semibold text-white leading-snug">{ps.title}</h3>
+            </div>
             {(submitHref !== undefined || submitBlocked) && <SubmissionPill submission={submission} />}
           </div>
 
@@ -361,6 +387,7 @@ export default function HackathonDetail() {
   const [psDescription, setPsDescription] = useState('');
   const [psFile, setPsFile] = useState<File | null>(null);
   const [psRubric, setPsRubric] = useState<RubricPairState>(() => rubricPairFrom(null, null));
+  const [psPlacement, setPsPlacement] = useState<{ trackId: number | null; roundNumber: number | null }>({ trackId: null, roundNumber: null });
   const [psBusy, setPsBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -533,6 +560,8 @@ export default function HackathonDetail() {
       if (psDescription.trim()) form.append('description', psDescription.trim());
       if (psFile) form.append('file', psFile);
       if (statementRubric) form.append('rubric', JSON.stringify(statementRubric));
+      if (psPlacement.trackId) form.append('track_id', String(psPlacement.trackId));
+      if (psPlacement.roundNumber) form.append('round_number', String(psPlacement.roundNumber));
       await problemStatementsApi.upload(hackathonId, form);
       setPsTitle('');
       setPsDescription('');
@@ -657,6 +686,10 @@ export default function HackathonDetail() {
   const { target, label } = getCountdownTarget(hackathon.start_date, hackathon.end_date);
   const bannerUrl = resolveBannerUrl(hackathon.banner_path);
   const statements = hackathon.problem_statements ?? [];
+  const tracks = hackathon.tracks ?? [];
+  const participantTeam = !isManager && !publicView ? myTeam : undefined;
+  // Tracks: does the viewer's team take part in a round (its tracks, shortlist or open to everyone)?
+  const takesPart = (r: HackathonRound) => (!myTeam || isManager ? null : teamInRound(r, myTeam));
   const teamsHref = `/hackathons/${hackathonId}/teams`;
   const deadline = hackathon.submission_deadline;
   const submissionsClosed = isPast(deadline);
@@ -819,14 +852,25 @@ export default function HackathonDetail() {
           </div>
         )}
 
+        {tracks.length > 0 && (
+          <TrackPicker
+            hackathonId={hackathonId}
+            tracks={tracks}
+            rounds={rounds}
+            teamId={participantTeam?.id}
+            manager={isManager}
+            onChanged={() => fetchHackathon()}
+          />
+        )}
+
         {rounds.some((r) => r.kind === 'game') && (
           <div className="mb-8">
             <GameRoundCards
               hackathonId={hackathonId}
               rounds={rounds}
-              inRound={(r) =>
-                !myTeam || isManager ? null : r.number === 1 ? true : Boolean(r.shortlisted_team_ids?.includes(myTeam.id))
-              }
+              inRound={takesPart}
+              trackId={tracks.length && participantTeam ? participantTeam.track_id ?? null : undefined}
+              tracks={tracks}
             />
           </div>
         )}
@@ -836,9 +880,7 @@ export default function HackathonDetail() {
             <InterviewRoundCards
               hackathonId={hackathonId}
               rounds={rounds}
-              inRound={(r) =>
-                !myTeam || isManager ? null : r.number === 1 ? true : Boolean(r.shortlisted_team_ids?.includes(myTeam.id))
-              }
+              inRound={takesPart}
             />
           </div>
         )}
@@ -900,10 +942,14 @@ export default function HackathonDetail() {
               <p className="text-xs text-slate-400 mt-2">
                 {hackathon.problem_statements_hidden
                   ? 'Revealed when the hackathon starts.'
+                  : statements.length === 0 && tracks.length && participantTeam && participantTeam.track_id == null
+                  ? "Pick your team's track above to see its problem statements."
                   : statements.length === 0
                   ? 'Nothing published yet.'
                   : myTeam
-                    ? hackathon.one_statement_per_team
+                    ? tracks.length
+                      ? `Your track's statements. Pick ONE and submit for it${hackathon.one_statement_per_team ? ': your first submission in a round fixes your choice for that round' : ''}.`
+                      : hackathon.one_statement_per_team
                       ? 'Pick ONE statement for your team and submit for it. Your first submission fixes your track.'
                       : 'Pick a statement and submit your project for it.'
                     : `${statements.length} challenge${statements.length === 1 ? '' : 's'} to choose from.`}
@@ -946,18 +992,22 @@ export default function HackathonDetail() {
                   editable={unlocked && canManageStatements}
                   submission={mySubmissions.find((s) => s.problem_statement_id === ps.id)}
                   submitHref={
-                    myTeam && can('submit_project') ? `/hackathons/${hackathonId}/submit/${myTeam.id}/${ps.id}` : undefined
+                    myTeam && can('submit_project')
+                      ? `/hackathons/${hackathonId}/submit/${myTeam.id}/${ps.id}${ps.round_number && ps.round_number > 1 ? `?round=${ps.round_number}` : ''}`
+                      : undefined
                   }
+                  tracks={tracks}
+                  rounds={rounds}
                   submitBlocked={
                     !myTeam
                       ? undefined
-                      : roundOneIsGame
+                      : roundOneIsGame && !(ps.round_number && ps.round_number > 1)
                         ? 'Round 1 is a game round'
                       : notStarted && !isManager
                         ? 'Opens when the hackathon starts'
-                        : submissionsClosed
+                        : submissionsClosed && !(ps.round_number && ps.round_number > 1)
                           ? 'Submissions closed'
-                        : chosenTrack !== undefined && chosenTrack !== ps.id
+                        : chosenTrack !== undefined && chosenTrack !== ps.id && !ps.round_number
                           ? 'Your team chose another statement'
                           : undefined
                   }
@@ -999,6 +1049,13 @@ export default function HackathonDetail() {
                     placeholder="What should teams build? Include goals, constraints, and how it will be judged."
                   />
                 </div>
+                <StatementPlacement
+                  tracks={tracks}
+                  rounds={rounds}
+                  trackId={psPlacement.trackId}
+                  roundNumber={psPlacement.roundNumber}
+                  onChange={setPsPlacement}
+                />
                 <div>
                   <label className="block text-xs pixel-caps text-slate-300 mb-2">Brief / attachment (optional)</label>
                   <input ref={fileRef} type="file" onChange={(e) => setPsFile(e.target.files?.[0] || null)} className={FILE_INPUT_CLASS} />

@@ -4,7 +4,7 @@ import { authApi } from '../api/auth';
 import { gamesApi } from '../api/games';
 import { roundsApi } from '../api/rounds';
 import { useAuth } from '../hooks/useAuth';
-import { GameProgress, GameRoundScores, GameStatus, HackathonRound } from '../types';
+import { GameProgress, GameRoundScores, GameStatus, HackathonRound, Track } from '../types';
 import { formatError } from '../utils/formatError';
 import { formatDateTime } from '../utils/hackathon';
 import Countdown from './Countdown';
@@ -313,11 +313,16 @@ export function GameRoundCards({
   hackathonId,
   rounds,
   inRound,
+  trackId,
+  tracks = [],
 }: {
   hackathonId: number;
   rounds: HackathonRound[];
   /** Whether the viewer's team takes part in this round (null = not in a team / signed out / organiser). */
   inRound: (round: HackathonRound) => boolean | null;
+  /** Tracks: the viewer's team's track (null = not picked yet); undefined = not in a team, shows every game. */
+  trackId?: number | null;
+  tracks?: Track[];
 }) {
   const { user } = useAuth();
   const [linking, setLinking] = useState(false);
@@ -360,9 +365,18 @@ export function GameRoundCards({
 
   return (
     <div className="space-y-4">
-      {gameRounds.map((round) => {
-        const taking = inRound(round);
-        const live = round.game_status === 'live';
+      {gameRounds.map((full) => {
+        const taking = inRound(full);
+        const live = full.game_status === 'live';
+        // A team sees the common games and its own track's games; without a track, the track games stay locked.
+        const trackOf = (g: { track_id?: number | null }) => tracks.find((t) => t.id === g.track_id)?.name;
+        // Without a track (trackId null) only the common games are playable; the track games show as locked chips.
+        const round = {
+          ...full,
+          games: (full.games ?? []).filter((g) => g.track_id == null || trackId === undefined || g.track_id === trackId),
+        };
+        const lockedGames = trackId === null ? (full.games ?? []).filter((g) => g.track_id != null) : [];
+        const locked = (g: { track_id?: number | null }) => g.track_id != null && trackId === null;
         return (
           <section key={round.number} id={`round-${round.number}`} className="glass-panel p-5 sm:p-6 border border-neon-purple/30 scroll-mt-24">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
@@ -398,8 +412,12 @@ export function GameRoundCards({
                   </div>
                 )}
                 <div className="flex flex-wrap gap-2 mt-4">
-                  {(round.games ?? []).map((g) =>
-                    !g.available ? (
+                  {[...(round.games ?? []), ...lockedGames].map((g) =>
+                    locked(g) ? (
+                      <span key={g.slug} className="px-3 py-1.5 text-xs text-slate-500 border border-white/10 rounded" title="Pick your team's track to play its track game">
+                        {g.name} · {trackOf(g)} track
+                      </span>
+                    ) : !g.available ? (
                       <span key={g.slug} className="px-3 py-1.5 text-xs text-slate-500 border border-white/10 rounded">
                         {g.name} · coming soon
                       </span>
@@ -420,6 +438,7 @@ export function GameRoundCards({
                     ) : (
                       <span key={g.slug} className="px-3 py-1.5 text-xs text-slate-300 border border-white/15 rounded">
                         {g.name}
+                        {g.track_id != null && trackId === undefined ? ` · ${trackOf(g)} track` : ''}
                       </span>
                     ),
                   )}
@@ -437,6 +456,11 @@ export function GameRoundCards({
                           ? 'Join a team to play for this hackathon.'
                           : 'Play before the round closes. Results appear on the leaderboard once the organisers publish them.'}
                 </p>
+                {user && taking && lockedGames.length > 0 && (
+                  <p className="text-xs text-neon-yellow mt-3">
+                    Pick your team's track (above) to unlock your track game. Until then it counts as 0 in your round score.
+                  </p>
+                )}
                 {user && taking && <TeamProgress hackathonId={hackathonId} round={round} />}
                 {round.results_published && (
                   <Link to={`/hackathons/${hackathonId}/leaderboard`} className="inline-block mt-3 text-xs text-neon-cyan hover:text-white">

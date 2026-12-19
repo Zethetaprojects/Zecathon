@@ -1,19 +1,27 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { leaderboardApi } from '../api/leaderboard';
-import { HackathonRound, LeaderboardEntry } from '../types';
+import { HackathonRound, LeaderboardEntry, Track } from '../types';
 import { roundsApi } from '../api/rounds';
 import RoundTabs from '../components/RoundTabs';
 import { formatError } from '../utils/formatError';
 import PageLayout from '../components/PageLayout';
 import LoadingScreen from '../components/LoadingScreen';
 import LeaderboardTable from '../components/LeaderboardTable';
+import { TrackFilter } from '../components/Tracks';
+import { tracksApi } from '../api/tracks';
 import { scoringSentence } from '../components/GameScoring';
 
 
 export default function PublicLeaderboard() {
   const { id } = useParams<{ id: string }>();
   const hackathonId = Number(id);
+  // Tracks: an overall ranking plus one per track.
+  const [tracks, setTracks] = useState<Track[]>([]);
+  const [trackId, setTrackId] = useState<number | null>(null);
+  useEffect(() => {
+    tracksApi.list(hackathonId).then((r) => setTracks(r.data)).catch(() => setTracks([]));
+  }, [hackathonId]);
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -113,7 +121,10 @@ export default function PublicLeaderboard() {
               <p className="text-xs text-slate-500">The organisers will publish the scores once judging is complete.</p>
             </div>
           ) : (
-            <LeaderboardTable entries={entries} />
+            <>
+              <TrackFilter tracks={tracks} value={trackId} onChange={setTrackId} />
+              <LeaderboardTable entries={trackId == null ? entries : entries.filter((e) => e.track_id === trackId)} />
+            </>
           )}
         </div>
       </div>

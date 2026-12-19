@@ -79,7 +79,10 @@ export default function LeaderboardTable({ entries }: { entries: LeaderboardEntr
             {rows.map((entry, idx) => (
               <tr key={entry.submission_id ?? `team-${entry.team_id}`} className="border-b border-white/10 hover:bg-white/5 transition">
                 <td className="py-4 pr-4 font-pixel text-neon-cyan text-xs">#{idx + 1}</td>
-                <td className="py-4 pr-4 text-white font-semibold">{entry.team_name}</td>
+                <td className="py-4 pr-4 text-white font-semibold">
+                  {entry.team_name}
+                  {entry.track_name && <span className="block text-[11px] font-normal text-neon-purple">{entry.track_name}</span>}
+                </td>
                 {entry.kind === 'game' ? (
                   <td className="py-4 pr-4 text-slate-300 text-sm">
                     {entry.members_played} of {entry.member_count}

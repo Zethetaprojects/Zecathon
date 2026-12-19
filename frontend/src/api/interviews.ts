@@ -61,8 +61,13 @@ export interface InterviewState {
   sets: QuestionSet[];
   error?: string | null;
   can_edit: boolean;
-  problem_statements: { id: number; title: string; description: string }[];
+  problem_statements: { id: number; title: string; description: string; track_id?: number | null; round_number?: number | null }[];
   hackathon_name: string;
+  /** Tracks: the bank shown (a problem statement id; null = the round-wide bank). */
+  bank?: number | null;
+  banks?: { problem_statement_id: number | null; status: string; published: boolean }[];
+  /** How many of the round's teams submitted on each statement before this round. */
+  statement_teams?: Record<string, number>;
 }
 
 export interface Candidate {
@@ -97,6 +102,8 @@ export interface NewAssessment {
   include_general_question: boolean;
   time_limit_min: number;
   instructions?: string | null;
+  /** A bank for one problem statement's teams (tracks); null = round-wide. */
+  problem_statement_id?: number | null;
 }
 
 export type Stage = 'transcription' | 'scoring' | 'behaviour';
@@ -176,9 +183,11 @@ export interface Media {
 }
 
 const base = (h: number, n: number) => `/hackathons/${h}/rounds/${n}/interview`;
+/** ?ps=<id> picks one problem statement's bank (tracks); absent = the round-wide bank. */
+const bank = (ps?: number | null) => (ps != null ? { ps } : {});
 
 export const interviewsApi = {
-  state: (h: number, n: number) => api.get<InterviewState>(base(h, n)),
+  state: (h: number, n: number, ps?: number | null) => api.get<InterviewState>(base(h, n), { params: bank(ps) }),
   create: (h: number, n: number, data: NewAssessment) => api.post<Assessment>(base(h, n), data),
   addQuestion: (h: number, n: number, kit: string, data: QuestionEdit) =>
     api.post<{ question: Question }>(`${base(h, n)}/kits/${kit}/questions`, data),
@@ -195,19 +204,24 @@ export const interviewsApi = {
     api.post<{ questions: Question[]; previous: Question[] }>(`${base(h, n)}/kits/${kit}/regenerate`, { instruction: instruction || undefined }),
   kitSettings: (h: number, n: number, kit: string, data: { time_limit_min?: number; screenshot_interval_sec?: number; narration_enabled?: boolean }) =>
     api.patch(`${base(h, n)}/kits/${kit}/settings`, data),
-  publish: (h: number, n: number) => api.post<{ assessment: Assessment; sets: QuestionSet[] }>(`${base(h, n)}/publish`),
-  candidates: (h: number, n: number, sync = false) =>
-    api.get<{ assessment: Assessment | null; candidates: Candidate[] }>(`${base(h, n)}/candidates`, { params: sync ? { sync: true } : {} }),
-  invite: (h: number, n: number, userIds?: number[]) =>
-    api.post<{ created: number; errors: { user_id: number; name: string; error: string }[] }>(`${base(h, n)}/invite`, { user_ids: userIds ?? null }),
+  publish: (h: number, n: number, ps?: number | null) =>
+    api.post<{ assessment: Assessment; sets: QuestionSet[] }>(`${base(h, n)}/publish`, undefined, { params: bank(ps) }),
+  candidates: (h: number, n: number, sync = false, ps?: number | null) =>
+    api.get<{ assessment: Assessment | null; candidates: Candidate[] }>(`${base(h, n)}/candidates`, {
+      params: { ...(sync ? { sync: true } : {}), ...bank(ps) },
+    }),
+  invite: (h: number, n: number, userIds?: number[], ps?: number | null) =>
+    api.post<{ created: number; errors: { user_id: number; name: string; error: string }[] }>(
+      `${base(h, n)}/invite`, { user_ids: userIds ?? null }, { params: bank(ps) }),
   reissue: (h: number, n: number, id: number) => api.post<Candidate>(`${base(h, n)}/invites/${id}/reissue`),
   cancel: (h: number, n: number, id: number) => api.post<Candidate>(`${base(h, n)}/invites/${id}/cancel`),
   credits: (h: number, n: number) =>
     api.get<{ test_mode: boolean; balance?: number; prices?: Record<string, number> }>(`${base(h, n)}/credits`),
-  evaluate: (h: number, n: number, stages: Stage[], inviteIds?: number[]) =>
+  evaluate: (h: number, n: number, stages: Stage[], inviteIds?: number[], ps?: number | null) =>
     api.post<{ evaluation_id: string; queued: number; credits_charged: number; skipped: { name: string; reason: string }[] }>(
-      `${base(h, n)}/evaluate`, { stages, invite_ids: inviteIds ?? null }),
-  evaluation: (h: number, n: number) => api.get<EvaluationProgress | null>(`${base(h, n)}/evaluation`),
+      `${base(h, n)}/evaluate`, { stages, invite_ids: inviteIds ?? null }, { params: bank(ps) }),
+  evaluation: (h: number, n: number, ps?: number | null) =>
+    api.get<EvaluationProgress | null>(`${base(h, n)}/evaluation`, { params: bank(ps) }),
   result: (h: number, n: number, id: number) => api.get<ResultResponse>(`${base(h, n)}/invites/${id}/result`),
   media: (h: number, n: number, id: number) => api.get<Media>(`${base(h, n)}/invites/${id}/media`),
   me: (h: number, n: number) => api.get<MyInterview>(`${base(h, n)}/me`),

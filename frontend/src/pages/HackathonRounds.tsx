@@ -4,7 +4,8 @@ import { hackathonsApi } from '../api/hackathons';
 import { leaderboardApi } from '../api/leaderboard';
 import { roundsApi, RoundSettings } from '../api/rounds';
 import { gamesApi } from '../api/games';
-import { AttemptRule, Game, Hackathon, HackathonRound, LeaderboardEntry, RoundKind, Team } from '../types';
+import { AttemptRule, Game, Hackathon, HackathonRound, LeaderboardEntry, RoundKind, Team, Track } from '../types';
+import { TracksManager } from '../components/Tracks';
 import { formatError } from '../utils/formatError';
 import { formatDateTime, isPast, toDatetimeLocalValue } from '../utils/hackathon';
 import { useConfirm } from '../hooks/useConfirm';
@@ -24,6 +25,10 @@ interface Draft {
   gameSlugs: string[];
   opensAt: string;
   attemptRule: AttemptRule;
+  /** Tracks: empty = every track. */
+  trackIds: number[];
+  trackGames: Record<string, string[]>;
+  openTo: 'shortlist' | 'everyone';
 }
 
 const draftOf = (r: HackathonRound): Draft => ({
@@ -35,6 +40,9 @@ const draftOf = (r: HackathonRound): Draft => ({
   gameSlugs: r.game_slugs ?? [],
   opensAt: toDatetimeLocalValue(r.opens_at),
   attemptRule: r.attempt_rule ?? 'best',
+  trackIds: r.track_ids ?? [],
+  trackGames: r.track_games ?? {},
+  openTo: r.open_to ?? 'shortlist',
 });
 
 function interviewLabel(r: HackathonRound) {
@@ -68,6 +76,7 @@ export default function HackathonRounds() {
   const [boards, setBoards] = useState<Record<number, LeaderboardEntry[]>>({});
   const [topN, setTopN] = useState<Record<number, string>>({});
   const [perTrack, setPerTrack] = useState<Record<number, boolean>>({});
+  const [tracks, setHackathonTracks] = useState<Track[]>([]);
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -134,13 +143,17 @@ export default function HackathonRounds() {
   const saveSettings = (round: HackathonRound) =>
     run(`save-${round.number}`, async () => {
       const d = drafts[round.number];
-      if (d.kind === 'game' && d.gameSlugs.length === 0) throw new Error('Pick at least one game for a game round.');
+      const anyTrackGame = Object.values(d.trackGames).some((v) => v.length);
+      if (d.kind === 'game' && d.gameSlugs.length === 0 && !anyTrackGame) throw new Error('Pick at least one game for a game round.');
       const payload: RoundSettings = { name: d.name.trim() || null, judge_weight: d.judgeWeight, kind: d.kind };
+      if (tracks.length) payload.track_ids = d.trackIds.length ? d.trackIds : null;
+      if (round.number > 1) payload.open_to = d.openTo;
       if (round.number > 1 || d.kind !== 'submission') payload.instructions = d.instructions.trim() || null;
       if (round.number > 1 || d.kind !== 'submission') payload.submission_deadline = d.deadline ? new Date(d.deadline).toISOString() : null;
       if (d.kind === 'interview') payload.opens_at = d.opensAt ? new Date(d.opensAt).toISOString() : null;
       if (d.kind === 'game') {
         payload.game_slugs = d.gameSlugs;
+        if (tracks.length) payload.track_games = d.trackGames;
         payload.attempt_rule = d.attemptRule;
         payload.opens_at = d.opensAt ? new Date(d.opensAt).toISOString() : null;
       }
@@ -185,7 +198,7 @@ export default function HackathonRounds() {
     const saved = round.shortlisted_team_ids ?? [];
     const pending = shortlists[round.number] ?? [];
     const unsaved = saved.length !== pending.length || pending.some((t) => !saved.includes(t));
-    if (published && unsaved) {
+    if (published && unsaved && round.open_to !== 'everyone') {
       setError('Save the shortlist before publishing the round.');
       return;
     }
@@ -195,7 +208,8 @@ export default function HackathonRounds() {
             title: `Publish ${round.name}?`,
             message: (
               <>
-                The {saved.length} shortlisted team{saved.length === 1 ? '' : 's'} will see that they advanced and can {round.kind === 'game' ? "play the round's games" : round.kind === 'interview' ? 'take the AI interview' : 'submit'}
+                {round.open_to === 'everyone' ? 'Every team' : `The ${saved.length} shortlisted team${saved.length === 1 ? '' : 's'}`}
+                {round.track_ids ? ` (in ${round.track_ids.map((t) => tracks.find((x) => x.id === t)?.name).filter(Boolean).join(', ')})` : ''} will see that they advanced and can {round.kind === 'game' ? "play the round's games" : round.kind === 'interview' ? 'take the AI interview' : 'submit'}
                 {round.submission_deadline ? ` until ${formatDateTime(round.submission_deadline)}` : ''}. Everyone else sees that
                 they were not shortlisted, and the round's leaderboard becomes public.
               </>
@@ -259,9 +273,10 @@ export default function HackathonRounds() {
     const ranked = [...resultsByTeam(round.number - 1).values()].sort((a, b) => b.total_score - a.total_score);
     let picked: number[];
     if (perTrack[round.number]) {
+      // "Per track": the hackathon's tracks when it has some, else per problem statement.
       const byTrack = new Map<number, LeaderboardEntry[]>();
       for (const e of ranked) {
-        const key = e.problem_statement_id ?? 0;
+        const key = (tracks.length ? e.track_id : e.problem_statement_id) ?? 0;
         (byTrack.get(key) ?? byTrack.set(key, []).get(key)!).push(e);
       }
       picked = [...byTrack.values()].flatMap((list) => list.slice(0, n).map((e) => e.team_id));
@@ -311,6 +326,8 @@ export default function HackathonRounds() {
           </p>
         </div>
 
+        <TracksManager hackathonId={hackathonId} trackDeadline={hackathon.track_deadline} onChanged={setHackathonTracks} />
+
         {error && <div className="mb-6 px-4 py-3 rounded bg-neon-pink/10 border border-neon-pink/30 text-neon-pink text-sm">{error}</div>}
         {notice && (
           <div className="mb-6 px-4 py-3 rounded bg-neon-cyan/10 border border-neon-cyan/30 text-neon-cyan text-sm" role="status">
@@ -357,6 +374,11 @@ export default function HackathonRounds() {
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
+                    {round.track_ids && (
+                      <span className="px-2.5 py-1 rounded text-[11px] border border-neon-purple/40 text-neon-purple">
+                        {round.track_ids.map((t) => tracks.find((x) => x.id === t)?.name).filter(Boolean).join(', ')} only
+                      </span>
+                    )}
                     {round.number === 1 ? (
                       <span className="px-2.5 py-1 rounded text-[11px] border border-neon-cyan/40 text-neon-cyan">Open to every team</span>
                     ) : round.published ? (
@@ -377,8 +399,8 @@ export default function HackathonRounds() {
                         <button
                           type="button"
                           onClick={() => setPublished(round, true)}
-                          disabled={busy[`publish-${round.number}`] || (round.shortlisted_team_ids?.length ?? 0) === 0}
-                          title={(round.shortlisted_team_ids?.length ?? 0) === 0 ? 'Save a shortlist first' : undefined}
+                          disabled={busy[`publish-${round.number}`] || (round.open_to !== 'everyone' && (round.shortlisted_team_ids?.length ?? 0) === 0)}
+                          title={round.open_to !== 'everyone' && (round.shortlisted_team_ids?.length ?? 0) === 0 ? 'Save a shortlist first' : undefined}
                           className="px-3 py-1.5 rounded neon-btn neon-btn-primary text-xs disabled:opacity-50"
                         >
                           Publish round
@@ -454,10 +476,59 @@ export default function HackathonRounds() {
                   </div>
                 </div>
 
+                {(tracks.length > 0 || round.number > 1) && (
+                  <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {tracks.length > 0 && (
+                      <div>
+                        <span className="block text-xs pixel-caps text-slate-300 mb-2">For which tracks</span>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            aria-pressed={d.trackIds.length === 0}
+                            onClick={() => setD({ trackIds: [] })}
+                            className={`px-3 py-1 rounded text-xs border ${d.trackIds.length === 0 ? 'border-neon-cyan text-neon-cyan bg-neon-cyan/10' : 'border-white/15 text-slate-400'}`}
+                          >
+                            Every track
+                          </button>
+                          {tracks.map((t) => {
+                            const on = d.trackIds.includes(t.id);
+                            return (
+                              <button
+                                key={t.id}
+                                type="button"
+                                aria-pressed={on}
+                                onClick={() => setD({ trackIds: on ? d.trackIds.filter((x) => x !== t.id) : [...d.trackIds, t.id] })}
+                                className={`px-3 py-1 rounded text-xs border ${on ? 'border-neon-cyan text-neon-cyan bg-neon-cyan/10' : 'border-white/15 text-slate-400'}`}
+                              >
+                                {t.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                    {round.number > 1 && (
+                      <div>
+                        <label className="block text-xs pixel-caps text-slate-300 mb-2">Who takes part</label>
+                        <select
+                          value={d.openTo}
+                          onChange={(e) => setD({ openTo: e.target.value as Draft['openTo'] })}
+                          className="w-full rounded px-4 py-3 neon-input neon-select"
+                        >
+                          <option value="shortlist">Only shortlisted teams (a cut)</option>
+                          <option value="everyone">Every team{tracks.length ? ' of these tracks' : ''} (no cut)</option>
+                        </select>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {d.kind === 'game' && (
                   <div className="mb-4 p-4 rounded-lg border border-neon-purple/30 bg-neon-purple/[0.04] space-y-4">
                     <div>
-                      <span className="block text-xs pixel-caps text-slate-300 mb-2">Games that count</span>
+                      <span className="block text-xs pixel-caps text-slate-300 mb-2">
+                        {tracks.length ? 'Common games (every track plays these)' : 'Games that count'}
+                      </span>
                       <div className="flex flex-wrap gap-2">
                         {games.map((g) => {
                           const on = d.gameSlugs.includes(g.slug);
@@ -476,6 +547,50 @@ export default function HackathonRounds() {
                         })}
                       </div>
                     </div>
+                    {tracks.length > 0 && (
+                      <div>
+                        <span className="block text-xs pixel-caps text-slate-300 mb-2">Track games (on top of the common games)</span>
+                        <div className="space-y-2">
+                          {tracks
+                            .filter((t) => d.trackIds.length === 0 || d.trackIds.includes(t.id))
+                            .map((t) => {
+                              const mine = d.trackGames[String(t.id)] ?? [];
+                              return (
+                                <div key={t.id} className="flex flex-wrap items-center gap-2">
+                                  <span className="w-full sm:w-40 text-xs text-white">{t.name}</span>
+                                  {games
+                                    .filter((g) => !d.gameSlugs.includes(g.slug))
+                                    .map((g) => {
+                                      const on = mine.includes(g.slug);
+                                      return (
+                                        <button
+                                          key={g.slug}
+                                          type="button"
+                                          aria-pressed={on}
+                                          onClick={() =>
+                                            setD({
+                                              trackGames: {
+                                                ...d.trackGames,
+                                                [String(t.id)]: on ? mine.filter((x) => x !== g.slug) : [...mine, g.slug],
+                                              },
+                                            })
+                                          }
+                                          className={`px-2 py-0.5 rounded text-[11px] border ${on ? 'border-neon-purple text-neon-purple bg-neon-purple/10' : 'border-white/10 text-slate-500'}`}
+                                        >
+                                          {g.name}
+                                        </button>
+                                      );
+                                    })}
+                                </div>
+                              );
+                            })}
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-2">
+                          A team's score is the average over the common games and its track's games. A team without a track scores 0
+                          for the track game until it picks one.
+                        </p>
+                      </div>
+                    )}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-xs pixel-caps text-slate-300 mb-2">Count attempts from (optional)</label>
@@ -627,7 +742,13 @@ export default function HackathonRounds() {
                   </div>
                 )}
 
-                {round.number > 1 && (
+                {round.number > 1 && round.open_to === 'everyone' && (
+                  <p className="mt-6 pt-5 border-t border-white/10 text-xs text-slate-400">
+                    No shortlist: every team{round.track_ids ? ' in this round\'s tracks' : ''} takes part once you publish the round.
+                  </p>
+                )}
+
+                {round.number > 1 && round.open_to !== 'everyone' && (
                   <div className="mt-6 pt-5 border-t border-white/10">
                     <div className="flex flex-wrap items-end justify-between gap-3 mb-3">
                       <div>

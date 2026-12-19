@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   Assessment, Candidate, EvaluationProgress, InterviewState, interviewsApi, NewAssessment, Question, QuestionSet, RubricLine, Stage,
 } from '../api/interviews';
@@ -26,14 +26,17 @@ export default function InterviewRound() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [tab, setTab] = useState<'questions' | 'candidates' | 'results'>('questions');
+  // Tracks: ?ps=<id> shows that problem statement's question bank; none = the round-wide bank.
+  const [params, setParams] = useSearchParams();
+  const ps = params.get('ps') ? Number(params.get('ps')) : null;
 
   const load = useCallback(
     () =>
       interviewsApi
-        .state(h, n)
+        .state(h, n, ps)
         .then((r) => setState(r.data))
         .catch((err) => setError(formatError(err, 'Could not load the interview'))),
-    [h, n],
+    [h, n, ps],
   );
   useEffect(() => {
     load();
@@ -98,8 +101,11 @@ export default function InterviewRound() {
         )}
         {state?.error && <Banner tone="error">{state.error}</Banner>}
 
+        {state && <BankPicker state={state} value={ps} onChange={(v) => setParams(v == null ? {} : { ps: String(v) })} />}
+
         {state && showForm && (
           <NewAssessmentForm
+            key={ps ?? 'round'}
             h={h}
             n={n}
             state={state}
@@ -154,6 +160,45 @@ export default function InterviewRound() {
   );
 }
 
+/** Tracks: one question bank per problem statement (teams get the bank of the statement they
+ * submitted on), plus a round-wide bank for everyone else. Shown when the hackathon has statements. */
+function BankPicker({ state, value, onChange }: { state: InterviewState; value: number | null; onChange: (v: number | null) => void }) {
+  const banks = new Map((state.banks ?? []).map((b) => [b.problem_statement_id, b]));
+  const counts = state.statement_teams ?? {};
+  const statements = state.problem_statements.filter((p) => counts[String(p.id)] || banks.has(p.id));
+  if (!statements.length && !(state.banks ?? []).some((b) => b.problem_statement_id != null)) return null;
+  const label = (id: number | null) => {
+    const b = banks.get(id);
+    return b ? (b.published ? 'published' : b.status === 'generating' ? 'drafting' : 'in review') : 'no questions yet';
+  };
+  const tab = (id: number | null, title: string, teams?: number) => (
+    <button
+      key={id ?? 'round'}
+      type="button"
+      onClick={() => onChange(id)}
+      className={`px-3 py-2 rounded-lg text-left text-xs border ${value === id ? 'border-neon-cyan text-neon-cyan bg-neon-cyan/10' : 'border-white/15 text-slate-300'}`}
+    >
+      <span className="block font-semibold">{title}</span>
+      <span className="block text-[10px] text-slate-400">
+        {teams != null ? `${teams} team${teams === 1 ? '' : 's'} · ` : ''}
+        {label(id)}
+      </span>
+    </button>
+  );
+  return (
+    <div className="glass-panel p-4 mb-6">
+      <p className="text-xs text-slate-400 mb-3">
+        Question banks: each member gets the bank of the problem statement their team submitted on; teams whose statement has no
+        bank get the round-wide one.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {tab(null, 'Round-wide')}
+        {statements.map((p) => tab(p.id, p.title, counts[String(p.id)] ?? 0))}
+      </div>
+    </div>
+  );
+}
+
 function Banner({ tone, children, onClose }: { tone: 'error' | 'ok'; children: React.ReactNode; onClose?: () => void }) {
   const cls = tone === 'error' ? 'bg-neon-pink/10 border-neon-pink/30 text-neon-pink' : 'bg-neon-cyan/10 border-neon-cyan/30 text-neon-cyan';
   return (
@@ -173,7 +218,7 @@ function Banner({ tone, children, onClose }: { tone: 'error' | 'ok'; children: R
 function NewAssessmentForm({
   h, n, state, failed, onCreated, onError,
 }: { h: number; n: number; state: InterviewState; failed: Assessment | null; onCreated: () => void; onError: (m: string) => void }) {
-  const first = state.problem_statements[0];
+  const first = state.problem_statements.find((p) => p.id === state.bank) ?? state.problem_statements[0];
   const [form, setForm] = useState<NewAssessment>({
     title: failed?.title ?? first?.title ?? `${state.hackathon_name} interview`,
     problem_statement: first ? `${first.title}\n\n${first.description}`.trim() : '',
@@ -195,6 +240,7 @@ function NewAssessmentForm({
     try {
       await interviewsApi.create(h, n, {
         ...form,
+        problem_statement_id: state.bank ?? null,
         problem_statement: form.problem_statement.trim(),
         instructions: form.instructions?.trim() || null,
       });
@@ -344,7 +390,7 @@ function QuestionsTab({
     setBusy(true);
     setPublishErrors([]);
     try {
-      await interviewsApi.publish(h, n);
+      await interviewsApi.publish(h, n, state.bank);
       flash('Published. Candidates can now start their interviews while the round is open.');
       await reload();
     } catch (err: any) {
@@ -781,7 +827,7 @@ function CandidatesTab({
   const load = useCallback(
     (sync = false) =>
       interviewsApi
-        .candidates(h, n, sync)
+        .candidates(h, n, sync, state.bank)
         .then((r) => setPeople(r.data.candidates))
         .catch((err) => onError(formatError(err, 'Could not load the candidates'))),
     [h, n, onError],
@@ -812,7 +858,7 @@ function CandidatesTab({
   const inviteAll = async () => {
     setBusy(true);
     try {
-      const { data } = await interviewsApi.invite(h, n);
+      const { data } = await interviewsApi.invite(h, n, undefined, state.bank);
       flash(`${data.created} link${data.created === 1 ? '' : 's'} made.${data.errors.length ? ` ${data.errors.length} failed: ${data.errors.map((e) => `${e.name} (${e.error})`).join(', ')}` : ''}`);
       await load();
     } catch (err) {
@@ -991,7 +1037,7 @@ function ResultsTab({ h, n, state, assessment, onError }: { h: number; n: number
 
   const load = useCallback(async () => {
     try {
-      const [c, p] = await Promise.all([interviewsApi.candidates(h, n, true), interviewsApi.evaluation(h, n)]);
+      const [c, p] = await Promise.all([interviewsApi.candidates(h, n, true, state.bank), interviewsApi.evaluation(h, n, state.bank)]);
       setPeople(c.data.candidates);
       setProgress(p.data);
     } catch (err) {
@@ -1034,7 +1080,7 @@ function ResultsTab({ h, n, state, assessment, onError }: { h: number; n: number
     setBusy(true);
     setOutcome('');
     try {
-      const { data } = await interviewsApi.evaluate(h, n, list, selected.size ? [...selected] : undefined);
+      const { data } = await interviewsApi.evaluate(h, n, list, selected.size ? [...selected] : undefined, state.bank);
       const skipped = data.skipped.length ? ` Skipped: ${data.skipped.map((s) => `${s.name} (${SKIP_REASON[s.reason] ?? s.reason})`).join(', ')}.` : '';
       setOutcome(`${data.queued} interview${data.queued === 1 ? '' : 's'} queued, ${data.credits_charged} credit${data.credits_charged === 1 ? '' : 's'} charged.${skipped}`);
       setSelected(new Set());
