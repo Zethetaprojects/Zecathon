@@ -58,6 +58,23 @@ export default function Hackathons() {
   const confirm = useConfirm();
   const canCreate = can('create_hackathon');
   const canDelete = isManagerRole(user?.role) && can('delete_hackathon');
+  const canPin = user?.role === 'superadmin' || user?.role === 'admin';
+  const [pinning, setPinning] = useState<number | null>(null);
+
+  // Pinned first (latest pin first, as the server sends them), the rest keep their order.
+  const togglePin = async (h: Hackathon) => {
+    setPinning(h.id);
+    setError('');
+    try {
+      await hackathonsApi.pin(h.id, !h.pinned);
+      const { data } = await hackathonsApi.list();
+      setHackathons(data);
+    } catch (err: any) {
+      setError(formatError(err, 'Could not change the pin'));
+    } finally {
+      setPinning(null);
+    }
+  };
 
   useEffect(() => {
     hackathonsApi
@@ -164,6 +181,13 @@ export default function Hackathons() {
                         </svg>
                       </div>
                     )}
+                    {h.pinned && (
+                      <div className="absolute top-3 left-3">
+                        <span className="px-2 py-1 rounded text-[10px] border uppercase tracking-wider bg-neon-yellow/10 text-neon-yellow border-neon-yellow/40">
+                          Pinned
+                        </span>
+                      </div>
+                    )}
                     <div className="absolute top-3 right-3">
                       <span className={`px-2 py-1 rounded text-[10px] border uppercase tracking-wider ${statusStyles[status.status]}`}>
                         {status.label}
@@ -204,6 +228,20 @@ export default function Hackathons() {
                         )}
                       </div>
                       <div className="flex items-center gap-3">
+                        {canPin && (
+                          <button
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              togglePin(h);
+                            }}
+                            disabled={pinning === h.id}
+                            title={h.pinned ? 'Unpin from the top of the list' : 'Pin to the top of the hackathon lists (here and on the home page)'}
+                            className="text-neon-yellow hover:text-white transition disabled:opacity-50"
+                          >
+                            {h.pinned ? 'Unpin' : 'Pin to top'}
+                          </button>
+                        )}
                         {canDelete && (
                           <button
                             onClick={(e) => {

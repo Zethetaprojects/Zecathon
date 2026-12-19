@@ -209,6 +209,8 @@ class Hackathon(Base):
     game_window_end = Column(DateTime, nullable=True)
     # Tracks: after this moment (UTC) teams can no longer pick or change their track themselves.
     track_deadline = Column(DateTime, nullable=True)
+    # Pinned to the top of the hackathon lists (staff); the latest pin comes first. NULL = not pinned.
+    pinned_at = Column(DateTime, nullable=True)
     created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
     created_at = Column(DateTime, default=dt.datetime.utcnow)
     updated_at = Column(DateTime, nullable=True, default=dt.datetime.utcnow, onupdate=dt.datetime.utcnow)

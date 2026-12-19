@@ -160,3 +160,18 @@ def test_interview_bank_per_statement(db, auth_client, participant_client, secon
     assert [p["team_id"] for p in rest] == [t2]
     inv_people = auth_client.get(f"/api/hackathons/{hid}/rounds/2/interview/candidates?ps={inv_ps}").json()["candidates"]
     assert [p["team_id"] for p in inv_people] == [t2]
+
+
+def test_admins_pin_a_hackathon_to_the_top(db, auth_client, admin_client, participant_client):
+    first = auth_client.post("/api/hackathons", json={"name": "Older"}).json()["id"]
+    second = auth_client.post("/api/hackathons", json={"name": "Newer"}).json()["id"]
+    ids = lambda c, path="/api/hackathons": [h["id"] for h in c.get(path).json() if h["id"] in (first, second)]
+    assert ids(admin_client) == [second, first]
+    assert auth_client.put(f"/api/hackathons/{first}/pin", json={"pinned": True}).status_code == 403  # organisers can't
+    assert admin_client.put(f"/api/hackathons/{first}/pin", json={"pinned": True}).status_code == 200
+    assert ids(admin_client) == [first, second] and ids(participant_client) == [first, second]
+    listed = {h["id"]: h["pinned"] for h in participant_client.get("/api/hackathons/public").json()}
+    assert listed[first] is True and listed[second] is False
+    assert [i for i in ids(participant_client, "/api/hackathons/public")][0] == first
+    admin_client.put(f"/api/hackathons/{first}/pin", json={"pinned": False})
+    assert ids(admin_client) == [second, first]

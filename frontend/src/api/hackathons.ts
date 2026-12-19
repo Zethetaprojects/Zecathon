@@ -18,6 +18,8 @@ export const hackathonsApi = {
   update: (id: number, data: Partial<Omit<Hackathon, 'rubric'>> & { rubric?: Partial<Rubric> | null }) =>
     api.put<Hackathon>(`/hackathons/${id}`, data),
   delete: (id: number) => api.delete(`/hackathons/${id}`),
+  /** Staff: pin to (or unpin from) the top of the hackathon lists. */
+  pin: (id: number, pinned: boolean) => api.put<{ id: number; pinned: boolean }>(`/hackathons/${id}/pin`, { pinned }),
   uploadBanner: (id: number, data: FormData) =>
     api.post<Hackathon>(`/hackathons/${id}/banner`, data, {
       headers: { 'Content-Type': 'multipart/form-data' },

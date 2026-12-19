@@ -86,6 +86,8 @@ export interface Hackathon {
   tracks?: Track[];
   /** After this (UTC) teams can no longer pick or change their track themselves. */
   track_deadline?: string | null;
+  /** Pinned to the top of the hackathon lists by Zeckathon staff. */
+  pinned?: boolean;
 }
 
 export interface Track {

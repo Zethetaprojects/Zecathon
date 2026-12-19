@@ -6,7 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File,
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.auth import get_current_active_user, require_permission
+from pydantic import BaseModel
+
+from app.auth import get_current_active_user, is_platform_admin, require_permission
 from app.database import get_db
 from app.models import Hackathon, ProblemStatement, Team, TeamMember, User, UserRole
 from app.routers.common import (
@@ -112,15 +114,40 @@ def list_hackathons(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    hacks = db.query(Hackathon).order_by(Hackathon.created_at.desc()).all()
+    hacks = _pinned_first(db.query(Hackathon).order_by(Hackathon.created_at.desc()).all())
     # Organizers only see hackathons they created; admins and participants see everything.
     if current_user.role == UserRole.organizer:
         hacks = [h for h in hacks if h.created_by == current_user.id]
     result = []
     for h in hacks:
         counts = _hackathon_counts(db, h)
-        result.append(HackathonOut.model_validate(h).model_copy(update=counts))
+        result.append(HackathonOut.model_validate(h).model_copy(update={**counts, "pinned": h.pinned_at is not None}))
     return result
+
+
+def _pinned_first(hacks: list) -> list:
+    """Pinned hackathons first (latest pin first), the rest in their existing order."""
+    pinned = sorted((h for h in hacks if h.pinned_at), key=lambda h: h.pinned_at, reverse=True)
+    return pinned + [h for h in hacks if not h.pinned_at]
+
+
+class PinIn(BaseModel):
+    pinned: bool
+
+
+@router.put("/{hackathon_id}/pin")
+def pin_hackathon(hackathon_id: int, payload: PinIn, db: Session = Depends(get_db),
+                  current_user: User = Depends(get_current_active_user)):
+    """Pin a hackathon to the top of the lists, or unpin it (Zeckathon staff only)."""
+    if not is_platform_admin(current_user):
+        raise HTTPException(status_code=403, detail="Only Zeckathon admins can pin hackathons")
+    hackathon = db.query(Hackathon).filter(Hackathon.id == hackathon_id).first()
+    if not hackathon:
+        raise HTTPException(status_code=404, detail="Hackathon not found")
+    hackathon.pinned_at = datetime.utcnow() if payload.pinned else None
+    db.commit()
+    logger.info("Hackathon id=%s %s by user id=%s", hackathon_id, "pinned" if payload.pinned else "unpinned", current_user.id)
+    return {"id": hackathon.id, "pinned": payload.pinned}
 
 
 @router.post("", response_model=HackathonOut, status_code=status.HTTP_201_CREATED)
@@ -164,6 +191,7 @@ def list_public_hackathons(db: Session = Depends(get_db)):
         .order_by(Hackathon.start_date.asc().nulls_last())
         .all()
     )
+    hacks = _pinned_first(hacks)
     result = []
     for h in hacks:
         counts = _hackathon_counts(db, h)
@@ -181,6 +209,7 @@ def list_public_hackathons(db: Session = Depends(get_db)):
                 partner_slug=h.partner_slug,
                 partner_number=h.partner_number,
                 partner_logo_path=h.partner_logo_path,
+                pinned=h.pinned_at is not None,
                 **counts,
             )
         )

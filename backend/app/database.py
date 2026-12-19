@@ -56,6 +56,7 @@ MIGRATION_SPECS = {
         ("game_window_end", "TIMESTAMP"),
         ("updated_at", "TIMESTAMP"),
         ("track_deadline", "TIMESTAMP"),
+        ("pinned_at", "TIMESTAMP"),
     ],
     "users": [
         ("zetheta_issuer", "VARCHAR"),

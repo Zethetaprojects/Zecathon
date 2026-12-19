@@ -301,6 +301,7 @@ class HackathonOut(HackathonBase):
     game_window_start: Optional[datetime] = None
     game_window_end: Optional[datetime] = None
     track_deadline: Optional[datetime] = None
+    pinned: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -719,6 +720,7 @@ class HackathonPublicOut(BaseModel):
     partner_logo_path: Optional[str] = None
     problem_statement_count: int = 0
     team_count: int = 0
+    pinned: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 
