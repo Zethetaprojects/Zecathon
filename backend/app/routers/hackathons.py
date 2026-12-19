@@ -24,11 +24,13 @@ from app.schemas import (
     HackathonPublicOut,
     HackathonPublicStats,
     PublicProblemStatement,
+    TrackOut,
     slugify,
     HackathonUpdate,
     ProblemStatementOut,
 )
 from app.services.file_storage import save_upload
+from app.services.tracks import round_open_check, statement_placement, visible_statements
 from app.routers.common import parse_rubric_form
 
 router = APIRouter()
@@ -75,6 +77,7 @@ def _set_partner(db: Session, hackathon: Hackathon, name: str | None, slug: str 
 def _public_detail(db: Session, hackathon: Hackathon) -> HackathonPublicDetail:
     started = not hackathon_not_started(hackathon)
     counts = _hackathon_counts(db, hackathon)
+    round_open = round_open_check(db, hackathon)
     return HackathonPublicDetail(
         **{
             field: getattr(hackathon, field)
@@ -82,12 +85,15 @@ def _public_detail(db: Session, hackathon: Hackathon) -> HackathonPublicDetail:
                 "id", "name", "description", "start_date", "end_date", "duration_hours", "banner_path",
                 "submission_deadline", "partner_name", "partner_slug", "partner_number", "partner_logo_path",
                 "partner_website", "submission_guidelines", "one_statement_per_team", "max_team_members",
-                "game_scores_enabled", "game_slugs", "game_window_start", "game_window_end",
+                "game_scores_enabled", "game_slugs", "game_window_start", "game_window_end", "track_deadline",
             )
         },
         **counts,
-        problem_statements=[PublicProblemStatement.model_validate(ps) for ps in hackathon.problem_statements] if started else [],
+        # Track statements are listed publicly (anyone may read them); round statements only once their round opens.
+        problem_statements=[PublicProblemStatement.model_validate(ps) for ps in hackathon.problem_statements
+                            if ps.round_number is None or round_open(ps.round_number)] if started else [],
         problem_statements_hidden=not started and bool(hackathon.problem_statements),
+        tracks=[TrackOut.model_validate(t) for t in hackathon.tracks],
     )
 
 
@@ -253,6 +259,11 @@ def get_hackathon(
     if not can_see_problem_statements(current_user, hackathon):
         # The count stays visible ("4 problem statements unlock at the start").
         update.update(problem_statements=[], problem_statements_hidden=bool(hackathon.problem_statements))
+    elif not (can_manage_hackathon(current_user, hackathon) or current_user.role == UserRole.judge):
+        # Tracks: a participant sees the statements of their team's track whose round has opened.
+        team = next((t for t in hackathon.teams if any(m.user_id == current_user.id for m in t.members)), None)
+        shown = {s.id for s in visible_statements(db, hackathon, hackathon.problem_statements, team)}
+        update["problem_statements"] = [p for p in detail.problem_statements if p.id in shown]
     return detail.model_copy(update=update)
 
 
@@ -367,6 +378,8 @@ async def create_problem_statement(
     description: str = Form(None),
     file: UploadFile = File(None),
     rubric: str = Form(None),
+    track_id: str = Form(None),
+    round_number: str = Form(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("manage_problem_statements")),
 ):
@@ -378,6 +391,7 @@ async def create_problem_statement(
         raise HTTPException(status_code=403, detail="Only the hackathon organiser or an admin can add problem statements")
 
     statement_rubric = parse_rubric_form(rubric)
+    track, round_no = statement_placement(db, hackathon_id, track_id, round_number)
     file_path = None
     if file:
         file_path = await save_upload(file)
@@ -388,6 +402,8 @@ async def create_problem_statement(
         description=description,
         file_path=file_path,
         rubric=statement_rubric,
+        track_id=track,
+        round_number=round_no,
     )
     db.add(ps)
     db.commit()

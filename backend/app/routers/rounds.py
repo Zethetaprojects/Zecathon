@@ -15,11 +15,12 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.auth import get_current_active_user, is_platform_admin, require_permission
 from app.database import get_db
-from app.models import Game, Hackathon, HackathonRound, InterviewAssessment, InterviewInvite, JudgeScore, RoundShortlist, Submission, Team, TeamMember, User, UserRole
+from app.models import Game, Hackathon, HackathonRound, Track, InterviewAssessment, InterviewInvite, JudgeScore, RoundShortlist, Submission, Team, TeamMember, User, UserRole
 from app.routers.common import can_access_hackathon, can_manage_hackathon
 from app.schemas import EvaluationOut, JudgeScoreIn, JudgeScoreOut, ReviewIn, RoundOut, RoundUpdate, ShortlistUpdate
 from app.services.games import scoring_info
 from app.services.rounds import game_round_scores, game_status, game_window, get_round, last_round_number, round_name
+from app.services.tracks import all_round_slugs, open_to_everyone, round_track_ids, takes_part, team_slugs, track_games
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -59,20 +60,29 @@ def _round_out(db: Session, hackathon: Hackathon, number: int, row: HackathonRou
         published=True if number == 1 else bool(row and row.published),
         results_published=bool(row and row.results_published),
         submission_count=submission_count,
+        track_ids=round_track_ids(row),
+        open_to="everyone" if open_to_everyone(row) else "shortlist",
     )
     if row and row.is_game:
-        games = {g.slug: g for g in db.query(Game).filter(Game.slug.in_(row.game_slugs or []))}
+        games = {g.slug: g for g in db.query(Game).filter(Game.slug.in_(all_round_slugs(row)))}
         start, end = game_window(hackathon, number, row)
         out.kind = "game"
         out.game_slugs = [s for s in (row.game_slugs or []) if s in games]
-        out.games = [
-            {"slug": g.slug, "name": g.name, "skills": g.skills,
-             # launch: plays through a Zeckathon launch token (no ZeTheta needed for this game)
-             "launch": bool(g.launch_url and g.is_active),
-             "available": bool((g.play_url or g.launch_url) and g.is_active),
-             "scoring": scoring_info(g)}
-            for g in (games[s] for s in out.game_slugs)
-        ]
+        per_track = track_games(row)
+        out.track_games = {str(k): [s for s in v if s in games] for k, v in per_track.items()}
+
+        def game_out(g, track_id=None):
+            return {"slug": g.slug, "name": g.name, "skills": g.skills,
+                    # launch: plays through a Zeckathon launch token (no ZeTheta needed for this game)
+                    "launch": bool(g.launch_url and g.is_active),
+                    "available": bool((g.play_url or g.launch_url) and g.is_active),
+                    "scoring": scoring_info(g),
+                    # None = a common game every team plays; else only that track's teams.
+                    "track_id": track_id}
+
+        out.games = [game_out(games[s]) for s in out.game_slugs]
+        for track_id, slugs in per_track.items():
+            out.games += [game_out(games[s], track_id) for s in slugs if s in games and s not in out.game_slugs]
         out.opens_at = row.opens_at
         out.attempt_rule = row.attempt_rule or "best"
         out.window_start, out.window_end = start, end
@@ -155,6 +165,18 @@ def _apply_game_settings(db: Session, row: HackathonRound, payload: RoundUpdate,
     fields = payload.model_fields_set
     kind = payload.kind if ("kind" in fields and payload.kind) else (row.kind or "submission")
     slugs = payload.game_slugs if ("game_slugs" in fields and payload.game_slugs is not None) else (row.game_slugs or [])
+    per_track = payload.track_games if ("track_games" in fields and payload.track_games is not None) else (row.track_games or {})
+    per_track = {str(k): list(dict.fromkeys(v or [])) for k, v in per_track.items() if v}
+    track_ids = (payload.track_ids or None) if "track_ids" in fields else row.track_ids
+    open_to = payload.open_to if ("open_to" in fields and payload.open_to) else (row.open_to or "shortlist")
+    hackathon_tracks = {t.id for t in db.query(Track.id).filter(Track.hackathon_id == row.hackathon_id)}
+    if track_ids:
+        track_ids = sorted({int(i) for i in track_ids})
+        if set(track_ids) - hackathon_tracks:
+            raise HTTPException(status_code=400, detail="Some of those tracks are not in this hackathon")
+    bad = [k for k in per_track if not k.isdigit() or int(k) not in hackathon_tracks]
+    if bad:
+        raise HTTPException(status_code=400, detail="Track games refer to tracks that are not in this hackathon")
     opens_at = payload.opens_at if "opens_at" in fields else row.opens_at
     rule = payload.attempt_rule if ("attempt_rule" in fields and payload.attempt_rule) else (row.attempt_rule or "best")
     closes_at = deadline if deadline is not None else row.submission_deadline
@@ -165,17 +187,21 @@ def _apply_game_settings(db: Session, row: HackathonRound, payload: RoundUpdate,
         raise HTTPException(status_code=400, detail=f"Teams have already submitted to this round, so it cannot become {label}")
     if current == "interview" and kind != "interview" and row.id and _interviews_taken(db, row):
         raise HTTPException(status_code=400, detail="People already have interviews in this round, so its type can't change")
-    if "game_slugs" in fields and payload.game_slugs:
+    wanted = list(payload.game_slugs or []) if "game_slugs" in fields else []
+    if "track_games" in fields:
+        wanted += [s for v in per_track.values() for s in v]
+    if wanted:
         known = {slug for (slug,) in db.query(Game.slug)}
-        unknown = [s for s in payload.game_slugs if s not in known]
+        unknown = sorted({s for s in wanted if s not in known})
         if unknown:
             raise HTTPException(status_code=400, detail=f"Unknown games: {', '.join(unknown)}")
-    if kind == "game" and not slugs:
+    if kind == "game" and not slugs and not per_track:
         raise HTTPException(status_code=400, detail="Pick at least one game for a game round")
     if kind in ("game", "interview") and opens_at and closes_at and opens_at >= closes_at:
         raise HTTPException(status_code=400, detail="The round must close after it opens")
 
     row.kind, row.game_slugs, row.opens_at, row.attempt_rule = kind, slugs, opens_at, rule
+    row.track_games, row.track_ids, row.open_to = per_track or None, track_ids or None, open_to
 
 
 @router.post("/{hackathon_id}/rounds", response_model=RoundOut, status_code=status.HTTP_201_CREATED)
@@ -246,7 +272,7 @@ def update_round(
                     "published" if payload.results_published else "hidden", current_user.id)
     if number > 1:
         if "published" in fields and payload.published is not None:
-            if payload.published and not row.shortlist:
+            if payload.published and not row.shortlist and not open_to_everyone(row):
                 raise HTTPException(status_code=400, detail="Shortlist at least one team before publishing this round")
             row.published = payload.published
             if row.published and not row.published_at:
@@ -360,7 +386,9 @@ def my_round_status(
         "team_id": team.id,
         "rounds": [
             {"number": r.number, "name": round_name(r.number, r), "kind": r.kind or "submission",
-             "shortlisted": any(s.team_id == team.id for s in r.shortlist)}
+             # Whether the team takes part (shortlisted, or the round is open to every team of its tracks).
+             "shortlisted": takes_part(r.number, r, team),
+             "open_to": "everyone" if open_to_everyone(r) else "shortlist"}
             for r in rounds
         ],
     }
@@ -435,7 +463,7 @@ def my_game_progress(
     )
     if not team:
         raise HTTPException(status_code=404, detail="You are not in a team in this hackathon")
-    taking_part = number == 1 or any(s.team_id == team.id for s in row.shortlist)
+    taking_part = takes_part(number, row, team)
     start, end = game_window(hackathon, number, row)
     scores = {t["team_id"]: t for t in game_round_scores(db, hackathon, number, row)} if taking_part else {}
     mine = scores.get(team.id)
@@ -460,6 +488,9 @@ def my_game_progress(
         "window_end": _z(end),
         "results_published": published,
         "team_score": mine["score"] if (mine and published) else None,
+        "track_id": team.track_id,
+        # The games this team plays in the round (common games plus its track's).
+        "games": team_slugs(row, team.track_id),
         "members": members,
     }
 

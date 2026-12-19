@@ -21,12 +21,13 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.auth import get_current_active_user
 from app.database import get_db
-from app.models import (Hackathon, HackathonRound, InterviewAssessment, InterviewInvite, ProblemStatement, Team,
-                        TeamMember, User, UserRole, ZiosDelivery)
+from app.models import (Hackathon, HackathonRound, InterviewAssessment, InterviewInvite, ProblemStatement, Submission,
+                        Team, TeamMember, User, UserRole, ZiosDelivery)
 from app.routers.common import can_manage_hackathon
 from app.services import zios
 from app.services.game_launch import issuer, return_url
 from app.services.rounds import game_status, get_round, round_name, round_teams
+from app.services.tracks import takes_part
 
 router = APIRouter()
 webhook_router = APIRouter()
@@ -71,18 +72,57 @@ def _staff_round(db: Session, hackathon_id: int, number: int, user: User, write:
     return hackathon, row
 
 
-def _current(db: Session, hackathon_id: int, number: int) -> Optional[InterviewAssessment]:
-    return (db.query(InterviewAssessment)
-            .filter(InterviewAssessment.hackathon_id == hackathon_id, InterviewAssessment.round_number == number,
-                    InterviewAssessment.replaced.is_(False))
-            .order_by(InterviewAssessment.id.desc()).first())
+def _current(db: Session, hackathon_id: int, number: int, ps: Optional[int] = None) -> Optional[InterviewAssessment]:
+    """The round's live question bank: round-wide (ps None) or for one problem statement (tracks)."""
+    query = db.query(InterviewAssessment).filter(
+        InterviewAssessment.hackathon_id == hackathon_id, InterviewAssessment.round_number == number,
+        InterviewAssessment.replaced.is_(False))
+    query = query.filter(InterviewAssessment.problem_statement_id.is_(None) if ps is None
+                         else InterviewAssessment.problem_statement_id == ps)
+    return query.order_by(InterviewAssessment.id.desc()).first()
 
 
-def _need(db: Session, hackathon_id: int, number: int) -> InterviewAssessment:
-    a = _current(db, hackathon_id, number)
+def _need(db: Session, hackathon_id: int, number: int, ps: Optional[int] = None) -> InterviewAssessment:
+    a = _current(db, hackathon_id, number, ps)
     if not a:
         raise HTTPException(status_code=404, detail="Draft the interview questions first")
     return a
+
+
+def _banks(db: Session, hackathon_id: int, number: int) -> list:
+    """Every live bank of the round, newest first per statement."""
+    seen, out = set(), []
+    for a in (db.query(InterviewAssessment)
+              .filter(InterviewAssessment.hackathon_id == hackathon_id, InterviewAssessment.round_number == number,
+                      InterviewAssessment.replaced.is_(False))
+              .order_by(InterviewAssessment.id.desc())):
+        if a.problem_statement_id not in seen:
+            seen.add(a.problem_statement_id)
+            out.append(a)
+    return out
+
+
+def _team_statements(db: Session, hackathon_id: int, number: int) -> dict:
+    """{team id: problem statement id} of each team's latest submission before this round."""
+    out: dict = {}
+    for team_id, ps_id in (db.query(Submission.team_id, Submission.problem_statement_id)
+                           .join(Team, Submission.team_id == Team.id)
+                           .filter(Team.hackathon_id == hackathon_id, Submission.round_number < number)
+                           .order_by(Submission.round_number, Submission.created_at)):
+        out[team_id] = ps_id
+    return out
+
+
+def _bank_key(team_id: Optional[int], statements: dict, banked: set) -> Optional[int]:
+    """Which bank a team's members get: their statement's bank, else the round-wide one."""
+    ps = statements.get(team_id)
+    return ps if ps in banked else None
+
+
+def _bank_for(db: Session, hackathon_id: int, number: int, team: Optional[Team]) -> Optional[InterviewAssessment]:
+    banks = {a.problem_statement_id: a for a in _banks(db, hackathon_id, number)}
+    key = _bank_key(team.id if team else None, _team_statements(db, hackathon_id, number), set(banks) - {None})
+    return banks.get(key)
 
 
 def _assessment_out(a: Optional[InterviewAssessment]) -> Optional[dict]:
@@ -137,11 +177,17 @@ def _parse_time(value) -> Optional[dt.datetime]:
         return None
 
 
-def _participants(db: Session, hackathon: Hackathon, row: HackathonRound) -> list:
-    """(user, team) for everyone taking part in the round: every team member in round 1,
-    the shortlisted teams' members later."""
+def _participants(db: Session, hackathon: Hackathon, row: HackathonRound, bank: Optional[int] = None) -> list:
+    """(user, team) for everyone taking part in the round who gets the given bank (None =
+    the round-wide bank): every team member in round 1, the shortlisted teams' members later."""
+    statements = _team_statements(db, hackathon.id, row.number)
+    banked = {b.problem_statement_id for b in _banks(db, hackathon.id, row.number)} - {None}
+    if bank is not None:
+        banked.add(bank)  # people with this statement belong to its bank even before it is drafted
     out = []
     for team in round_teams(db, hackathon, row.number, row):
+        if _bank_key(team.id, statements, banked) != bank:
+            continue
         for m in team.members:
             if m.user:
                 out.append((m.user, team))
@@ -201,6 +247,7 @@ def _sync(db: Session, a: InterviewAssessment) -> None:
 
 class AssessmentIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
+    problem_statement_id: Optional[int] = None  # a bank for this statement's teams; None = round-wide
     problem_statement: str = Field(min_length=50, max_length=20000)
     set_count: int = Field(default=5, ge=1, le=10)
     questions_per_set: int = Field(default=4, ge=2, le=6)
@@ -211,10 +258,10 @@ class AssessmentIn(BaseModel):
 
 
 @router.get("/{hackathon_id}/rounds/{number}/interview")
-def interview_state(hackathon_id: int, number: int, db: Session = Depends(get_db),
+def interview_state(hackathon_id: int, number: int, ps: Optional[int] = None, db: Session = Depends(get_db),
                     user: User = Depends(get_current_active_user)):
     hackathon, row = _staff_round(db, hackathon_id, number, user, write=False)
-    a = _current(db, hackathon_id, number)
+    a = _current(db, hackathon_id, number, ps)
     sets: list = []
     error = None
     if a and zios.configured():
@@ -223,7 +270,19 @@ def interview_state(hackathon_id: int, number: int, db: Session = Depends(get_db
         except HTTPException as exc:
             error = exc.detail
     statements = db.query(ProblemStatement).filter(ProblemStatement.hackathon_id == hackathon_id).all()
+    chosen = _team_statements(db, hackathon_id, number)
+    in_round = {t.id for t in round_teams(db, hackathon, number, row)}
+    team_counts: dict = {}
+    for team_id, ps_id in chosen.items():
+        if team_id in in_round:
+            team_counts[ps_id] = team_counts.get(ps_id, 0) + 1
     return {
+        "bank": ps,
+        # Question banks of this round (tracks: one per problem statement, plus an optional round-wide one).
+        "banks": [{"problem_statement_id": b.problem_statement_id, "status": b.status, "published": b.published}
+                  for b in _banks(db, hackathon_id, number)],
+        # How many of the round's teams submitted on each statement before this round.
+        "statement_teams": {str(k): v for k, v in team_counts.items()},
         "configured": zios.configured(),
         "test_mode": zios.test_mode(),
         "round": {"number": row.number, "name": round_name(row.number, row),
@@ -232,7 +291,8 @@ def interview_state(hackathon_id: int, number: int, db: Session = Depends(get_db
         "sets": sets,
         "error": error,
         "can_edit": can_manage_hackathon(user, hackathon),
-        "problem_statements": [{"id": p.id, "title": p.title, "description": p.description or ""} for p in statements],
+        "problem_statements": [{"id": p.id, "title": p.title, "description": p.description or "",
+                                "track_id": p.track_id, "round_number": p.round_number} for p in statements],
         "hackathon_name": hackathon.name,
     }
 
@@ -241,13 +301,18 @@ def interview_state(hackathon_id: int, number: int, db: Session = Depends(get_db
 def create_assessment(hackathon_id: int, number: int, payload: AssessmentIn, db: Session = Depends(get_db),
                       user: User = Depends(get_current_active_user)):
     hackathon, row = _staff_round(db, hackathon_id, number, user)
-    existing = _current(db, hackathon_id, number)
+    ps = payload.problem_statement_id
+    if ps is not None and not db.query(ProblemStatement.id).filter(ProblemStatement.id == ps,
+                                                                   ProblemStatement.hackathon_id == hackathon_id).first():
+        raise HTTPException(status_code=400, detail="That problem statement is not in this hackathon")
+    existing = _current(db, hackathon_id, number, ps)
     if existing and existing.status != "failed":
-        raise HTTPException(status_code=409, detail="This round already has its interview questions")
+        raise HTTPException(status_code=409, detail="This round already has its interview questions"
+                            if ps is None else "This problem statement already has its interview questions")
     attempt = db.query(InterviewAssessment).filter(InterviewAssessment.hackathon_id == hackathon_id,
                                                    InterviewAssessment.round_number == number).count()
-    ref = f"zk-h{hackathon_id}-r{number}" + (f"-{attempt + 1}" if attempt else "")
-    body = payload.model_dump()
+    ref = f"zk-h{hackathon_id}-r{number}" + (f"-p{ps}" if ps is not None else "") + (f"-{attempt + 1}" if attempt else "")
+    body = payload.model_dump(exclude={"problem_statement_id"})
     body.update({"external_ref": ref, "event_ref": f"zk-h{hackathon_id}"})
     if not body.get("instructions"):
         body.pop("instructions")
@@ -258,7 +323,7 @@ def create_assessment(hackathon_id: int, number: int, payload: AssessmentIn, db:
     a = db.query(InterviewAssessment).filter(InterviewAssessment.zios_id == info.get("id")).first()
     if not a:
         a = InterviewAssessment(hackathon_id=hackathon_id, round_number=number, zios_id=info["id"], external_ref=ref,
-                                title=payload.title, created_by=user.id)
+                                title=payload.title, created_by=user.id, problem_statement_id=ps)
         db.add(a)
     a.status = info.get("status") or "generating"
     a.config = info.get("config")
@@ -270,10 +335,13 @@ def create_assessment(hackathon_id: int, number: int, payload: AssessmentIn, db:
 
 def _owned_kit(db: Session, hackathon_id: int, number: int, user: User, kit_id: str) -> InterviewAssessment:
     _staff_round(db, hackathon_id, number, user)
-    a = _need(db, hackathon_id, number)
-    if kit_id not in _kit_ids(_refresh(db, a)["sets"]):
-        raise HTTPException(status_code=404, detail="That question set is not part of this round")
-    return a
+    banks = _banks(db, hackathon_id, number)
+    if not banks:
+        raise HTTPException(status_code=404, detail="Draft the interview questions first")
+    for a in banks:
+        if kit_id in _kit_ids(_refresh(db, a)["sets"]):
+            return a
+    raise HTTPException(status_code=404, detail="That question set is not part of this round")
 
 
 class QuestionEdit(BaseModel):
@@ -383,10 +451,10 @@ def kit_settings(hackathon_id: int, number: int, kit_id: str, payload: KitSettin
 
 
 @router.post("/{hackathon_id}/rounds/{number}/interview/publish")
-def publish(hackathon_id: int, number: int, db: Session = Depends(get_db),
+def publish(hackathon_id: int, number: int, ps: Optional[int] = None, db: Session = Depends(get_db),
             user: User = Depends(get_current_active_user)):
     _staff_round(db, hackathon_id, number, user)
-    a = _need(db, hackathon_id, number)
+    a = _need(db, hackathon_id, number, ps)
     try:
         data = zios.call("POST", f"/v1/assessments/{a.zios_id}/publish") or {}
     except zios.ZiosError as exc:
@@ -405,10 +473,10 @@ def publish(hackathon_id: int, number: int, db: Session = Depends(get_db),
 # ---------------------------------------------------------------- organiser: candidates
 
 @router.get("/{hackathon_id}/rounds/{number}/interview/candidates")
-def candidates(hackathon_id: int, number: int, sync: bool = False, db: Session = Depends(get_db),
-               user: User = Depends(get_current_active_user)):
+def candidates(hackathon_id: int, number: int, sync: bool = False, ps: Optional[int] = None,
+               db: Session = Depends(get_db), user: User = Depends(get_current_active_user)):
     hackathon, row = _staff_round(db, hackathon_id, number, user, write=False)
-    a = _current(db, hackathon_id, number)
+    a = _current(db, hackathon_id, number, ps)
     if a and sync and zios.configured():
         _sync(db, a)
     invites = {}
@@ -417,7 +485,7 @@ def candidates(hackathon_id: int, number: int, sync: bool = False, db: Session =
                 .filter(InterviewInvite.assessment_id == a.id):
             invites[inv.user_id] = inv
     people = []
-    for person, team in _participants(db, hackathon, row):
+    for person, team in _participants(db, hackathon, row, ps):
         inv = invites.pop(person.id, None)
         people.append(_invite_out(inv) if inv else {
             "id": None, "user_id": person.id, "name": _person(person), "has_cv": bool(person.cv_path),
@@ -459,18 +527,18 @@ def _create_one(db: Session, a: InterviewAssessment, hackathon: Hackathon, row: 
 
 
 @router.post("/{hackathon_id}/rounds/{number}/interview/invite")
-def invite(hackathon_id: int, number: int, payload: InviteIn, db: Session = Depends(get_db),
+def invite(hackathon_id: int, number: int, payload: InviteIn, ps: Optional[int] = None, db: Session = Depends(get_db),
            user: User = Depends(get_current_active_user)):
     """Make interview links now (participants can also start without this: their link is
     made when they first press Start)."""
     hackathon, row = _staff_round(db, hackathon_id, number, user)
-    a = _need(db, hackathon_id, number)
+    a = _need(db, hackathon_id, number, ps)
     sets = _published_sets(_refresh(db, a)["sets"])
     if not sets:
         raise HTTPException(status_code=409, detail="Publish the question sets before inviting anyone")
     have = {uid for (uid,) in db.query(InterviewInvite.user_id).filter(InterviewInvite.assessment_id == a.id)}
     wanted = set(payload.user_ids or [])
-    people = [(p, t) for p, t in _participants(db, hackathon, row)
+    people = [(p, t) for p, t in _participants(db, hackathon, row, ps)
               if p.id not in have and (payload.user_ids is None or p.id in wanted)]
     made, errors = 0, []
     for person, team in people[:500]:
@@ -488,11 +556,12 @@ def invite(hackathon_id: int, number: int, payload: InviteIn, db: Session = Depe
 
 def _staff_invite(db: Session, hackathon_id: int, number: int, invite_id: int, user: User, write: bool = True):
     _staff_round(db, hackathon_id, number, user, write=write)
-    a = _need(db, hackathon_id, number)
-    inv = db.query(InterviewInvite).filter(InterviewInvite.id == invite_id, InterviewInvite.assessment_id == a.id).first()
+    banks = {b.id: b for b in _banks(db, hackathon_id, number)}
+    inv = db.query(InterviewInvite).filter(InterviewInvite.id == invite_id,
+                                           InterviewInvite.assessment_id.in_(list(banks) or [0])).first()
     if not inv or not inv.zios_interview_id:
         raise HTTPException(status_code=404, detail="Interview not found")
-    return a, inv
+    return banks[inv.assessment_id], inv
 
 
 @router.post("/{hackathon_id}/rounds/{number}/interview/invites/{invite_id}/reissue")
@@ -534,10 +603,10 @@ class EvaluateIn(BaseModel):
 
 
 @router.post("/{hackathon_id}/rounds/{number}/interview/evaluate", status_code=202)
-def evaluate(hackathon_id: int, number: int, payload: EvaluateIn, db: Session = Depends(get_db),
+def evaluate(hackathon_id: int, number: int, payload: EvaluateIn, ps: Optional[int] = None, db: Session = Depends(get_db),
              user: User = Depends(get_current_active_user)):
     _staff_round(db, hackathon_id, number, user)
-    a = _need(db, hackathon_id, number)
+    a = _need(db, hackathon_id, number, ps)
     stages = [s for s in STAGES if s in set(payload.stages)]
     if not stages or len(stages) != len(set(payload.stages)):
         raise HTTPException(status_code=400, detail="Stages are transcription, scoring and behaviour")
@@ -568,10 +637,10 @@ def evaluate(hackathon_id: int, number: int, payload: EvaluateIn, db: Session = 
 
 
 @router.get("/{hackathon_id}/rounds/{number}/interview/evaluation")
-def evaluation_progress(hackathon_id: int, number: int, db: Session = Depends(get_db),
+def evaluation_progress(hackathon_id: int, number: int, ps: Optional[int] = None, db: Session = Depends(get_db),
                         user: User = Depends(get_current_active_user)):
     _staff_round(db, hackathon_id, number, user, write=False)
-    a = _need(db, hackathon_id, number)
+    a = _need(db, hackathon_id, number, ps)
     if not a.last_evaluation_id:
         return None
     data = _zios("GET", f"/v1/evaluations/{a.last_evaluation_id}") or {}
@@ -622,7 +691,7 @@ def _my_place(db: Session, hackathon: Hackathon, row: HackathonRound, user: User
             .filter(Team.hackathon_id == hackathon.id, TeamMember.user_id == user.id).first())
     if not team:
         return None, "Join a team in this hackathon to take part"
-    if row.number > 1 and not (row.published and any(s.team_id == team.id for s in row.shortlist)):
+    if not takes_part(row.number, row, team) or (row.number > 1 and not row.published):
         return team, "Your team is not in this round"
     return team, None
 
@@ -631,8 +700,8 @@ def _my_place(db: Session, hackathon: Hackathon, row: HackathonRound, user: User
 def my_interview(hackathon_id: int, number: int, db: Session = Depends(get_db),
                  user: User = Depends(get_current_active_user)):
     hackathon, row = _round(db, hackathon_id, number)
-    a = _current(db, hackathon_id, number)
     team, blocked = _my_place(db, hackathon, row, user)
+    a = _bank_for(db, hackathon_id, number, team)
     inv = db.query(InterviewInvite).filter(InterviewInvite.assessment_id == a.id,
                                            InterviewInvite.user_id == user.id).first() if a else None
     status = game_status(hackathon, row.number, row)
@@ -674,7 +743,7 @@ def start_my_interview(hackathon_id: int, number: int, db: Session = Depends(get
     status = game_status(hackathon, row.number, row)
     if status != "live":
         raise HTTPException(status_code=403, detail=f"{label} has {'not opened yet' if status == 'upcoming' else 'closed'}")
-    a = _current(db, hackathon_id, number)
+    a = _bank_for(db, hackathon_id, number, team)
     if not a or not a.published or not zios.configured():
         raise HTTPException(status_code=409, detail="The organisers are still preparing the questions")
     inv = db.query(InterviewInvite).filter(InterviewInvite.assessment_id == a.id, InterviewInvite.user_id == user.id).first()

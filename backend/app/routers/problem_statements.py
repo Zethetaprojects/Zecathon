@@ -5,10 +5,11 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_active_user, require_permission
 from app.database import get_db
-from app.models import ProblemStatement, User
+from app.models import ProblemStatement, User, UserRole
 from app.routers.common import can_access_hackathon, can_manage_hackathon, can_see_problem_statements, parse_rubric_form
 from app.schemas import ProblemStatementOut
 from app.services.file_storage import save_upload
+from app.services.tracks import statement_placement, user_team, visible_statements
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -45,6 +46,10 @@ def get_problem_statement(
         raise HTTPException(status_code=403, detail="You do not have access to this hackathon")
     if not can_see_problem_statements(current_user, ps.hackathon):
         raise HTTPException(status_code=403, detail="Problem statements are revealed when the hackathon starts")
+    if not (can_manage_hackathon(current_user, ps.hackathon) or current_user.role == UserRole.judge):
+        team = user_team(db, ps.hackathon_id, current_user.id)
+        if not visible_statements(db, ps.hackathon, [ps], team):
+            raise HTTPException(status_code=403, detail="This problem statement is for another track, or its round has not opened yet")
     return ps
 
 
@@ -56,6 +61,8 @@ async def update_problem_statement(
     file: UploadFile = File(None),
     remove_file: bool = Form(False),
     rubric: str = Form(None),
+    track_id: str = Form(None),
+    round_number: str = Form(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("manage_problem_statements")),
 ):
@@ -68,6 +75,12 @@ async def update_problem_statement(
     if rubric is not None:
         # An empty value ("" or "null") clears the statement rubric.
         ps.rubric = parse_rubric_form(rubric)
+    # Track and round: sent = set ("" clears); not sent = unchanged.
+    if track_id is not None or round_number is not None:
+        track, round_no = statement_placement(db, ps.hackathon_id,
+                                              ps.track_id if track_id is None else track_id,
+                                              ps.round_number if round_number is None else round_number)
+        ps.track_id, ps.round_number = track, round_no
     if file and file.filename:
         ps.file_path = await save_upload(file)
     elif remove_file:

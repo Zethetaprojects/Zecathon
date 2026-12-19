@@ -207,6 +207,8 @@ class Hackathon(Base):
     game_slugs = Column(JSON, nullable=True)  # which games count; empty/None = none
     game_window_start = Column(DateTime, nullable=True)  # only attempts in this window count
     game_window_end = Column(DateTime, nullable=True)
+    # Tracks: after this moment (UTC) teams can no longer pick or change their track themselves.
+    track_deadline = Column(DateTime, nullable=True)
     created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
     created_at = Column(DateTime, default=dt.datetime.utcnow)
     updated_at = Column(DateTime, nullable=True, default=dt.datetime.utcnow, onupdate=dt.datetime.utcnow)
@@ -216,6 +218,25 @@ class Hackathon(Base):
     teams = relationship("Team", back_populates="hackathon", cascade="all, delete-orphan")
     rounds = relationship("HackathonRound", back_populates="hackathon", cascade="all, delete-orphan",
                           order_by="HackathonRound.number")
+    tracks = relationship("Track", back_populates="hackathon", cascade="all, delete-orphan",
+                          order_by="Track.sort_order")
+
+
+class Track(Base):
+    """One track of a hackathon (e.g. HR-Thon). A team picks one; the track decides its
+    track games, the problem statements it sees and its interview questions (docs/tracks.md)."""
+
+    __tablename__ = "tracks"
+
+    id = Column(Integer, primary_key=True, index=True)
+    hackathon_id = Column(Integer, ForeignKey("hackathons.id"), nullable=False, index=True)
+    name = Column(String, nullable=False)
+    label = Column(String, nullable=True)  # e.g. "Tech", "Ideathon"
+    description = Column(Text, nullable=True)
+    sort_order = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, default=dt.datetime.utcnow)
+
+    hackathon = relationship("Hackathon", back_populates="tracks")
 
 
 class HackathonRound(Base):
@@ -252,6 +273,11 @@ class HackathonRound(Base):
     opens_at = Column(DateTime, nullable=True)
     published_at = Column(DateTime, nullable=True)
     attempt_rule = Column(String, nullable=True, default="best")  # "best" or "first" attempt per game
+    # Tracks: the tracks this round is for (None = every team), extra games per track on top of
+    # game_slugs ({"<track id>": [slugs]}), and who takes part in rounds 2+ ("shortlist" or "everyone").
+    track_ids = Column(JSON, nullable=True)
+    track_games = Column(JSON, nullable=True)
+    open_to = Column(String, nullable=True, default="shortlist")
     created_at = Column(DateTime, default=dt.datetime.utcnow)
 
     hackathon = relationship("Hackathon", back_populates="rounds")
@@ -290,6 +316,10 @@ class ProblemStatement(Base):
     # Optional scoring rubric for this statement only ({"tech": {...}, "non_tech": {...}});
     # falls back to the hackathon rubric, then the platform default.
     rubric = Column(JSON, nullable=True)
+    # Tracks: only teams in this track see it (None = every team); tied to one round (None = any
+    # round), in which case participants see it only once that round opens.
+    track_id = Column(Integer, ForeignKey("tracks.id"), nullable=True)
+    round_number = Column(Integer, nullable=True)
     created_at = Column(DateTime, default=dt.datetime.utcnow)
 
     hackathon = relationship("Hackathon", back_populates="problem_statements")
@@ -308,6 +338,7 @@ class Team(Base):
     hackathon_id = Column(Integer, ForeignKey("hackathons.id"), nullable=False)
     name = Column(String, nullable=False)
     join_code = Column(String, nullable=True, unique=True)  # copyable team invite code
+    track_id = Column(Integer, ForeignKey("tracks.id"), nullable=True)
     created_at = Column(DateTime, default=dt.datetime.utcnow)
 
     hackathon = relationship("Hackathon", back_populates="teams")
@@ -594,6 +625,8 @@ class InterviewAssessment(Base):
     id = Column(Integer, primary_key=True)
     hackathon_id = Column(Integer, ForeignKey("hackathons.id"), nullable=False, index=True)
     round_number = Column(Integer, nullable=False)
+    # Tracks: the bank for teams that submitted on this statement (None = the round-wide bank).
+    problem_statement_id = Column(Integer, ForeignKey("problem_statements.id"), nullable=True)
     zios_id = Column(String, nullable=False, unique=True)
     external_ref = Column(String, nullable=False)
     title = Column(String, nullable=False)

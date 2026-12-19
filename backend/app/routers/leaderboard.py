@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.auth import require_permission
 from app.database import get_db
-from app.models import Evaluation, Hackathon, HackathonRound, ProblemStatement, Submission, Team, User, UserRole
+from app.models import Evaluation, Hackathon, HackathonRound, ProblemStatement, Submission, Team, Track, User, UserRole
 from app.routers.common import can_access_hackathon, can_manage_hackathon
 from app.schemas import LeaderboardEntry
 from app.services.rounds import game_round_scores, get_round, is_game_round, published_result_rounds, round_score
@@ -35,7 +35,21 @@ def default_round(db: Session, hackathon_id: int) -> int:
     return max(numbers, default=1)
 
 
-def _build_leaderboard(db: Session, hackathon_id: int, round_number: Optional[int] = None) -> List[LeaderboardEntry]:
+def _build_leaderboard(db: Session, hackathon_id: int, round_number: Optional[int] = None,
+                       track: Optional[int] = None) -> List[LeaderboardEntry]:
+    """A round's leaderboard; with track, only that track's teams (tracks: docs/tracks.md)."""
+    entries = _round_entries(db, hackathon_id, round_number)
+    teams = dict(db.query(Team.id, Team.track_id).filter(Team.hackathon_id == hackathon_id))
+    names = dict(db.query(Track.id, Track.name).filter(Track.hackathon_id == hackathon_id))
+    for e in entries:
+        e.track_id = teams.get(e.team_id)
+        e.track_name = names.get(e.track_id)
+    if track is not None:
+        entries = [e for e in entries if e.track_id == track]
+    return entries
+
+
+def _round_entries(db: Session, hackathon_id: int, round_number: Optional[int] = None) -> List[LeaderboardEntry]:
     round_number = round_number or default_round(db, hackathon_id)
     row = get_round(db, hackathon_id, round_number)
     if is_game_round(row):
@@ -99,7 +113,8 @@ def _game_leaderboard(db: Session, hackathon_id: int, round_number: int, row) ->
     return entries
 
 
-def _visible_leaderboard(db: Session, hackathon_id: int, round_number: Optional[int]) -> List[LeaderboardEntry]:
+def _visible_leaderboard(db: Session, hackathon_id: int, round_number: Optional[int],
+                         track: Optional[int] = None) -> List[LeaderboardEntry]:
     """What teams and the public may see: only rounds whose results are published.
 
     Without a round, the latest published round. Unpublished rounds come back empty.
@@ -111,13 +126,14 @@ def _visible_leaderboard(db: Session, hackathon_id: int, round_number: Optional[
         round_number = published[-1]
     if round_number not in published:
         return []
-    return _build_leaderboard(db, hackathon_id, round_number)
+    return _build_leaderboard(db, hackathon_id, round_number, track)
 
 
 @router.get("/{hackathon_id}", response_model=List[LeaderboardEntry])
 def get_leaderboard(
     hackathon_id: int,
     round: Optional[int] = Query(None, ge=1, description="Round number; defaults to the latest scored round"),
+    track: Optional[int] = Query(None, description="Only this track's teams; all tracks when absent"),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("view_leaderboard")),
 ):
@@ -128,17 +144,18 @@ def get_leaderboard(
         raise HTTPException(status_code=403, detail="You do not have access to this hackathon")
     # Organisers, admins and judges always see the scores, published or not.
     if can_manage_hackathon(current_user, hackathon) or current_user.role == UserRole.judge:
-        return _build_leaderboard(db, hackathon_id, round)
-    return _visible_leaderboard(db, hackathon_id, round)
+        return _build_leaderboard(db, hackathon_id, round, track)
+    return _visible_leaderboard(db, hackathon_id, round, track)
 
 
 @router.get("/public/{hackathon_id}", response_model=List[LeaderboardEntry])
 def get_public_leaderboard(
     hackathon_id: int,
     round: Optional[int] = Query(None, ge=1),
+    track: Optional[int] = Query(None),
     db: Session = Depends(get_db),
 ):
     hackathon = db.query(Hackathon).filter(Hackathon.id == hackathon_id).first()
     if not hackathon:
         raise HTTPException(status_code=404, detail="Hackathon not found")
-    return _visible_leaderboard(db, hackathon_id, round)
+    return _visible_leaderboard(db, hackathon_id, round, track)

@@ -234,34 +234,40 @@ def team_scores(
     window_end: dt.datetime | None = None,
     rule: str = "best",
     include=None,
+    slugs_for=None,
 ) -> list[dict]:
     """Game scores for teams, as percents (0-100).
 
     A member's score is the mean, over the counted games, of their counting attempt's
     percent (a game they have not played counts as 0). A team's score is the mean of its
     members' scores, so every member's play matters. Teams are returned best first.
+
+    slugs_for(team) -> (slugs, slots) gives a team its own games (tracks) and how many games
+    its score is averaged over; by default every team plays `slugs`.
     """
     subs = [i for t in teams for m in t.members if m.user for i in player_ids(m.user)]
     picked = pick_by_game(attempts_for(db, subs), games_by_client(db),
                           window_start=window_start, window_end=window_end, rule=rule, include=include)
     out = []
     for t in teams:
+        own, slots = slugs_for(t) if slugs_for else (slugs, len(slugs))
         members = []
         for m in t.members:
             u = m.user
             if not u:
                 continue
             ids = player_ids(u)
-            chosen = {s: for_player(picked, ids, s, rule) for s in slugs}
+            chosen = {s: for_player(picked, ids, s, rule) for s in own}
             per = {s: (a.percent if a else None) for s, a in chosen.items()}
-            score = round(sum(v or 0 for v in per.values()) / len(slugs), 2) if slugs else 0.0
+            score = round(sum(v or 0 for v in per.values()) / slots, 2) if slots else 0.0
             counted = [a for a in chosen.values() if a]
             members.append({"user_id": u.id, "username": u.username, "zetheta_linked": bool(u.zetheta_sub),
                             "best_percent": per, "score": score, "played": bool(counted),
                             "finished_at": max((a.occurred_at for a in counted), default=None)})
         team_score = round(sum(m["score"] for m in members) / len(members), 2) if members else 0.0
         done = [m["finished_at"] for m in members if m["finished_at"]]
-        out.append({"team_id": t.id, "team_name": t.name, "score": team_score, "members": members,
+        out.append({"team_id": t.id, "team_name": t.name, "track_id": getattr(t, "track_id", None),
+                    "score": team_score, "members": members,
                     "members_played": sum(1 for m in members if m["played"]),
                     # When the team's last counted attempt happened: equal scores rank the earlier team higher.
                     "finished_at": max(done) if done else None})

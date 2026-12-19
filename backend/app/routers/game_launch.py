@@ -26,6 +26,7 @@ from app.services.game_events import GameEventError, ensure_event, facet_percent
 from app.services import zetheta_export
 from app.services.games import launch_client_id, parse_time
 from app.services.rounds import game_status, game_window, get_round, round_name
+from app.services.tracks import all_round_slugs, takes_part, team_slugs
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -49,7 +50,7 @@ def launch_game(payload: LaunchIn, db: Session = Depends(get_db), user: User = D
     if not hackathon:
         raise HTTPException(status_code=404, detail="Hackathon not found")
     row = get_round(db, hackathon.id, payload.round)
-    if not row or not row.is_game or payload.game not in (row.game_slugs or []):
+    if not row or not row.is_game or payload.game not in all_round_slugs(row):
         raise HTTPException(status_code=404, detail="That game is not part of this round")
     label = round_name(row.number, row)
     status = game_status(hackathon, row.number, row)
@@ -66,8 +67,12 @@ def launch_game(payload: LaunchIn, db: Session = Depends(get_db), user: User = D
     )
     if not team:
         raise HTTPException(status_code=403, detail="Join a team in this hackathon to play")
-    if row.number > 1 and not any(s.team_id == team.id for s in row.shortlist):
+    if not takes_part(row.number, row, team):
         raise HTTPException(status_code=403, detail=f"Your team is not in {label}")
+    if payload.game not in team_slugs(row, team.track_id):
+        raise HTTPException(status_code=403, detail=(
+            "Pick your team's track first: this game belongs to a track" if team.track_id is None
+            else "This game belongs to another track"))
     if (row.attempt_rule or "best") == "first":
         played = db.query(GameAttempt.id).filter(
             GameAttempt.user_id == user.id, GameAttempt.hackathon_id == hackathon.id,

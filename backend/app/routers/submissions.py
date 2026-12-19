@@ -14,6 +14,7 @@ from app.schemas import StaffSubmissionDetail, SubmissionDetail, SubmissionOut
 from app.services.file_storage import save_upload
 from app.services.github_client import parse_github_url
 from app.services.rounds import get_round, is_shortlisted, results_published, round_name
+from app.services.tracks import round_for_team, takes_part
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -112,9 +113,12 @@ async def create_submission(
         label = round_name(round_number, round_row)
         if not manager and not round_row.published:
             raise HTTPException(status_code=403, detail=f"{label} has not opened yet.")
-        if not is_shortlisted(round_row, team.id):
-            raise HTTPException(status_code=403, detail=f"Your team was not shortlisted for {label}.")
+        if not takes_part(round_number, round_row, team):
+            raise HTTPException(status_code=403, detail=f"Your team is not in {label}." if not round_for_team(round_row, team)
+                                else f"Your team was not shortlisted for {label}.")
         deadline = round_row.submission_deadline
+    elif game_round and not round_for_team(game_round, team):
+        raise HTTPException(status_code=403, detail=f"{round_name(1, game_round)} is not for your team's track.")
 
     # After the deadline only the hackathon's managers may still submit (on a
     # team's behalf, e.g. after a technical problem); participants are refused.
@@ -129,6 +133,11 @@ async def create_submission(
         raise HTTPException(status_code=404, detail="Problem statement not found")
     if ps.hackathon_id != team.hackathon_id:
         raise HTTPException(status_code=400, detail="Problem statement does not belong to this hackathon")
+    if ps.track_id is not None and ps.track_id != team.track_id:
+        raise HTTPException(status_code=400, detail="Pick your team's track first: this problem statement belongs to a track"
+                            if team.track_id is None else "This problem statement belongs to another track")
+    if ps.round_number is not None and ps.round_number != round_number:
+        raise HTTPException(status_code=400, detail=f"This problem statement is for {round_name(ps.round_number, get_round(db, team.hackathon_id, ps.round_number))}")
 
     existing = (
         db.query(Submission)
@@ -144,11 +153,17 @@ async def create_submission(
         raise HTTPException(status_code=400, detail=detail if round_number == 1 else f"{detail} in this round")
 
     if team.hackathon.one_statement_per_team:
-        other = (
+        # Statements tied to a round: one per team in that round. Others: one for the whole hackathon.
+        others = (
             db.query(Submission)
+            .join(ProblemStatement, Submission.problem_statement_id == ProblemStatement.id)
             .filter(Submission.team_id == team_id, Submission.problem_statement_id != problem_statement_id)
-            .first()
         )
+        if ps.round_number is not None:
+            others = others.filter(Submission.round_number == round_number, ProblemStatement.round_number.isnot(None))
+        else:
+            others = others.filter(ProblemStatement.round_number.is_(None))
+        other = others.first()
         if other:
             chosen = db.query(ProblemStatement).filter(ProblemStatement.id == other.problem_statement_id).first()
             raise HTTPException(

@@ -55,6 +55,7 @@ MIGRATION_SPECS = {
         ("game_window_start", "TIMESTAMP"),
         ("game_window_end", "TIMESTAMP"),
         ("updated_at", "TIMESTAMP"),
+        ("track_deadline", "TIMESTAMP"),
     ],
     "users": [
         ("zetheta_issuer", "VARCHAR"),
@@ -70,9 +71,12 @@ MIGRATION_SPECS = {
     ],
     "problem_statements": [
         ("rubric", "JSON"),
+        ("track_id", "INTEGER"),
+        ("round_number", "INTEGER"),
     ],
     "teams": [
         ("join_code", "VARCHAR"),
+        ("track_id", "INTEGER"),
     ],
     "submissions": [
         ("github_url", "VARCHAR"),
@@ -86,6 +90,12 @@ MIGRATION_SPECS = {
         ("opens_at", "TIMESTAMP"),
         ("published_at", "TIMESTAMP"),
         ("attempt_rule", "VARCHAR"),
+        ("track_ids", "JSON"),
+        ("track_games", "JSON"),
+        ("open_to", "VARCHAR"),
+    ],
+    "interview_assessments": [
+        ("problem_statement_id", "INTEGER"),
     ],
     "evaluations": [
         ("category_max_points", "JSON"),

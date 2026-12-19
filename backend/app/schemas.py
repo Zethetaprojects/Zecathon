@@ -300,6 +300,7 @@ class HackathonOut(HackathonBase):
     game_slugs: Optional[List[str]] = None
     game_window_start: Optional[datetime] = None
     game_window_end: Optional[datetime] = None
+    track_deadline: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -309,6 +310,7 @@ class HackathonDetail(HackathonOut):
     teams: List["TeamOut"] = []
     # True when the statements exist but are withheld until the hackathon starts.
     problem_statements_hidden: bool = False
+    tracks: List["TrackOut"] = []
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -317,6 +319,8 @@ class HackathonDetail(HackathonOut):
 class ProblemStatementCreate(BaseModel):
     title: str
     description: Optional[str] = None
+    track_id: Optional[int] = None
+    round_number: Optional[int] = None
 
 
 class ProblemStatementOut(ProblemStatementCreate):
@@ -366,6 +370,7 @@ class TeamOut(BaseModel):
     join_code: Optional[str] = None
     created_at: datetime
     members: List[TeamMemberOut] = []
+    track_id: Optional[int] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -475,6 +480,8 @@ class LeaderboardEntry(BaseModel):
     # Game rounds: how many of the team's members have a counting attempt.
     members_played: Optional[int] = None
     member_count: Optional[int] = None
+    track_id: Optional[int] = None
+    track_name: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -507,6 +514,12 @@ class RoundOut(BaseModel):
     game_status: Optional[str] = None  # game and interview rounds: upcoming / live / closed
     # AI interview rounds: {status, published} of the round's ZIOS assessment, or None before drafting.
     interview: Optional[Dict[str, Any]] = None
+    # Tracks: the tracks this round is for (None = all), extra games per track
+    # ({"<track id>": [slugs]}; their details are in `games`, marked with "track_id"),
+    # and who takes part in rounds 2+ ("shortlist" or "everyone").
+    track_ids: Optional[List[int]] = None
+    track_games: Dict[str, List[str]] = {}
+    open_to: str = "shortlist"
 
 
 ROUND_KINDS = ("submission", "game", "interview")
@@ -524,6 +537,16 @@ class RoundUpdate(BaseModel):
     game_slugs: Optional[List[str]] = None
     opens_at: Optional[datetime] = None
     attempt_rule: Optional[str] = None
+    track_ids: Optional[List[int]] = None  # [] or None = every track
+    track_games: Optional[Dict[str, List[str]]] = None
+    open_to: Optional[str] = None
+
+    @field_validator("open_to")
+    @classmethod
+    def _open_to(cls, v):
+        if v is not None and v not in ("shortlist", "everyone"):
+            raise ValueError("Who takes part must be 'shortlist' or 'everyone'")
+        return v
 
     @field_validator("kind")
     @classmethod
@@ -705,6 +728,8 @@ class PublicProblemStatement(BaseModel):
     title: str
     description: Optional[str] = None
     file_path: Optional[str] = None
+    track_id: Optional[int] = None
+    round_number: Optional[int] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -723,6 +748,8 @@ class HackathonPublicDetail(HackathonPublicOut):
     game_slugs: Optional[List[str]] = None
     game_window_start: Optional[datetime] = None
     game_window_end: Optional[datetime] = None
+    track_deadline: Optional[datetime] = None
+    tracks: List["TrackOut"] = []
 
 
 class HackathonPublicStats(BaseModel):
@@ -759,3 +786,64 @@ class MyPermissionsOut(BaseModel):
 
 
 StaffSubmissionDetail.model_rebuild()
+
+
+# Track schemas
+class TrackIn(BaseModel):
+    name: str
+    label: Optional[str] = None
+    description: Optional[str] = None
+    sort_order: Optional[int] = None
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v):
+        v = (v or "").strip()
+        if not v or len(v) > 80:
+            raise ValueError("Track name must be 1 to 80 characters")
+        return v
+
+    @field_validator("label")
+    @classmethod
+    def _label(cls, v):
+        v = (v or "").strip()
+        if len(v) > 30:
+            raise ValueError("Track label must be 30 characters or fewer")
+        return v or None
+
+    @field_validator("description")
+    @classmethod
+    def _description(cls, v):
+        v = (v or "").strip()
+        if len(v) > 2000:
+            raise ValueError("Track description must be 2000 characters or fewer")
+        return v or None
+
+
+class TrackOut(BaseModel):
+    id: int
+    hackathon_id: int
+    name: str
+    label: Optional[str] = None
+    description: Optional[str] = None
+    sort_order: int = 0
+    team_count: Optional[int] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TrackSettingsIn(BaseModel):
+    track_deadline: Optional[datetime] = None
+
+    @field_validator("track_deadline")
+    @classmethod
+    def _deadline(cls, v):
+        return to_naive_utc(v)
+
+
+class TeamTrackIn(BaseModel):
+    track_id: Optional[int] = None
+
+
+HackathonDetail.model_rebuild()
+HackathonPublicDetail.model_rebuild()

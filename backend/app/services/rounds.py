@@ -106,19 +106,24 @@ def game_status(hackathon, number: int, round_row: Optional[HackathonRound], now
 
 
 def round_teams(db: Session, hackathon, number: int, round_row: Optional[HackathonRound]):
-    """Teams taking part in a round: every team in round 1, the shortlist afterwards."""
+    """Teams taking part in a round: every team in round 1 (and in rounds open to everyone),
+    the shortlist in other later rounds; only teams of the round's tracks when it has some."""
     from sqlalchemy.orm import selectinload
 
     from app.models import Team, TeamMember
+    from app.services.tracks import open_to_everyone, round_track_ids
 
     query = db.query(Team).filter(Team.hackathon_id == hackathon.id).options(
         selectinload(Team.members).selectinload(TeamMember.user)
     )
-    if number > 1:
+    if number > 1 and not open_to_everyone(round_row):
         ids = [s.team_id for s in round_row.shortlist] if round_row else []
         if not ids:
             return []
         query = query.filter(Team.id.in_(ids))
+    tracks = round_track_ids(round_row)
+    if tracks is not None:
+        query = query.filter(Team.track_id.in_(tracks))
     return query.all()
 
 
@@ -127,8 +132,10 @@ def game_round_scores(db: Session, hackathon, number: int, round_row: HackathonR
     from app.models import Game
     from app.services import games as games_svc
 
+    from app.services.tracks import all_round_slugs, team_slots, team_slugs
+
     known = {slug for (slug,) in db.query(Game.slug)}
-    slugs = [s for s in (round_row.game_slugs or []) if s in known]
+    slugs = [s for s in all_round_slugs(round_row) if s in known]
     if not slugs:
         return []
     start, end = game_window(hackathon, number, round_row)
@@ -148,4 +155,8 @@ def game_round_scores(db: Session, hackathon, number: int, round_row: HackathonR
         # Forwarded by ZeTheta: counts when it happened inside the round's window.
         return (start is None or a.occurred_at >= start) and (end is None or a.occurred_at <= end)
 
-    return games_svc.team_scores(db, teams, slugs, rule=round_row.attempt_rule or "best", include=include)
+    def slugs_for(team):
+        return [s for s in team_slugs(round_row, team.track_id) if s in known], team_slots(round_row, team.track_id)
+
+    return games_svc.team_scores(db, teams, slugs, rule=round_row.attempt_rule or "best", include=include,
+                                 slugs_for=slugs_for)
