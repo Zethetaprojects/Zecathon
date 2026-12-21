@@ -295,6 +295,7 @@ class HackathonOut(HackathonBase):
     partner_logo_path: Optional[str] = None
     problem_statement_count: int = 0
     team_count: int = 0
+    participant_count: int = 0
     # Assessment games that count towards this hackathon (set by staff; shown to participants).
     game_scores_enabled: Optional[bool] = False
     game_slugs: Optional[List[str]] = None

@@ -106,6 +106,12 @@ def _hackathon_counts(db: Session, hackathon: Hackathon) -> dict:
         .scalar()
         or 0,
         "team_count": db.query(func.count(Team.id)).filter(Team.hackathon_id == hackathon.id).scalar() or 0,
+        # People in this hackathon's teams, each counted once.
+        "participant_count": db.query(func.count(func.distinct(TeamMember.user_id)))
+        .join(Team, Team.id == TeamMember.team_id)
+        .filter(Team.hackathon_id == hackathon.id)
+        .scalar()
+        or 0,
     }
 
 

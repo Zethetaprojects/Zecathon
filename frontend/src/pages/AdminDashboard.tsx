@@ -216,11 +216,12 @@ export default function AdminDashboard() {
         <SignupsPanel />
 
         {isSuper && stats && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-4 mb-6">
             {[
               { label: 'Users', value: stats.users },
               { label: 'Hackathons', value: stats.hackathons },
               { label: 'Teams', value: stats.teams },
+              { label: 'Participants', value: stats.participants },
               { label: 'Submissions', value: stats.submissions },
               { label: 'Evaluations', value: stats.evaluations },
               { label: 'Admins', value: stats.users_by_role.admin + stats.users_by_role.superadmin },

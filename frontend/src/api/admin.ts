@@ -19,6 +19,7 @@ export interface PlatformStats {
   users_by_role: Record<string, number>;
   hackathons: number;
   teams: number;
+  participants: number;
   submissions: number;
   evaluations: number;
 }

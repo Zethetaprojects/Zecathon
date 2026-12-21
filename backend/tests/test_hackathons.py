@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 from tests.conftest import register_user
+from tests.test_rounds import _setup, second_participant  # noqa: F401  (fixture)
 
 
 def test_create_and_list_hackathon(auth_client):
@@ -128,3 +129,10 @@ def test_organizer_cannot_manage_other_hackathon(auth_client, client):
 
     r = client.delete(f"/api/hackathons/{owned_id}", headers={"Authorization": f"Bearer {other_token}"})
     assert r.status_code == 403
+
+
+def test_hackathon_and_admin_counts_include_people(auth_client, superadmin_client, participant_client, second_participant):
+    hid, _, _ = _setup(auth_client, participant_client, second_participant)
+    listed = next(h for h in auth_client.get("/api/hackathons").json() if h["id"] == hid)
+    assert listed["team_count"] == 2 and listed["participant_count"] == 2
+    assert superadmin_client.get("/api/auth/admin/stats").json()["participants"] >= 2

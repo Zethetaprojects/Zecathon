@@ -266,7 +266,8 @@ def admin_stats(
     db: Session = Depends(get_db),
     _: User = Depends(require_superadmin),
 ):
-    from app.models import Hackathon, Team, Submission, Evaluation
+    from sqlalchemy import func
+    from app.models import Hackathon, Team, TeamMember, Submission, Evaluation
     users = db.query(User).count()
     return {
         "users": users,
@@ -279,6 +280,8 @@ def admin_stats(
         },
         "hackathons": db.query(Hackathon).count(),
         "teams": db.query(Team).count(),
+        # People in at least one team, each counted once.
+        "participants": db.query(func.count(func.distinct(TeamMember.user_id))).scalar() or 0,
         "submissions": db.query(Submission).count(),
         "evaluations": db.query(Evaluation).count(),
     }
