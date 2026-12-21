@@ -209,7 +209,7 @@ export default function Hackathons() {
                     <p className="text-slate-300 text-sm line-clamp-2 mb-4">
                       {h.description || 'No description provided.'}
                     </p>
-                    <div className="grid grid-cols-3 gap-3 text-xs text-slate-400 mb-4">
+                    <div className={`grid ${h.participant_count != null ? 'grid-cols-3' : 'grid-cols-2'} gap-3 text-xs text-slate-400 mb-4`}>
                       <div className="glass-panel px-3 py-2">
                         <span className="block text-[10px] text-slate-500 uppercase tracking-wider">Problems</span>
                         <span className="text-white font-semibold">{h.problem_statement_count ?? 0}</span>
@@ -218,10 +218,12 @@ export default function Hackathons() {
                         <span className="block text-[10px] text-slate-500 uppercase tracking-wider">Teams</span>
                         <span className="text-white font-semibold">{h.team_count ?? 0}</span>
                       </div>
-                      <div className="glass-panel px-3 py-2">
-                        <span className="block text-[10px] text-slate-500 uppercase tracking-wider">People</span>
-                        <span className="text-white font-semibold">{h.participant_count ?? 0}</span>
-                      </div>
+                      {h.participant_count != null && (
+                        <div className="glass-panel px-3 py-2">
+                          <span className="block text-[10px] text-slate-500 uppercase tracking-wider">People</span>
+                          <span className="text-white font-semibold">{h.participant_count}</span>
+                        </div>
+                      )}
                     </div>
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                       <div className="text-slate-400">

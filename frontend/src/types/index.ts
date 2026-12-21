@@ -80,7 +80,8 @@ export interface Hackathon {
   rubric?: Rubric;
   problem_statement_count?: number;
   team_count?: number;
-  participant_count?: number;
+  /** Sent to superadmins only. */
+  participant_count?: number | null;
   /** Statements exist but are withheld from this viewer until the hackathon starts. */
   problem_statements_hidden?: boolean;
   /** Tracks (docs/tracks.md): each team picks one. Empty = a hackathon without tracks. */

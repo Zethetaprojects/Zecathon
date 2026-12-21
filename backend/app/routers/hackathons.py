@@ -106,13 +106,18 @@ def _hackathon_counts(db: Session, hackathon: Hackathon) -> dict:
         .scalar()
         or 0,
         "team_count": db.query(func.count(Team.id)).filter(Team.hackathon_id == hackathon.id).scalar() or 0,
-        # People in this hackathon's teams, each counted once.
-        "participant_count": db.query(func.count(func.distinct(TeamMember.user_id)))
+    }
+
+
+def _participant_count(db: Session, hackathon: Hackathon) -> int:
+    """People in this hackathon's teams, each counted once. Shown to superadmins only."""
+    return (
+        db.query(func.count(func.distinct(TeamMember.user_id)))
         .join(Team, Team.id == TeamMember.team_id)
         .filter(Team.hackathon_id == hackathon.id)
         .scalar()
-        or 0,
-    }
+        or 0
+    )
 
 
 @router.get("", response_model=List[HackathonOut])
@@ -127,6 +132,8 @@ def list_hackathons(
     result = []
     for h in hacks:
         counts = _hackathon_counts(db, h)
+        if current_user.role == UserRole.superadmin:
+            counts["participant_count"] = _participant_count(db, h)
         result.append(HackathonOut.model_validate(h).model_copy(update={**counts, "pinned": h.pinned_at is not None}))
     return result
 

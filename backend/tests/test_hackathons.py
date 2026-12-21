@@ -133,6 +133,9 @@ def test_organizer_cannot_manage_other_hackathon(auth_client, client):
 
 def test_hackathon_and_admin_counts_include_people(auth_client, superadmin_client, participant_client, second_participant):
     hid, _, _ = _setup(auth_client, participant_client, second_participant)
-    listed = next(h for h in auth_client.get("/api/hackathons").json() if h["id"] == hid)
+    listed = next(h for h in superadmin_client.get("/api/hackathons").json() if h["id"] == hid)
     assert listed["team_count"] == 2 and listed["participant_count"] == 2
+    # Nobody else gets the people count.
+    for client in (auth_client, participant_client):
+        assert next(h for h in client.get("/api/hackathons").json() if h["id"] == hid)["participant_count"] is None
     assert superadmin_client.get("/api/auth/admin/stats").json()["participants"] >= 2
