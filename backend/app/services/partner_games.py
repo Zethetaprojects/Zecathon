@@ -38,7 +38,9 @@ def key_ok(given: str | None) -> bool:
 
 
 def launchable(game: Game) -> bool:
-    return bool(game.is_active and game.launch_url)
+    # Partner rounds are new to the game, so it must be able to create them (events API).
+    # Games without one only know rounds set up by hand on their side.
+    return bool(game.is_active and game.launch_url and game.events_url and game.events_key)
 
 
 def ensure_event(db: Session, *, game: Game, event_key: str, name: str, ends_at: dt.datetime | None,

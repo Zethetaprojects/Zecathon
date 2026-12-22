@@ -15,8 +15,9 @@ def _setup(db, admin_client, monkeypatch, slug="escape-theta"):
     monkeypatch.setattr(settings, "ats_results_url", "https://ats.example/api/games/zeckathon-results")
     monkeypatch.setattr(settings, "ats_webhook_secret", "hook-secret")
     game = db.query(Game).filter(Game.slug == slug).first()
-    game.launch_url, game.events_url = f"https://{slug}.example/auth/zeckathon", None
+    game.launch_url, game.events_url, game.events_key = f"https://{slug}.example/auth/zeckathon", "https://g.example/events", "zkp_x"
     db.commit()
+    monkeypatch.setattr(partner_games, "ensure_event", lambda db, **kw: "evt_1")
     return admin_client.post(f"/api/games/admin/games/{slug}/api-key").json()["api_key"]
 
 
