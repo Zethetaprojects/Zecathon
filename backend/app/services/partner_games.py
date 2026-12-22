@@ -98,7 +98,8 @@ def launch(db: Session, *, game: Game, ref: str, player: str, code: str, event_k
         "event": {
             "id": external or event_key, "external_round_id": event_key, "name": event_name,
             "round": round_number,
-            "ends_at": ends_at.replace(tzinfo=dt.timezone.utc).isoformat().replace("+00:00", "Z") if ends_at else None,
+            # Games refuse a launch without a closing time; a round with no deadline gets the same one as its event.
+            "ends_at": _iso(_ends_at(ends_at)),
             "attempt_rule": attempt_rule,
         },
         "team": {"id": _team_id(player), "name": f"Candidate {code}"},

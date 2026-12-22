@@ -42,6 +42,7 @@ def test_partner_launch_is_anonymous_and_score_goes_back(db, client, admin_clien
     assert claims["sub"] == "ats:pseudo1234567" and claims["name"] == "Candidate AB12-CD34" and "email" not in claims
     assert claims["event"]["external_round_id"] == "ats-j8-r3" and claims["return_url"] == "https://ats.example/me/tok"
     assert isinstance(claims["team"]["id"], int)
+    assert claims["event"]["ends_at"].endswith("Z")  # games refuse a launch without one
 
     sent = []
     monkeypatch.setattr(partner_games, "deliver_in_background", lambda rid: sent.append(rid))
