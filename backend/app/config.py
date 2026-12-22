@@ -52,6 +52,12 @@ class Settings(BaseSettings):
     # Accepted alongside the current secret while rotating it.
     zetheta_results_webhook_secret_previous: str = ""
 
+    # ZeTheta ATS (hiring) plays ZeTheta games through Zeckathon. Empty key = off.
+    # The ATS sends only an anonymous player id and code; scores are passed back to it.
+    ats_partner_key: str = ""  # the ATS sends it as X-Partner-Key
+    ats_results_url: str = ""  # e.g. https://ats.zetheta.online/api/games/zeckathon-results
+    ats_webhook_secret: str = ""  # signs the scores sent to ats_results_url
+
     # ZIOS AI video interviews (assessment mode), used by "AI interview" rounds. Empty = off.
     zios_api: str = ""  # e.g. https://interview-api.zetheta.online (no trailing slash)
     zios_key: str = ""  # zios_test_... or zios_live_... (server-side only)

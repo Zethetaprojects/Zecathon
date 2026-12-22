@@ -685,3 +685,54 @@ class ZiosDelivery(Base):
     id = Column(String, primary_key=True)
     event = Column(String, nullable=False)
     received_at = Column(DateTime, default=dt.datetime.utcnow, nullable=False)
+
+
+class PartnerLaunch(Base):
+    """A "Play" started by a partner site (the ZeTheta ATS) rather than a Zeckathon player.
+    Holds no personal data: the player is the partner's pseudonym and an anonymous code."""
+
+    __tablename__ = "partner_game_launches"
+
+    id = Column(String, primary_key=True)  # = launch token jti / launchId the game reports
+    partner = Column(String, nullable=False, default="ats")
+    game_id = Column(Integer, ForeignKey("games.id"), nullable=False, index=True)
+    ref = Column(String, nullable=False, index=True)  # the partner's own launch id
+    player = Column(String, nullable=False)
+    event_key = Column(String, nullable=False)  # the partner's round id, e.g. ats-j8-r3
+    created_at = Column(DateTime, default=dt.datetime.utcnow, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+
+
+class PartnerEvent(Base):
+    """A round created on a game's side for a partner round (games with an events API)."""
+
+    __tablename__ = "partner_game_events"
+    __table_args__ = (UniqueConstraint("game_id", "event_key", name="uq_partner_game_event"),)
+
+    id = Column(Integer, primary_key=True)
+    game_id = Column(Integer, ForeignKey("games.id"), nullable=False, index=True)
+    event_key = Column(String, nullable=False)
+    external_id = Column(String, nullable=False)
+    name = Column(String, nullable=False)
+    ends_at = Column(DateTime, nullable=False)
+
+
+class PartnerResult(Base):
+    """A score a game reported for a partner launch, kept until the partner has it."""
+
+    __tablename__ = "partner_game_results"
+    __table_args__ = (UniqueConstraint("launch_id", "external_id", name="uq_partner_game_result"),)
+
+    id = Column(Integer, primary_key=True)
+    launch_id = Column(String, ForeignKey("partner_game_launches.id"), nullable=False, index=True)
+    external_id = Column(String, nullable=False, default="")
+    score = Column(Float, nullable=False)
+    max_score = Column(Float, nullable=False)
+    completed = Column(Boolean, nullable=False, default=True)
+    passed = Column(Boolean, nullable=True)
+    duration_seconds = Column(Integer, nullable=True)
+    occurred_at = Column(DateTime, nullable=False)
+    data = Column(JSON, nullable=True)
+    delivered_at = Column(DateTime, nullable=True)
+    attempts = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, default=dt.datetime.utcnow, nullable=False)

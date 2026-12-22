@@ -20,10 +20,10 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_active_user, is_platform_admin
 from app.database import get_db
-from app.models import Game, GameAttempt, GameLaunch, Hackathon, Team, TeamMember, User
+from app.models import Game, GameAttempt, GameLaunch, Hackathon, PartnerLaunch, PartnerResult, Team, TeamMember, User
 from app.services import game_launch as svc
 from app.services.game_events import GameEventError, ensure_event, facet_percent
-from app.services import zetheta_export
+from app.services import partner_games, zetheta_export
 from app.services.games import launch_client_id, parse_time
 from app.services.rounds import game_status, game_window, get_round, round_name
 from app.services.tracks import all_round_slugs, takes_part, team_slugs
@@ -118,6 +118,10 @@ def report_round_result(payload: RoundResultIn, response: Response, background: 
     if not game:
         raise HTTPException(status_code=401, detail="Invalid or missing API key")
     launch = db.get(GameLaunch, payload.launchId)
+    if not launch:
+        partner_launch = db.get(PartnerLaunch, payload.launchId)
+        if partner_launch and partner_launch.game_id == game.id:
+            return _partner_result(db, game, partner_launch, payload, response, background)
     if not launch or launch.game_id != game.id:
         raise HTTPException(status_code=404, detail="Unknown launch for this game")
     if not math.isfinite(payload.score) or not math.isfinite(payload.maxScore):
@@ -165,6 +169,46 @@ def report_round_result(payload: RoundResultIn, response: Response, background: 
     background.add_task(zetheta_export.run_in_background, attempt_id=attempt.id)
     log.info("Round result: game=%s launch=%s score=%s/%s", game.slug, launch.id, score, max_score)
     return {"status": "recorded", "id": attempt.id}
+
+
+def _partner_result(db: Session, game: Game, launch: PartnerLaunch, payload: RoundResultIn, response: Response,
+                    background: BackgroundTasks) -> dict:
+    """A score for a game the ZeTheta ATS launched: keep it (anonymous) and pass it on to the ATS."""
+    if not math.isfinite(payload.score) or not math.isfinite(payload.maxScore):
+        raise HTTPException(status_code=400, detail="score and maxScore must be numbers")
+    if payload.score > payload.maxScore:
+        raise HTTPException(status_code=400, detail="score can't be more than maxScore")
+    try:
+        occurred = parse_time(payload.occurredAt)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="occurredAt must be ISO 8601 with a time zone")
+    if occurred > dt.datetime.utcnow() + dt.timedelta(minutes=2):
+        raise HTTPException(status_code=400, detail="occurredAt can't be in the future")
+    occurred = max(occurred, launch.created_at)
+    score, max_score, data = payload.score, payload.maxScore, payload.data
+    pct = facet_percent(game, data) if payload.completed else None
+    if pct is not None:
+        data = {**(data or {}), "reported": {"score": payload.score, "maxScore": payload.maxScore}}
+        score, max_score = pct, 100.0
+    ext = payload.externalId or ""
+    existing = db.query(PartnerResult).filter(PartnerResult.launch_id == launch.id, PartnerResult.external_id == ext).first()
+    if existing:
+        response.status_code = 200
+        return {"status": "duplicate", "id": f"ats-{existing.id}"}
+    res = PartnerResult(launch_id=launch.id, external_id=ext, score=score, max_score=max_score,
+                        completed=payload.completed, passed=payload.passed, duration_seconds=payload.durationSeconds,
+                        occurred_at=occurred, data={**(data or {}), "activity": payload.activity} if payload.activity else data)
+    db.add(res)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        response.status_code = 200
+        return {"status": "duplicate"}
+    response.status_code = 201
+    background.add_task(partner_games.deliver_in_background, res.id)
+    log.info("Partner round result: game=%s launch=%s score=%s/%s", game.slug, launch.id, score, max_score)
+    return {"status": "recorded", "id": f"ats-{res.id}"}
 
 
 @router.post("/admin/games/{slug}/api-key")

@@ -70,6 +70,10 @@ services:
       ZETHETA_ROLE_MAP: ${ZETHETA_ROLE_MAP:-candidate:participant,employer:employer,college:organizer,admin:participant}
       ZETHETA_RESULTS_WEBHOOK_SECRET: ${ZETHETA_RESULTS_WEBHOOK_SECRET:-}
       ZETHETA_RESULTS_WEBHOOK_SECRET_PREVIOUS: ${ZETHETA_RESULTS_WEBHOOK_SECRET_PREVIOUS:-}
+      # ZeTheta ATS plays games through Zeckathon. Empty key = off.
+      ATS_PARTNER_KEY: ${ATS_PARTNER_KEY:-}
+      ATS_RESULTS_URL: ${ATS_RESULTS_URL:-}
+      ATS_WEBHOOK_SECRET: ${ATS_WEBHOOK_SECRET:-}
       # AI interview rounds (ZIOS). Empty = the round type says "not set up".
       ZIOS_API: ${ZIOS_API:-}
       ZIOS_KEY: ${ZIOS_KEY:-}
