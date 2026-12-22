@@ -10,6 +10,8 @@ import { GameRoundCards } from '../components/GameRounds';
 import { InterviewRoundCards } from '../components/InterviewRounds';
 import { StatementPlacement, TrackPicker, trackName } from '../components/Tracks';
 import { teamInRound } from '../utils/tracks';
+import { uploadUrl } from '../utils/download';
+import { initials } from '../utils/judgeDates';
 import { formatError } from '../utils/formatError';
 import { isManagerRole } from '../utils/role';
 import { useAuth } from '../hooks/useAuth';
@@ -1074,6 +1076,27 @@ export default function HackathonDetail() {
             </form>
           )}
         </section>
+
+        {/* Judges who agreed to be shown on the contest page */}
+        {(hackathon.judges ?? []).length > 0 && (
+          <section className="glass-panel p-6 sm:p-8 mb-8">
+            <h2 className="font-pixel text-sm text-white mb-4">JUDGES</h2>
+            <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {(hackathon.judges ?? []).map((j) => (
+                <li key={j.name + (j.company ?? '')} className="flex items-center gap-3 p-3 rounded-xl border border-white/10 bg-white/[0.03]">
+                  <span className="w-12 h-12 rounded-full shrink-0 overflow-hidden flex items-center justify-center bg-gradient-to-br from-[#e2cdfb] to-[#b48ff0] text-[#0b0b10] font-bold text-sm">
+                    {j.photo_path ? <img src={uploadUrl(j.photo_path)} alt="" className="w-full h-full object-cover" /> : initials(j.name)}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm text-white font-semibold truncate">{j.name}</span>
+                    <span className="block text-[12px] text-slate-400 truncate">{[j.designation, j.company].filter(Boolean).join(' · ')}</span>
+                    {j.tracks.length > 0 && <span className="block text-[11px] text-neon-cyan truncate">{j.tracks.join(', ')}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {/* Partner logo */}
         {unlocked && canEdit && hackathon.partner_name && (

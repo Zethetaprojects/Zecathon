@@ -175,15 +175,27 @@ def change_my_password(
     LOGIN_PER_ACCOUNT.hit(db, f"pw-change|{current_user.id}")
     if current_user.zetheta_sub and current_user.role == UserRole.participant:
         raise HTTPException(status_code=400, detail="Your account uses ZeTheta. Change your password on ZeTheta.")
-    if not current_user.has_password or not verify_password(payload.current_password, current_user.hashed_password):
+    # The temporary password may be left out (signing in with it proved it); if given, it must match.
+    skip = bool(current_user.must_change_password) and current_user.has_password and not payload.current_password
+    if not skip and (
+        not current_user.has_password or not verify_password(payload.current_password, current_user.hashed_password)
+    ):
         raise HTTPException(status_code=400, detail="Your current password is not correct")
-    if payload.new_password == payload.current_password:
+    if current_user.has_password and verify_password(payload.new_password, current_user.hashed_password):
         raise HTTPException(status_code=400, detail="Choose a password different from the current one")
     current_user.hashed_password = get_password_hash(payload.new_password)
     current_user.must_change_password = False
     db.commit()
     db.refresh(current_user)
     return current_user
+
+
+@router.post("/me/logout-all", status_code=204)
+def logout_all_devices(db: Session = Depends(get_db), current_user: User = Depends(get_current_active_user)):
+    """Sign this account out everywhere: every token issued before now stops working."""
+    import datetime as _dt
+    current_user.tokens_valid_after = _dt.datetime.utcnow()
+    db.commit()
 
 
 @router.put("/users/{user_id}/role", response_model=UserOut)

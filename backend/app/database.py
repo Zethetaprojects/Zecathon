@@ -56,9 +56,12 @@ MIGRATION_SPECS = {
         ("game_window_end", "TIMESTAMP"),
         ("updated_at", "TIMESTAMP"),
         ("track_deadline", "TIMESTAMP"),
+        ("judging_at", "TIMESTAMP"),
+        ("judging_meet_url", "VARCHAR"),
         ("pinned_at", "TIMESTAMP"),
     ],
     "users": [
+        ("tokens_valid_after", "TIMESTAMP"),
         ("zetheta_issuer", "VARCHAR"),
         ("zetheta_sub", "VARCHAR"),
         ("display_name", "VARCHAR"),
@@ -94,6 +97,11 @@ MIGRATION_SPECS = {
         ("track_ids", "JSON"),
         ("track_games", "JSON"),
         ("open_to", "VARCHAR"),
+    ],
+    "tracks": [
+        ("areas", "JSON"),
+        ("judging_at", "TIMESTAMP"),
+        ("meet_url", "VARCHAR"),
     ],
     "interview_assessments": [
         ("problem_statement_id", "INTEGER"),

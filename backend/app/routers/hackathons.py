@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from app.auth import get_current_active_user, is_platform_admin, require_permission
 from app.database import get_db
 from app.models import Hackathon, ProblemStatement, Team, TeamMember, User, UserRole
+from app.routers.judges import public_judges
 from app.routers.common import (
     can_access_hackathon,
     can_manage_hackathon,
@@ -96,6 +97,7 @@ def _public_detail(db: Session, hackathon: Hackathon) -> HackathonPublicDetail:
                             if ps.round_number is None or round_open(ps.round_number)] if started else [],
         problem_statements_hidden=not started and bool(hackathon.problem_statements),
         tracks=[TrackOut.model_validate(t) for t in hackathon.tracks],
+        judges=public_judges(db, hackathon.id),
     )
 
 
@@ -472,7 +474,7 @@ def delete_hackathon(
     # ON DELETE CASCADE, so a leftover game launch or round would make the delete fail.
     from app.models import (
         Evaluation, GameAttempt, GameEvent, GameLaunch, HackathonRound, InterviewAssessment,
-        InterviewInvite, JudgeScore, RoundShortlist, Submission,
+        InterviewInvite, JudgeAssignment, JudgeScore, RoundShortlist, Submission,
     )
 
     team_ids = select(Team.id).where(Team.hackathon_id == hackathon_id).scalar_subquery()
@@ -504,6 +506,7 @@ def delete_hackathon(
         ),
         delete(InterviewAssessment).where(InterviewAssessment.hackathon_id == hackathon_id),
         delete(HackathonRound).where(HackathonRound.hackathon_id == hackathon_id),
+        delete(JudgeAssignment).where(JudgeAssignment.hackathon_id == hackathon_id),
         delete(TeamMember).where(TeamMember.team_id.in_(team_ids)),
         delete(Team).where(Team.hackathon_id == hackathon_id),
         delete(ProblemStatement).where(ProblemStatement.hackathon_id == hackathon_id),

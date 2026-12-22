@@ -1,8 +1,9 @@
-import { lazy, Suspense } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Navigate, Routes, Route } from 'react-router-dom';
 import PageLayout from './components/PageLayout';
 import LoadingScreen from './components/LoadingScreen';
-import { AuthProvider } from './hooks/useAuth';
+import { AuthProvider, useAuth } from './hooks/useAuth';
+import { judgesApi } from './api/judges';
 import { ConfirmProvider } from './hooks/useConfirm';
 import { MusicProvider } from './components/MusicProvider';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -51,6 +52,34 @@ const AdminGames = lazy(() => import('./pages/AdminGames'));
 const AdminSupport = lazy(() => import('./pages/AdminSupport'));
 const AdminDuplicates = lazy(() => import('./pages/AdminDuplicates'));
 const AdminUserGames = lazy(() => import('./pages/AdminUserGames'));
+const JudgeSetup = lazy(() => import('./pages/judge/JudgeSetup'));
+const JudgeDashboard = lazy(() => import('./pages/judge/JudgeDashboard'));
+const JudgeHackathons = lazy(() => import('./pages/judge/JudgeHackathons'));
+const JudgeReports = lazy(() => import('./pages/judge/JudgeReports'));
+const JudgeProfile = lazy(() => import('./pages/judge/JudgeProfile'));
+
+/** Judges get the judges' panel at the same addresses everyone else uses. */
+function ForJudges({ judge, other }: { judge: React.ReactNode; other: React.ReactNode }) {
+  const { user } = useAuth();
+  return <>{user?.role === 'judge' ? judge : other}</>;
+}
+
+/** A judge who hasn't finished (or skipped) setup starts there. */
+function JudgeHome() {
+  const { user } = useAuth();
+  const [state, setState] = useState<'wait' | 'setup' | 'ok'>(user?.role === 'judge' ? 'wait' : 'ok');
+  useEffect(() => {
+    if (user?.role !== 'judge') return;
+    if (sessionStorage.getItem('judgeSetupSkipped')) {
+      setState('ok');
+      return;
+    }
+    judgesApi.me().then((r) => setState(r.data.setup_done_at ? 'ok' : 'setup')).catch(() => setState('ok'));
+  }, [user?.role]);
+  if (user?.role !== 'judge') return <Dashboard />;
+  if (state === 'wait') return pageFallback;
+  return state === 'setup' ? <Navigate to="/judge/setup" replace /> : <JudgeDashboard />;
+}
 
 const pageFallback = (
   <PageLayout className="flex items-center justify-center">
@@ -85,14 +114,15 @@ function App() {
                 {/* Public: anyone can play as a guest; signed-in players can also save scores. */}
                 <Route path="/play/:slug" element={<PlayGame />} />
                 <Route element={<PrivateRoute />}>
-                  <Route path="/dashboard" element={<Dashboard />} />
-                  <Route path="/profile" element={<ProfilePage />} />
+                  <Route path="/dashboard" element={<JudgeHome />} />
+                  <Route path="/judge/setup" element={<JudgeSetup />} />
+                  <Route path="/profile" element={<ForJudges judge={<JudgeProfile />} other={<ProfilePage />} />} />
                   <Route path="/change-password" element={<ChangePassword />} />
                   <Route element={<PermissionRoute feature="view_api_docs" />}>
                     <Route path="/api-docs" element={<ApiDocsPage />} />
                   </Route>
                   <Route element={<PermissionRoute feature="view_reports" />}>
-                    <Route path="/reports" element={<ReportsPage />} />
+                    <Route path="/reports" element={<ForJudges judge={<JudgeReports />} other={<ReportsPage />} />} />
                     <Route path="/reports/hackathon/:id" element={<HackathonReportPage />} />
                     <Route path="/reports/submission/:id" element={<TeamReportPage />} />
                   </Route>
@@ -113,7 +143,7 @@ function App() {
                       <Route path="settings" element={<SuperadminSettings />} />
                     </Route>
                   </Route>
-                  <Route path="/hackathons" element={<Hackathons />} />
+                  <Route path="/hackathons" element={<ForJudges judge={<JudgeHackathons />} other={<Hackathons />} />} />
                     <Route path="/hackathons/:id/teams" element={<HackathonTeams />} />
                   <Route path="/hackathons/:id/rounds/:number/interview" element={<InterviewRound />} />
                   <Route path="/hackathons/:id/rounds/:number/interview/:inviteId" element={<InterviewResult />} />

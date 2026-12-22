@@ -5,7 +5,8 @@ import { gamesApi } from '../api/games';
 import { useAuth } from '../hooks/useAuth';
 import { PlayerGames } from '../types';
 import { formatError } from '../utils/formatError';
-import PageLayout from '../components/PageLayout';
+import PortalMain, { roleKicker } from '../components/PortalMain';
+import { initials } from '../utils/judgeDates';
 import LoadingScreen from '../components/LoadingScreen';
 import PlayerGamesView from '../components/PlayerGamesView';
 import CvCard from '../components/CvCard';
@@ -51,53 +52,54 @@ export default function ProfilePage() {
 
   if (!user || !games) return <LoadingScreen message="Loading your profile…" />;
 
+  const name = user.display_name || user.username;
   return (
-    <PageLayout className="px-4 py-8 sm:px-6 lg:px-8">
-      <div className="max-w-6xl mx-auto">
-        <div className="glass-panel p-6 sm:p-8 mb-6 flex flex-col sm:flex-row sm:items-center gap-6">
-          <div className="flex-1 min-w-0">
-            <p className="text-[10px] uppercase tracking-widest text-slate-500 mb-1">Profile</p>
-            <h1 className="font-pixel text-lg sm:text-xl text-white leading-snug truncate">{user.display_name || user.username}</h1>
-            <p className="text-sm text-slate-400 mt-2">
-              @{user.username} · {user.email} · {ROLE_LABEL[user.role] ?? user.role}
-              {' · '}joined {new Date(user.created_at).toLocaleDateString(undefined, { dateStyle: 'medium' })}
-            </p>
-            {user.has_password && !(user.zetheta_linked && user.role === 'participant') && (
-              <Link to="/change-password" className="inline-block mt-3 text-xs text-neon-cyan hover:text-white">
-                Change password
-              </Link>
-            )}
-          </div>
-          <div className="sm:text-right">
-            <p className="text-[10px] uppercase tracking-widest text-slate-500 mb-2">ZeTheta account</p>
+    <PortalMain kicker={roleKicker(user.role)} title="Profile" sub="Your account, CV and assessment game scores.">
+      {error && <p className="jx-msg bad">{error}</p>}
+      {notice && <p className="jx-msg ok" role="status">{notice}</p>}
+
+      <section className="jx-card">
+        <div className="jx-sh">
+          <h3 className="flex items-center gap-3">
+            <span className="db-me" style={{ padding: 0, border: 0, background: 'none' }}><i>{initials(name)}</i></span>
+            {name}
+          </h3>
+          {user.has_password && !(user.zetheta_linked && user.role === 'participant') && (
+            <Link className="jx-a" to="/change-password">Change password</Link>
+          )}
+        </div>
+        <div className="px-acc">
+          <div><small>Username</small><span>@{user.username}</span></div>
+          <div><small>Email</small><span>{user.email}</span></div>
+          <div><small>Role</small><span>{ROLE_LABEL[user.role] ?? user.role}</span></div>
+          <div><small>Joined</small><span>{new Date(user.created_at).toLocaleDateString(undefined, { dateStyle: 'medium' })}</span></div>
+          <div>
+            <small>ZeTheta account</small>
             {user.zetheta_linked ? (
-              <p className="text-sm text-neon-cyan">Connected</p>
+              <span className="jx-st ok" style={{ marginTop: 4 }}><i></i>Connected</span>
             ) : zethetaEnabled ? (
-              <button type="button" className="neon-btn neon-btn-primary px-4 py-2 text-xs" onClick={connect} disabled={linking}>
+              <button type="button" className="db-btn y" style={{ marginTop: 6 }} onClick={connect} disabled={linking}>
                 {linking ? 'Opening ZeTheta…' : 'Connect ZeTheta'}
               </button>
             ) : (
-              <p className="text-sm text-slate-500">Not connected</p>
+              <span className="jx-st off" style={{ marginTop: 4 }}><i></i>Not connected</span>
             )}
           </div>
         </div>
+      </section>
 
-        {error && <div className="mb-6 px-4 py-3 rounded bg-neon-pink/10 border border-neon-pink/30 text-neon-pink text-sm">{error}</div>}
-        {notice && <div className="mb-6 px-4 py-3 rounded bg-neon-cyan/10 border border-neon-cyan/30 text-neon-cyan text-sm" role="status">{notice}</div>}
+      <CvCard />
 
-        <CvCard />
-
-        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
-          <h2 className="font-pixel text-sm text-white">Assessment games</h2>
-          <p className="text-xs text-slate-500">Your best attempt counts. Only you and Zeckathon staff can see these scores.</p>
+      <section className="jx-card">
+        <div className="jx-sh">
+          <h3>Assessment games</h3>
+          <span>Your best attempt counts. Only you and Zeckathon staff see these scores.</span>
         </div>
         {!user.zetheta_linked && (
-          <div className="mb-6 px-4 py-3 rounded bg-white/5 border border-white/10 text-slate-300 text-sm">
-            Games use your ZeTheta login. Connect your ZeTheta account so your game scores show up here.
-          </div>
+          <p className="jx-msg ok">Games use your ZeTheta login. Connect your ZeTheta account so your game scores show up here.</p>
         )}
         <PlayerGamesView data={games} canPlay />
-      </div>
-    </PageLayout>
+      </section>
+    </PortalMain>
   );
 }

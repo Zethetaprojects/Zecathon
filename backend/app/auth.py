@@ -1,3 +1,4 @@
+import calendar
 from datetime import datetime, timedelta
 from typing import Optional
 
@@ -38,7 +39,8 @@ def get_password_hash(password: str) -> str:
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
     to_encode = data.copy()
     expire = datetime.utcnow() + (expires_delta or timedelta(minutes=settings.access_token_expire_minutes))
-    to_encode.update({"exp": expire})
+    # iat lets "log out of all devices" cut off tokens issued before it (seconds, UTC).
+    to_encode.update({"exp": expire, "iat": calendar.timegm(datetime.utcnow().utctimetuple())})
     return jwt.encode(to_encode, settings.secret_key, algorithm=settings.algorithm)
 
 
@@ -65,11 +67,22 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
     user = db.query(User).filter(User.username == username).first()
     if user is None:
         raise credentials_exception
+    if user.tokens_valid_after is not None:
+        try:
+            issued = jwt.get_unverified_claims(token).get("iat")
+        except JWTError:
+            issued = None
+        if issued is None or issued <= calendar.timegm(user.tokens_valid_after.utctimetuple()):
+            raise credentials_exception
     return user
 
 
 # What an account with a temporary password may still reach: who am I, and changing it.
-PASSWORD_CHANGE_PATHS = {"/api/auth/me", "/api/auth/me/password", "/api/auth/me/permissions"}
+PASSWORD_CHANGE_PATHS = {
+    "/api/auth/me", "/api/auth/me/password", "/api/auth/me/permissions",
+    # The judges' panel setup asks for the new password on its first step.
+    "/api/judges/me", "/api/judges/me/photo",
+}
 
 
 def get_current_active_user(request: Request, current_user: User = Depends(get_current_user)) -> User:

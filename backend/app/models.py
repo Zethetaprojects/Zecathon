@@ -154,6 +154,8 @@ class User(Base):
     cv_path = Column(String, nullable=True)
     cv_filename = Column(String, nullable=True)
     cv_uploaded_at = Column(DateTime, nullable=True)
+    # "Log out of all devices": tokens issued before this moment stop working.
+    tokens_valid_after = Column(DateTime, nullable=True)
 
     @property
     def has_cv(self) -> bool:
@@ -209,6 +211,9 @@ class Hackathon(Base):
     game_window_end = Column(DateTime, nullable=True)
     # Tracks: after this moment (UTC) teams can no longer pick or change their track themselves.
     track_deadline = Column(DateTime, nullable=True)
+    # Final judging session (judges' dashboard); a track may set its own.
+    judging_at = Column(DateTime, nullable=True)
+    judging_meet_url = Column(String, nullable=True)
     # Pinned to the top of the hackathon lists (staff); the latest pin comes first. NULL = not pinned.
     pinned_at = Column(DateTime, nullable=True)
     created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
@@ -237,8 +242,65 @@ class Track(Base):
     description = Column(Text, nullable=True)
     sort_order = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime, default=dt.datetime.utcnow)
+    # Expertise areas a judge needs for this track (judges' "Matching my expertise").
+    areas = Column(JSON, nullable=True)
+    # This track's judging session; empty means the hackathon's own.
+    judging_at = Column(DateTime, nullable=True)
+    meet_url = Column(String, nullable=True)
 
     hackathon = relationship("Hackathon", back_populates="tracks")
+
+
+class JudgeProfile(Base):
+    """What a judge tells us in the judges' panel setup (docs/judges-portal.md)."""
+
+    __tablename__ = "judge_profiles"
+
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    full_name = Column(String, nullable=True)
+    designation = Column(String, nullable=True)
+    company = Column(String, nullable=True)
+    industry = Column(String, nullable=True)
+    experience = Column(String, nullable=True)  # a band, e.g. "10-15 years"
+    linkedin = Column(String, nullable=True)
+    bio = Column(Text, nullable=True)
+    photo_path = Column(String, nullable=True)
+    areas = Column(JSON, nullable=True)  # up to 4 expertise areas
+    judges_kind = Column(String, nullable=True)  # tech | non_tech | both
+    availability = Column(JSON, nullable=True)
+    mobile = Column(String, nullable=True)  # only the Zeckathon team sees it
+    city = Column(String, nullable=True)
+    country = Column(String, nullable=True)
+    timezone = Column(String, nullable=True)
+    linked_orgs = Column(Text, nullable=True)  # colleges or companies they're close to
+    show_public = Column(Boolean, nullable=False, default=True)
+    whatsapp = Column(Boolean, nullable=False, default=True)
+    pledge_signed_at = Column(DateTime, nullable=True)
+    setup_done_at = Column(DateTime, nullable=True)
+    checklist = Column(JSON, nullable=True)  # {"guide": true, "meet": true}
+    updated_at = Column(DateTime, default=dt.datetime.utcnow, onupdate=dt.datetime.utcnow)
+
+    user = relationship("User")
+
+
+class JudgeAssignment(Base):
+    """A judge on a hackathon (one track, or the whole contest when track_id is empty).
+
+    "interested" when the judge asks to judge it; "confirmed" once the organisers agree.
+    """
+
+    __tablename__ = "judge_assignments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    hackathon_id = Column(Integer, ForeignKey("hackathons.id"), nullable=False, index=True)
+    track_id = Column(Integer, ForeignKey("tracks.id"), nullable=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    status = Column(String, nullable=False, default="interested")
+    created_at = Column(DateTime, default=dt.datetime.utcnow)
+    updated_at = Column(DateTime, default=dt.datetime.utcnow, onupdate=dt.datetime.utcnow)
+
+    user = relationship("User")
+    track = relationship("Track")
 
 
 class HackathonRound(Base):

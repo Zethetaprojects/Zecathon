@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { scrollToSection } from '../utils/scrollToSection';
 import { useAuth } from '../hooks/useAuth';
 import { useMusic } from './MusicProvider';
+import { initials } from '../utils/judgeDates';
 
 function SoundMixer() {
   const {
@@ -203,6 +204,7 @@ export default function Navbar() {
 
   const userLinks: NavItem[] = user
     ? [
+        { key: '/dashboard', label: 'Dashboard', to: '/dashboard' },
         { key: '/hackathons', label: 'Hackathons', to: '/hackathons' },
         ...(can('view_admin_panel') ? [{ key: '/admin', label: 'Admin', to: '/admin' }] : []),
         ...(can('view_reports') ? [{ key: '/reports', label: 'Reports', to: '/reports' }] : []),
@@ -261,13 +263,11 @@ export default function Navbar() {
               <div className="zk-tools">
                 <SoundMixer />
               </div>
-              <Link to="/profile" className="v2-user" title={`Signed in as ${user.username}`}>
-                {user.username}
+              <Link to="/profile" className="db-me" title={`Signed in as ${user.username}`}>
+                <i>{initials(user.display_name || user.username)}</i>
+                <span>{(user.display_name || user.username).split(' ')[0]}</span>
               </Link>
-              <Link className="v2-reg" to="/dashboard">
-                Dashboard
-              </Link>
-              <button type="button" onClick={handleLogout} className="v2-login zk-desk-out">
+              <button type="button" onClick={handleLogout} className="db-out zk-desk-out">
                 Log out
               </button>
             </>

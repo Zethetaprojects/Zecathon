@@ -1,95 +1,81 @@
-import { useAuth } from '../hooks/useAuth';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import PageLayout from '../components/PageLayout';
+import { hackathonsApi } from '../api/hackathons';
+import Icon from '../components/Icon';
+import PortalMain, { roleKicker } from '../components/PortalMain';
+import { useAuth } from '../hooks/useAuth';
+import { Hackathon } from '../types';
+import { formatHackathonDateRange, getHackathonStatus, hackathonPath } from '../utils/hackathon';
+import { greeting } from '../utils/judgeDates';
 
-function ActionCard({
-  to,
-  title,
-  desc,
-  color,
-}: {
-  to: string;
-  title: string;
-  desc: string;
-  color: 'pink' | 'cyan' | 'purple' | 'yellow';
-}) {
-  const accent = {
-    pink: 'border-neon-pink/40 hover:border-neon-pink hover:shadow-neon-pink',
-    cyan: 'border-neon-cyan/40 hover:border-neon-cyan hover:shadow-neon-cyan',
-    purple: 'border-neon-purple/40 hover:border-neon-purple hover:shadow-[0_0_20px_rgba(176,38,255,0.35)]',
-    yellow: 'border-neon-yellow/40 hover:border-neon-yellow hover:shadow-[0_0_20px_rgba(247,255,88,0.35)]',
-  }[color];
-
-  return (
-    <Link
-      to={to}
-      className={`micro-lift micro-glow block p-6 glass-panel border-t-4 transition-all duration-300 hover:-translate-y-1 ${accent}`}
-    >
-      <h2 className="font-pixel text-xs text-white mb-3">{title}</h2>
-      <p className="text-sm text-slate-300">{desc}</p>
-    </Link>
-  );
-}
+const STATUS_CLASS = { open: 'ok', upcoming: 'wait', ended: 'off' } as const;
 
 export default function Dashboard() {
-  const { user, logout, can } = useAuth();
+  const { user, can } = useAuth();
+  const [contests, setContests] = useState<Hackathon[] | null>(null);
+
+  useEffect(() => {
+    hackathonsApi.list().then((r) => setContests(r.data)).catch(() => setContests([]));
+  }, []);
+
+  const name = (user?.display_name || user?.username || '').split(' ')[0];
+  const student = user?.role === 'participant';
+  const live = (contests ?? []).filter((h) => getHackathonStatus(h.start_date, h.end_date).status !== 'ended').slice(0, 5);
+
+  const tiles = [
+    { to: '/hackathons', icon: 'flag', title: 'Hackathons', text: student ? 'Join a contest, build with your team and climb the leaderboard.' : 'Every contest on Zeckathon.', show: true },
+    { to: '/profile', icon: 'user', title: 'Profile', text: student ? 'Your game scores, CV and ZeTheta account.' : 'Your account and password.', show: true },
+    { to: '/reports', icon: 'award', title: 'Reports', text: 'Results, scores and team performance.', show: can('view_reports') },
+    { to: '/admin', icon: 'briefcase', title: 'Admin panel', text: 'Users, roles and platform settings.', show: can('view_admin_panel') },
+    { to: '/hackathons/new', icon: 'edit', title: 'Host a hackathon', text: 'Set up rounds, tracks, problem statements and judges.', show: can('create_hackathon') },
+  ].filter((t) => t.show);
 
   return (
-    <PageLayout className="px-4 py-8 sm:px-6 lg:px-8">
-      <div className="max-w-5xl mx-auto">
-        <div className="glass-panel p-6 mb-8 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div>
-            <h1 className="font-pixel text-lg text-white text-shadow-neon mb-1">
-              COMMAND DECK
-            </h1>
-            <p className="text-slate-400 text-sm">
-              Welcome back, <span className="text-neon-cyan font-semibold">{user?.username}</span>
-              <span className="ml-2 px-2 py-0.5 rounded bg-neon-purple/20 text-neon-purple text-xs uppercase tracking-wider">
-                {user?.role}
-              </span>
-            </p>
-          </div>
-          <button
-            onClick={logout}
-            className="micro-lift micro-pop px-4 py-2 rounded neon-btn neon-btn-ghost text-xs"
-          >
-            Log out
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <ActionCard
-            to="/hackathons"
-            title="Browse Hackathons"
-            desc="Explore all hackathons on the platform."
-            color="pink"
-          />
-          {can('view_reports') && (
-            <ActionCard
-              to="/reports"
-              title="Reports"
-              desc="Analytics, verdict breakdowns, and team performance summaries."
-              color="purple"
-            />
-          )}
-          {can('view_admin_panel') && (
-            <ActionCard
-              to="/admin"
-              title="Admin Panel"
-              desc="Manage users, roles, and platform settings."
-              color="purple"
-            />
-          )}
-          {can('create_hackathon') && (
-            <ActionCard
-              to="/hackathons/new"
-              title="Host Hackathon"
-              desc="Launch a new hackathon with problem statements and teams."
-              color="cyan"
-            />
-          )}
-        </div>
+    <PortalMain
+      kicker={roleKicker(user?.role)}
+      title={`${greeting()}, ${name}`}
+      sub={student ? 'Pick a contest, team up and start playing.' : 'Everything you look after on Zeckathon, in one place.'}
+    >
+      <div className="px-tiles">
+        {tiles.map((t) => (
+          <Link key={t.to} to={t.to} className="px-tile">
+            <i><Icon name={t.icon as never} /></i>
+            <b>{t.title}</b>
+            <small>{t.text}</small>
+          </Link>
+        ))}
       </div>
-    </PageLayout>
+
+      <section className="jx-card">
+        <div className="jx-sh">
+          <h3>{student ? 'Contests you can join' : 'Live and upcoming contests'}</h3>
+          <Link className="jx-a" to="/hackathons">All contests</Link>
+        </div>
+        {contests === null ? (
+          <p className="jx-empty">Loading…</p>
+        ) : live.length ? (
+          <ul className="jx-list px-rows">
+            {live.map((h) => {
+              const st = getHackathonStatus(h.start_date, h.end_date);
+              return (
+                <li key={h.id}>
+                  <div>
+                    <b>{h.name}{h.pinned && <span className="px-pin">Pinned</span>}</b>
+                    <small>{[h.partner_name, formatHackathonDateRange(h.start_date, h.end_date)].filter(Boolean).join(' · ')}</small>
+                  </div>
+                  <span className="px-kv"><b>{h.team_count ?? 0}</b>Teams</span>
+                  {h.participant_count != null && <span className="px-kv"><b>{h.participant_count}</b>People</span>}
+                  <span className={`jx-st ${STATUS_CLASS[st.status]}`}><i></i>{st.label}</span>
+                  <Link className="jx-a" to={hackathonPath(h)}>{student ? 'Open' : 'Manage'}</Link>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="jx-empty">No contests are running right now. New ones appear here as soon as they open.</p>
+        )}
+      </section>
+      <p className="jx-help">Questions? Write to <a href="mailto:contactus@zetheta.com">contactus@zetheta.com</a></p>
+    </PortalMain>
   );
 }

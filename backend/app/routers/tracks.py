@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_active_user, require_permission
 from app.database import get_db
-from app.models import Hackathon, HackathonRound, ProblemStatement, Team, Track, User
+from app.models import Hackathon, HackathonRound, JudgeAssignment, ProblemStatement, Team, Track, User
 from app.routers.common import can_manage_hackathon
 from app.schemas import TeamTrackIn, TrackIn, TrackOut, TrackSettingsIn
 from app.services.tracks import lock_reason, user_team
@@ -79,7 +79,8 @@ def add_track(hackathon_id: int, payload: TrackIn, db: Session = Depends(get_db)
         raise HTTPException(status_code=400, detail="There is already a track with that name")
     order = payload.sort_order if payload.sort_order is not None else max([t.sort_order for t in hackathon.tracks], default=0) + 1
     track = Track(hackathon_id=hackathon.id, name=payload.name, label=payload.label,
-                  description=payload.description, sort_order=order)
+                  description=payload.description, sort_order=order, areas=payload.areas,
+                  judging_at=payload.judging_at, meet_url=payload.meet_url)
     db.add(track)
     db.commit()
     db.refresh(track)
@@ -95,6 +96,9 @@ def edit_track(hackathon_id: int, track_id: int, payload: TrackIn, db: Session =
     if any(t.id != track.id and t.name.lower() == payload.name.lower() for t in hackathon.tracks):
         raise HTTPException(status_code=400, detail="There is already a track with that name")
     track.name, track.label, track.description = payload.name, payload.label, payload.description
+    for field in ("areas", "judging_at", "meet_url"):
+        if field in payload.model_fields_set:
+            setattr(track, field, getattr(payload, field))
     if payload.sort_order is not None:
         track.sort_order = payload.sort_order
     db.commit()
@@ -118,6 +122,7 @@ def delete_track(hackathon_id: int, track_id: int, db: Session = Depends(get_db)
             if row.track_ids and not ids:
                 raise HTTPException(status_code=400, detail=f"{row.name or f'Round {row.number}'} is only for this track. Change that round first.")
             row.track_ids, row.track_games = ids or None, games or None
+    db.query(JudgeAssignment).filter(JudgeAssignment.track_id == track.id).delete(synchronize_session=False)
     db.delete(track)
     db.commit()
     log.info("Track %s removed from hackathon %s by user %s", track_id, hackathon.id, user.id)
@@ -127,7 +132,11 @@ def delete_track(hackathon_id: int, track_id: int, db: Session = Depends(get_db)
 def track_settings(hackathon_id: int, payload: TrackSettingsIn, db: Session = Depends(get_db),
                    user: User = Depends(require_permission("edit_hackathon"))):
     hackathon = _managed(db, hackathon_id, user)
-    hackathon.track_deadline = payload.track_deadline
+    if "track_deadline" in payload.model_fields_set or not payload.model_fields_set:
+        hackathon.track_deadline = payload.track_deadline
+    for field in ("judging_at", "judging_meet_url"):
+        if field in payload.model_fields_set:
+            setattr(hackathon, field, getattr(payload, field))
     db.commit()
     return {"track_deadline": hackathon.track_deadline.isoformat() + "Z" if hackathon.track_deadline else None}
 

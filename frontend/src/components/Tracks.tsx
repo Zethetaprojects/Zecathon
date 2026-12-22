@@ -1,7 +1,7 @@
 /** Tracks (docs/tracks.md): the team's track picker, the organiser's track list, statement
  * placement fields and the leaderboard track filter. */
 import { useEffect, useState } from 'react';
-import { tracksApi } from '../api/tracks';
+import { JUDGE_AREAS, tracksApi } from '../api/tracks';
 import { HackathonRound, MyTrack, Track } from '../types';
 import { formatError } from '../utils/formatError';
 import { formatDateTime, isPast, toDatetimeLocalValue } from '../utils/hackathon';
@@ -198,7 +198,9 @@ export function TracksManager({
   const [tracks, setTracks] = useState<Track[]>([]);
   const [draft, setDraft] = useState({ name: '', label: '', description: '' });
   const [editing, setEditing] = useState<number | null>(null);
-  const [edit, setEdit] = useState({ name: '', label: '', description: '' });
+  const [edit, setEdit] = useState<{ name: string; label: string; description: string; areas: string[]; meet_url: string }>({
+    name: '', label: '', description: '', areas: [], meet_url: '',
+  });
   const [deadline, setDeadline] = useState(toDatetimeLocalValue(trackDeadline));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -287,13 +289,34 @@ export function TracksManager({
                   onChange={(e) => setEdit({ ...edit, description: e.target.value })}
                   placeholder="Short description (optional)"
                 />
+                <div className="sm:col-span-2">
+                  <span className="block text-[11px] pixel-caps text-slate-400 mb-1">Judges' expertise (shown to judges as a match)</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {JUDGE_AREAS.map((a) => {
+                      const on = edit.areas.includes(a);
+                      return (
+                        <button key={a} type="button" aria-pressed={on}
+                          onClick={() => setEdit({ ...edit, areas: on ? edit.areas.filter((x) => x !== a) : [...edit.areas, a] })}
+                          className={`px-2.5 py-1 rounded-full text-[11px] border transition ${on ? 'border-neon-cyan/60 text-neon-cyan bg-neon-cyan/10' : 'border-white/15 text-slate-400 hover:text-white'}`}>
+                          {a}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <input
+                  className={`${input} sm:col-span-2`}
+                  value={edit.meet_url}
+                  onChange={(e) => setEdit({ ...edit, meet_url: e.target.value })}
+                  placeholder="Judging meeting link for this track (optional), e.g. https://meet.google.com/…"
+                />
                 <div className="flex gap-2 sm:col-span-2">
                   <button
                     type="button"
                     disabled={busy || !edit.name.trim()}
                     onClick={() =>
                       run(async () => {
-                        await tracksApi.update(hackathonId, t.id, edit);
+                        await tracksApi.update(hackathonId, t.id, { ...edit, meet_url: edit.meet_url.trim() || null });
                         setEditing(null);
                       }, 'Track saved.')
                     }
@@ -317,6 +340,8 @@ export function TracksManager({
                   <p className="text-[11px] text-slate-500">
                     {t.team_count ?? 0} team{t.team_count === 1 ? '' : 's'}
                     {t.description ? ` · ${t.description}` : ''}
+                    {t.areas?.length ? ` · Judges: ${t.areas.join(', ')}` : ''}
+                    {t.meet_url ? ' · Own meeting link' : ''}
                   </p>
                 </div>
                 <div className="flex gap-1">
@@ -330,7 +355,7 @@ export function TracksManager({
                     type="button"
                     onClick={() => {
                       setEditing(t.id);
-                      setEdit({ name: t.name, label: t.label ?? '', description: t.description ?? '' });
+                      setEdit({ name: t.name, label: t.label ?? '', description: t.description ?? '', areas: t.areas ?? [], meet_url: t.meet_url ?? '' });
                     }}
                     className="px-2 py-1 text-xs text-slate-300 hover:text-neon-cyan"
                   >

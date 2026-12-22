@@ -88,6 +88,11 @@ export interface Hackathon {
   tracks?: Track[];
   /** After this (UTC) teams can no longer pick or change their track themselves. */
   track_deadline?: string | null;
+  /** The final judging session (judges' dashboard); a track may set its own. */
+  judging_at?: string | null;
+  judging_meet_url?: string | null;
+  /** Confirmed judges who agreed to appear on the contest page. */
+  judges?: { name: string; designation: string | null; company: string | null; photo_path: string | null; tracks: string[] }[];
   /** Pinned to the top of the hackathon lists by Zeckathon staff. */
   pinned?: boolean;
 }
@@ -101,6 +106,11 @@ export interface Track {
   description?: string | null;
   sort_order: number;
   team_count?: number | null;
+  /** Expertise areas a judge needs (judges' "Matching my expertise"). */
+  areas?: string[] | null;
+  /** This track's own judging session, if it differs from the hackathon's. */
+  judging_at?: string | null;
+  meet_url?: string | null;
 }
 
 export interface MyTrack {

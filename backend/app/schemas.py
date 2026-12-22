@@ -114,7 +114,9 @@ class AdminPasswordUpdate(BaseModel):
 
 
 class PasswordChange(BaseModel):
-    current_password: str
+    # Not needed while the account still has the temporary password an admin gave it:
+    # signing in with that password already proved the person knows it.
+    current_password: str = ""
     new_password: str
 
     @field_validator("new_password")
@@ -302,6 +304,8 @@ class HackathonOut(HackathonBase):
     game_window_start: Optional[datetime] = None
     game_window_end: Optional[datetime] = None
     track_deadline: Optional[datetime] = None
+    judging_at: Optional[datetime] = None
+    judging_meet_url: Optional[str] = None
     pinned: bool = False
 
     model_config = ConfigDict(from_attributes=True)
@@ -753,6 +757,8 @@ class HackathonPublicDetail(HackathonPublicOut):
     game_window_end: Optional[datetime] = None
     track_deadline: Optional[datetime] = None
     tracks: List["TrackOut"] = []
+    # Confirmed judges who agreed to be listed (judges' panel setup).
+    judges: List[dict] = []
 
 
 class HackathonPublicStats(BaseModel):
@@ -792,11 +798,57 @@ StaffSubmissionDetail.model_rebuild()
 
 
 # Track schemas
+JUDGE_AREAS = [
+    "Investing & markets", "Banking & payments", "Risk & fraud", "HR & talent", "Marketing & strategy",
+    "HealthTech", "Software engineering", "Data & AI", "Product & design", "Entrepreneurship",
+]
+
+
+def _meet_url(v: Optional[str]) -> Optional[str]:
+    v = (v or "").strip()
+    if not v:
+        return None
+    if not re.match(r"^https://[^\s]+$", v) or len(v) > 300:
+        raise ValueError("The meeting link must be a full https:// link")
+    return v
+
+
+def _areas(v: Optional[List[str]], most: int = 10) -> Optional[List[str]]:
+    if v is None:
+        return None
+    out = [a for a in dict.fromkeys(v) if a]
+    bad = [a for a in out if a not in JUDGE_AREAS]
+    if bad:
+        raise ValueError(f"Unknown expertise area: {bad[0]}")
+    if len(out) > most:
+        raise ValueError(f"Pick up to {most} areas")
+    return out
+
+
 class TrackIn(BaseModel):
     name: str
     label: Optional[str] = None
     description: Optional[str] = None
     sort_order: Optional[int] = None
+    # Left out = unchanged on edit.
+    areas: Optional[List[str]] = None
+    judging_at: Optional[datetime] = None
+    meet_url: Optional[str] = None
+
+    @field_validator("areas")
+    @classmethod
+    def _areas_ok(cls, v):
+        return _areas(v)
+
+    @field_validator("judging_at")
+    @classmethod
+    def _judging_at(cls, v):
+        return to_naive_utc(v)
+
+    @field_validator("meet_url")
+    @classmethod
+    def _meet(cls, v):
+        return _meet_url(v)
 
     @field_validator("name")
     @classmethod
@@ -831,17 +883,28 @@ class TrackOut(BaseModel):
     description: Optional[str] = None
     sort_order: int = 0
     team_count: Optional[int] = None
+    areas: Optional[List[str]] = None
+    judging_at: Optional[datetime] = None
+    meet_url: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 
 
 class TrackSettingsIn(BaseModel):
     track_deadline: Optional[datetime] = None
+    # The final judging session; left out = unchanged.
+    judging_at: Optional[datetime] = None
+    judging_meet_url: Optional[str] = None
 
-    @field_validator("track_deadline")
+    @field_validator("track_deadline", "judging_at")
     @classmethod
     def _deadline(cls, v):
         return to_naive_utc(v)
+
+    @field_validator("judging_meet_url")
+    @classmethod
+    def _meet(cls, v):
+        return _meet_url(v)
 
 
 class TeamTrackIn(BaseModel):

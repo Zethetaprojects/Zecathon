@@ -6,6 +6,7 @@ import { roundsApi, RoundSettings } from '../api/rounds';
 import { gamesApi } from '../api/games';
 import { AttemptRule, Game, Hackathon, HackathonRound, LeaderboardEntry, RoundKind, Team, Track } from '../types';
 import { TracksManager } from '../components/Tracks';
+import JudgesManager from '../components/JudgesManager';
 import { formatError } from '../utils/formatError';
 import { formatDateTime, isPast, toDatetimeLocalValue } from '../utils/hackathon';
 import { useConfirm } from '../hooks/useConfirm';
@@ -327,6 +328,7 @@ export default function HackathonRounds() {
         </div>
 
         <TracksManager hackathonId={hackathonId} trackDeadline={hackathon.track_deadline} onChanged={setHackathonTracks} />
+        <JudgesManager hackathonId={hackathonId} tracks={tracks} judgingAt={hackathon.judging_at} meetUrl={hackathon.judging_meet_url} />
 
         {error && <div className="mb-6 px-4 py-3 rounded bg-neon-pink/10 border border-neon-pink/30 text-neon-pink text-sm">{error}</div>}
         {notice && (
