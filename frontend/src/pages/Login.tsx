@@ -4,6 +4,7 @@ import { authApi } from '../api/auth';
 import { useAuth } from '../hooks/useAuth';
 import { formatError } from '../utils/formatError';
 import AuthShell, { ZethetaButton } from '../components/AuthShell';
+import PasswordInput from '../components/PasswordInput';
 
 export default function Login() {
   const params = new URLSearchParams(useLocation().search);
@@ -85,9 +86,8 @@ export default function Login() {
               <rect x="4" y="10" width="16" height="11" rx="2" />
               <path d="M8 10V7a4 4 0 0 1 8 0v3" />
             </svg>
-            <input
+            <PasswordInput
               id="login-password"
-              type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required

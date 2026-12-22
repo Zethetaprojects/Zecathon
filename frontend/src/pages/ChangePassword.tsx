@@ -4,6 +4,7 @@ import { authApi } from '../api/auth';
 import { useAuth } from '../hooks/useAuth';
 import { formatError } from '../utils/formatError';
 import AuthShell from '../components/AuthShell';
+import PasswordInput from '../components/PasswordInput';
 
 const SYMBOLS = `!@#$%^&*()_+-=[]{}|;':",./<>?`;
 const RULES: { label: string; test: (pw: string) => boolean }[] = [
@@ -49,7 +50,7 @@ export default function ChangePassword() {
     <div className="au-f">
       <label className="pg-label" htmlFor={id}>{label}</label>
       <div className="pg-field">
-        <input id={id} type="password" value={value} onChange={(e) => set(e.target.value)} required autoComplete={auto} />
+        <PasswordInput id={id} value={value} onChange={(e) => set(e.target.value)} required autoComplete={auto} />
       </div>
     </div>
   );

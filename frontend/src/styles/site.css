@@ -800,3 +800,6 @@ table.m-cards td:empty{display:none}
 .dt-name{font-size:26px;overflow-wrap:anywhere}
 .thon{white-space:normal}
 }
+.pg-eye{flex:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin-right:-8px;border:0;border-radius:10px;background:transparent;color:#8a8fb8;cursor:pointer;transition:color .2s,background .2s}
+.pg-eye:hover,.pg-eye:focus-visible{color:#ffd21f;background:rgba(255,255,255,.06);outline:0}
+.pg-eye svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
