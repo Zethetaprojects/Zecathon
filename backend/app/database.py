@@ -60,6 +60,8 @@ MIGRATION_SPECS = {
         ("judging_at", "TIMESTAMP"),
         ("judging_meet_url", "VARCHAR"),
         ("pinned_at", "TIMESTAMP"),
+        ("prize_pool", "VARCHAR"),
+        ("prizes", "JSON"),
     ],
     "users": [
         ("tokens_valid_after", "TIMESTAMP"),

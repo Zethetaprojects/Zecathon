@@ -207,6 +207,24 @@ class HackathonBase(BaseModel):
     partner_name: Optional[str] = None
     partner_slug: Optional[str] = None
     partner_website: Optional[str] = None
+    prize_pool: Optional[str] = None
+    prizes: Optional[List[str]] = None
+
+    @field_validator("prize_pool")
+    @classmethod
+    def validate_prize_pool(cls, v: Optional[str]) -> Optional[str]:
+        v = (v or "").strip()
+        if len(v) > 40:
+            raise ValueError("Prize pool can be at most 40 characters")
+        return v or None
+
+    @field_validator("prizes")
+    @classmethod
+    def validate_prizes(cls, v: Optional[List[str]]) -> Optional[List[str]]:
+        out = [p.strip() for p in (v or []) if p and p.strip()]
+        if len(out) > 10 or any(len(p) > 30 for p in out):
+            raise ValueError("Up to 10 prizes, each at most 30 characters")
+        return out or None
 
     @field_validator("partner_name")
     @classmethod
@@ -726,6 +744,8 @@ class HackathonPublicOut(BaseModel):
     problem_statement_count: int = 0
     team_count: int = 0
     pinned: bool = False
+    prize_pool: Optional[str] = None
+    prizes: Optional[List[str]] = None
 
     model_config = ConfigDict(from_attributes=True)
 

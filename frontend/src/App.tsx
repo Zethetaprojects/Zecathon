@@ -4,6 +4,7 @@ import PageLayout from './components/PageLayout';
 import LoadingScreen from './components/LoadingScreen';
 import { AuthProvider, useAuth } from './hooks/useAuth';
 import JudgeGate from './components/JudgeGate';
+import { ParticipantGate } from './pages/participant/common';
 import { ConfirmProvider } from './hooks/useConfirm';
 import { MusicProvider } from './components/MusicProvider';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -57,11 +58,20 @@ const JudgeDashboard = lazy(() => import('./pages/judge/JudgeDashboard'));
 const JudgeHackathons = lazy(() => import('./pages/judge/JudgeHackathons'));
 const JudgeReports = lazy(() => import('./pages/judge/JudgeReports'));
 const JudgeProfile = lazy(() => import('./pages/judge/JudgeProfile'));
+const ParticipantSetup = lazy(() => import('./pages/participant/ParticipantSetup'));
+const ParticipantDashboard = lazy(() => import('./pages/participant/ParticipantDashboard'));
+const ParticipantHackathons = lazy(() => import('./pages/participant/ParticipantHackathons'));
+const ParticipantProfile = lazy(() => import('./pages/participant/ParticipantProfile'));
 
-/** Judges get the judges' panel at the same addresses everyone else uses, once their setup is finished. */
-function ForJudges({ judge, other }: { judge: React.ReactNode; other: React.ReactNode }) {
+/**
+ * Judges get the judges' panel and participants the participants' portal at the same addresses
+ * everyone else uses (judges once their setup is finished; participants once they finish or skip theirs).
+ */
+function ForJudges({ judge, participant, other }: { judge: React.ReactNode; participant?: React.ReactNode; other: React.ReactNode }) {
   const { user } = useAuth();
-  return <>{user?.role === 'judge' ? <JudgeGate>{judge}</JudgeGate> : other}</>;
+  if (user?.role === 'judge') return <JudgeGate>{judge}</JudgeGate>;
+  if (user?.role === 'participant' && participant) return <ParticipantGate>{participant}</ParticipantGate>;
+  return <>{other}</>;
 }
 
 const pageFallback = (
@@ -97,9 +107,10 @@ function App() {
                 {/* Public: anyone can play as a guest; signed-in players can also save scores. */}
                 <Route path="/play/:slug" element={<PlayGame />} />
                 <Route element={<PrivateRoute />}>
-                  <Route path="/dashboard" element={<ForJudges judge={<JudgeDashboard />} other={<Dashboard />} />} />
+                  <Route path="/dashboard" element={<ForJudges judge={<JudgeDashboard />} participant={<ParticipantDashboard />} other={<Dashboard />} />} />
                   <Route path="/judge/setup" element={<JudgeSetup />} />
-                  <Route path="/profile" element={<ForJudges judge={<JudgeProfile />} other={<ProfilePage />} />} />
+                  <Route path="/participant/setup" element={<ParticipantSetup />} />
+                  <Route path="/profile" element={<ForJudges judge={<JudgeProfile />} participant={<ParticipantProfile />} other={<ProfilePage />} />} />
                   <Route path="/change-password" element={<ChangePassword />} />
                   <Route element={<PermissionRoute feature="view_api_docs" />}>
                     <Route path="/api-docs" element={<ApiDocsPage />} />
@@ -126,7 +137,7 @@ function App() {
                       <Route path="settings" element={<SuperadminSettings />} />
                     </Route>
                   </Route>
-                  <Route path="/hackathons" element={<ForJudges judge={<JudgeHackathons />} other={<Hackathons />} />} />
+                  <Route path="/hackathons" element={<ForJudges judge={<JudgeHackathons />} participant={<ParticipantHackathons />} other={<Hackathons />} />} />
                     <Route path="/hackathons/:id/teams" element={<HackathonTeams />} />
                   <Route path="/hackathons/:id/rounds/:number/interview" element={<InterviewRound />} />
                   <Route path="/hackathons/:id/rounds/:number/interview/:inviteId" element={<InterviewResult />} />

@@ -1,6 +1,7 @@
 import { ReactNode } from 'react';
 import Navbar from './Navbar';
 import Footer from './Footer';
+import { useAuth } from '../hooks/useAuth';
 
 interface Props {
   children: ReactNode;
@@ -20,8 +21,11 @@ interface Props {
  * (pure CSS, stilled for prefers-reduced-motion), sticky glass nav, footer.
  */
 export default function PageLayout({ children, className = '', site = false, portal = false }: Props) {
+  // Participants get the participants' portal look (yellow); everyone else the judges' panel theme (.jt).
+  const { user } = useAuth();
+  const theme = portal ? (user?.role === 'participant' ? ' jx-page' : ' jx-page jt') : '';
   return (
-    <div className={`v2-root zk-shell min-h-screen flex flex-col${portal ? ' jx-page' : ''}`}>
+    <div className={`v2-root zk-shell min-h-screen flex flex-col${theme}`}>
       <div className="v2-aur1" aria-hidden="true"></div>
       <div className="v2-aur2" aria-hidden="true"></div>
       <div className="v2-dots" aria-hidden="true"></div>

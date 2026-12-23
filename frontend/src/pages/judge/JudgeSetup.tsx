@@ -75,11 +75,11 @@ const keys = (fn: () => void) => ({
   },
 });
 
-export function SetupShell({ children }: { children: React.ReactNode }) {
+export function SetupShell({ children, judge = true }: { children: React.ReactNode; judge?: boolean }) {
   const { logout } = useAuth();
   const navigate = useNavigate();
   return (
-    <div className="v2-root zk-shell min-h-screen flex flex-col jx-page">
+    <div className={`v2-root zk-shell min-h-screen flex flex-col jx-page${judge ? ' jt' : ''}`}>
       <div className="v2-aur1" aria-hidden="true"></div>
       <div className="v2-aur2" aria-hidden="true"></div>
       <div className="v2-dots" aria-hidden="true"></div>

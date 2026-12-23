@@ -6,26 +6,31 @@ export default function PortalMain({
   title,
   sub,
   actions,
+  className = '',
   children,
 }: {
   kicker: string;
   title: React.ReactNode;
   sub?: React.ReactNode;
   actions?: React.ReactNode;
+  /** Extra classes on <main>, e.g. "pp" for the participants' portal. */
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
     <PageLayout portal>
-      <main className="jx">
+      <main className={`jx${className ? ` ${className}` : ''}`}>
         <div className="jx-w">
-          <header className="jx-h px-hd">
-            <div>
-              <p className="jx-k">{kicker}</p>
-              <h1>{title}</h1>
-              {sub && <p className="jx-sub">{sub}</p>}
-            </div>
-            {actions && <div className="px-hda">{actions}</div>}
-          </header>
+          {title && (
+            <header className="jx-h px-hd">
+              <div>
+                <p className="jx-k">{kicker}</p>
+                <h1>{title}</h1>
+                {sub && <p className="jx-sub">{sub}</p>}
+              </div>
+              {actions && <div className="px-hda">{actions}</div>}
+            </header>
+          )}
           {children}
         </div>
       </main>

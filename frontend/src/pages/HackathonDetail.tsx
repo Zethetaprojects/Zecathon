@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import ParticipantContest from './participant/ParticipantContest';
 import { setHead } from '../seo/head';
 import { OG_IMAGE, SITE_URL } from '../seo/pages';
 import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
@@ -682,6 +683,11 @@ export default function HackathonDetail() {
         </div>
       </PageLayout>
     );
+  }
+
+  // Signed-in participants get the participants' portal contest page.
+  if (user?.role === 'participant' && !publicView && !isManager) {
+    return <ParticipantContest hackathon={hackathon} rounds={rounds} myTeam={myTeam} submissions={mySubmissions} onChanged={() => fetchHackathon()} />;
   }
 
   const status = getHackathonStatus(hackathon.start_date, hackathon.end_date);

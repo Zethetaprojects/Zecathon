@@ -216,6 +216,10 @@ class Hackathon(Base):
     judging_meet_url = Column(String, nullable=True)
     # Pinned to the top of the hackathon lists (staff); the latest pin comes first. NULL = not pinned.
     pinned_at = Column(DateTime, nullable=True)
+    # Shown to participants (contest page, hackathon list): e.g. "₹30 Lakhs" and the
+    # per-team prizes in order, e.g. ["₹2.5L", "₹1.5L", "₹1L"]. Empty = not shown.
+    prize_pool = Column(String, nullable=True)
+    prizes = Column(JSON, nullable=True)
     created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
     created_at = Column(DateTime, default=dt.datetime.utcnow)
     updated_at = Column(DateTime, nullable=True, default=dt.datetime.utcnow, onupdate=dt.datetime.utcnow)
@@ -278,6 +282,33 @@ class JudgeProfile(Base):
     pledge_signed_at = Column(DateTime, nullable=True)
     setup_done_at = Column(DateTime, nullable=True)
     checklist = Column(JSON, nullable=True)  # {"guide": true, "meet": true}
+    updated_at = Column(DateTime, default=dt.datetime.utcnow, onupdate=dt.datetime.utcnow)
+
+    user = relationship("User")
+
+
+class ParticipantProfile(Base):
+    """A participant's profile (docs/participants-portal.md): set up on first sign-in,
+    shown to organisers and, if they agree, to recruiters."""
+
+    __tablename__ = "participant_profiles"
+
+    user_id = Column(Integer, ForeignKey("users.id"), primary_key=True)
+    full_name = Column(String, nullable=True)
+    mobile = Column(String, nullable=True)
+    college = Column(String, nullable=True)
+    course = Column(String, nullable=True)
+    grad_year = Column(Integer, nullable=True)
+    city = Column(String, nullable=True)
+    photo_path = Column(String, nullable=True)
+    interests = Column(JSON, nullable=True)  # up to 3 tracks they're interested in
+    skills = Column(JSON, nullable=True)
+    linkedin = Column(String, nullable=True)
+    github = Column(String, nullable=True)
+    recruiter_visible = Column(Boolean, nullable=False, default=True)
+    whatsapp = Column(Boolean, nullable=False, default=True)
+    setup_done_at = Column(DateTime, nullable=True)
+    setup_skipped_at = Column(DateTime, nullable=True)
     updated_at = Column(DateTime, default=dt.datetime.utcnow, onupdate=dt.datetime.utcnow)
 
     user = relationship("User")

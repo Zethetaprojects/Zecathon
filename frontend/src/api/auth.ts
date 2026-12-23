@@ -18,6 +18,8 @@ export const authApi = {
 
   // Sign in with ZeTheta. Starting a sign-in is a full-page navigation to
   // /api/auth/zetheta/start; these are the XHR parts of the flow.
+  /** Sign out everywhere: tokens issued before now stop working. */
+  logoutAll: () => api.post('/auth/me/logout-all'),
   zethetaConfig: () => api.get<{ enabled: boolean }>('/auth/zetheta/config'),
   zethetaExchange: (code: string) =>
     api.post<{ access_token: string; token_type: string }>('/auth/zetheta/exchange', { code }),
