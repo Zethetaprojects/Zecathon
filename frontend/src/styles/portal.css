@@ -353,7 +353,7 @@
 .jo-alert{margin:0 0 18px;padding:12px 14px;border-radius:12px;font-size:14px;color:#ffc2cf;background:rgba(255,80,120,.08);border:1px solid rgba(255,120,150,.3)}
 .jo-chip,.jo-opt,.jo-pl,.jo-tg{cursor:pointer;user-select:none}
 .jo-chip:focus-visible,.jo-opt:focus-visible,.jo-pl:focus-visible,.jo-tg:focus-visible,.jx-row1:focus-visible{outline:2px solid #cdb4f7;outline-offset:2px}
-button.db-btn,button.jo-ghost,button.jo-skip,button.jo-back,button.jx-b,button.jx-a,button.db-out{font:inherit;cursor:pointer;background:none}
+:where(button.db-btn,button.jo-ghost,button.jo-skip,button.jo-back,button.jx-b,button.jx-a,button.jx-st,button.jx-more,button.px-plain){font:inherit;color:inherit;cursor:pointer;background:none;border:0;padding:0}:where(button.db-out){cursor:pointer;background:none}
 button.db-btn{border:0}
 button.db-btn.g{border:1px solid rgba(255,255,255,.2)}
 button.db-btn:disabled,button.jx-b:disabled{opacity:.55;cursor:default}
@@ -362,7 +362,7 @@ button.db-btn:disabled,button.jx-b:disabled{opacity:.55;cursor:default}
 .jx-seg label{cursor:pointer}
 .jx-seg label.on{background:rgba(180,143,240,.3)!important;color:#fff!important;font-weight:600!important;box-shadow:inset 0 0 0 1px rgba(205,176,250,.75)!important}
 .jx-seg label.on em,.jx-seg label.on small{color:#e2d3fb!important}
-.jx-sw.on{background:#cdb4f7!important}
+.jx-bar .jx-sw.on{background:#cdb4f7!important}
 .jx-search input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#eef0ff;font:inherit}
 .jx-sec.show,.jx-pane.show{display:block}
 .jx-tr{cursor:pointer}
@@ -400,3 +400,38 @@ button.db-btn:disabled,button.jx-b:disabled{opacity:.55;cursor:default}
 .px-acc small{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8b8fa8}
 .px-acc span{display:block;margin-top:3px;color:#fff;font-size:14px;word-break:break-word}
 @media (max-width:640px){.px-acts{margin-left:0}.px-kv{align-items:flex-start}}
+
+/* Signed-in pages (.jx-page): the top bar, backdrop and footer exactly as in the judges' portal design. */
+.jx-page{line-height:normal}
+.jx-page .v2-brand{gap:12px}
+.jx-page .v2-brand img{height:44px}
+.jx-page .v2-brand span{height:auto}
+.jx-page .v2-bt{font-size:25px;line-height:25px;letter-spacing:.1em}
+.jx-page .v2-brand small{display:block;font-size:13.5px;line-height:13.5px;letter-spacing:.14em;margin:0 0 1px}
+.jx-page .v2-menu a{line-height:normal}
+.jx-page .v2-menu a:hover{background:rgba(255,255,255,.06)!important;color:#fff!important}
+.jx-page .v2-mi.on{color:#efe5ff!important;background:rgba(180,143,240,.26)!important;box-shadow:inset 0 0 0 1px rgba(205,176,250,.55)!important}
+.jx-page .v2-aur1,.jx-page .v2-aur2{opacity:.55!important}
+.jx-page .v2-dots{opacity:.5!important}
+.jx-page .zk-snd{width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);color:#c9cdee}
+.jx-page .zk-snd svg{width:18px;height:18px}
+.jx-page .db-out{font-family:'Orbitron',sans-serif;font-weight:700;font-size:12px;letter-spacing:.12em;line-height:normal;text-transform:uppercase;color:#c9cdee;padding:12px 18px;border-radius:10px;border:1px solid rgba(255,255,255,.16)}
+.jx-page .db-out:hover{color:#fff;border-color:rgba(255,255,255,.3)}
+.jx-page .v2-foot{padding:60px 0 40px;margin-top:0}
+.jx-page .v2-fcols h4{color:#8b8fa8!important}
+.jx-page .v2-fcols div a,.jx-page .v2-fbot{line-height:normal}
+.jx-page .v2-fcols .v2-brand{gap:12px}
+/* Phones, as in the design: wordmark + Log out next to the menu; sound and name chip in the menu instead. */
+@media (max-width:560px){
+  .jx-page .v2-brand{gap:12px}
+  .jx-page .v2-brand img{height:36px}
+  .jx-page .v2-nav .v2-brand span{display:flex!important;height:auto}
+  .jx-page .v2-bt{font-size:19px;line-height:19px}
+  .jx-page .v2-brand small{display:block;font-size:11px;line-height:11px;letter-spacing:.14em;margin-top:5px}
+  .jx-page .v2-navr .zk-tools,.jx-page .v2-navr .db-me{display:none!important}
+  .jx-page .v2-navr .zk-desk-out{display:inline-block}
+  .jx-page .db-out{padding:10px 12px;font-size:10.5px}
+}
+.px-hd>div:first-child{flex:1 1 auto;min-width:0}
+.jx-ul{list-style:disc}
+.jo-in select:invalid{color:#5d628c}.jo-in select option{color:#eef0ff;background:#0b0c16}

@@ -54,7 +54,7 @@ export default function JudgeHackathons() {
     if (status === 'interested') {
       return (
         <button type="button" className="jx-st wait" title="Withdraw your interest" disabled={busy === `${c.id}-${trackId}`}
-          onClick={() => act(c, trackId, false)} style={{ border: 0, cursor: 'pointer' }}>
+          onClick={() => act(c, trackId, false)}>
           <i></i>Interest sent
         </button>
       );
@@ -91,7 +91,7 @@ export default function JudgeHackathons() {
           )}
         </ul>
         {hidden.length > 0 && (
-          <button type="button" className="jx-more" style={{ display: 'block', background: 'none', border: 0, cursor: 'pointer', font: 'inherit' }}
+          <button type="button" className="jx-more" style={{ display: 'block', width: '100%', textAlign: 'left' }}
             onClick={() => setShowAll((s) => ({ ...s, [c.id]: true }))}>
             {hidden.length} more track{hidden.length === 1 ? '' : 's'} outside your expertise · <u>Show</u>
           </button>

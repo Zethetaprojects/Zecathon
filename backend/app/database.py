@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 import logging
 
 from sqlalchemy import create_engine, inspect, text
@@ -264,3 +265,22 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+@contextmanager
+def schema_lock(bind):
+    """Serialise startup schema changes across workers (a Postgres advisory lock).
+
+    Without it, workers starting together race to create the same tables, columns and
+    types, and all but one fail with "already exists". SQLite needs no lock."""
+    if bind.dialect.name != "postgresql":
+        yield
+        return
+    with bind.connect() as conn:
+        conn.execute(text("SELECT pg_advisory_lock(726354)"))
+        conn.commit()
+        try:
+            yield
+        finally:
+            conn.execute(text("SELECT pg_advisory_unlock(726354)"))
+            conn.commit()

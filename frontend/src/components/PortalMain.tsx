@@ -15,7 +15,7 @@ export default function PortalMain({
   children: React.ReactNode;
 }) {
   return (
-    <PageLayout>
+    <PageLayout portal>
       <main className="jx">
         <div className="jx-w">
           <header className="jx-h px-hd">

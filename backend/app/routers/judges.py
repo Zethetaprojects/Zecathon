@@ -90,7 +90,7 @@ class ProfileIn(BaseModel):
     whatsapp: Optional[bool] = None
     # The four pledge commitments, all ticked.
     pledge: Optional[bool] = None
-    # Setup finished (or skipped to the end).
+    # Setup finished: needs every required field and the pledge.
     finish: Optional[bool] = None
 
     @field_validator("full_name", "designation", "company", "industry", "experience", "city", "country", "timezone")
@@ -207,6 +207,15 @@ def my_profile(db: Session = Depends(get_db), user: User = Depends(_panel_user))
     return profile_out(row, user)
 
 
+# Steps 1 and 2 of setup: a judge can't finish (or use the panel) without them.
+REQUIRED_SETUP = [
+    ("full_name", "full name"), ("designation", "designation"), ("company", "company"), ("industry", "industry"),
+    ("experience", "years of experience"), ("linkedin", "LinkedIn profile"), ("areas", "areas of expertise"),
+    ("judges_kind", "what you judge"), ("availability", "availability"), ("mobile", "mobile number"),
+    ("city", "city"), ("country", "country"), ("timezone", "time zone"),
+]
+
+
 @router.put("/me")
 def update_my_profile(payload: ProfileIn, db: Session = Depends(get_db), user: User = Depends(_panel_user)):
     row = _profile(db, user)
@@ -221,6 +230,9 @@ def update_my_profile(payload: ProfileIn, db: Session = Depends(get_db), user: U
     if payload.pledge and not row.pledge_signed_at:
         row.pledge_signed_at = dt.datetime.utcnow()
     if payload.finish:
+        missing = [label for field, label in REQUIRED_SETUP if not getattr(row, field)]
+        if missing:
+            raise HTTPException(status_code=400, detail="Fill in these first: " + ", ".join(missing))
         if not row.pledge_signed_at:
             raise HTTPException(status_code=400, detail="Tick all four commitments in the judge pledge to finish")
         row.setup_done_at = row.setup_done_at or dt.datetime.utcnow()

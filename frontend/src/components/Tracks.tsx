@@ -214,7 +214,9 @@ export function TracksManager({
   useEffect(() => {
     load().catch(() => setTracks([]));
   }, [hackathonId]);
-  useEffect(() => setDeadline(toDatetimeLocalValue(trackDeadline)), [trackDeadline]);
+  useEffect(() => {
+    setDeadline(toDatetimeLocalValue(trackDeadline));
+  }, [trackDeadline]);
 
   const run = async (fn: () => Promise<unknown>, done: string) => {
     setBusy(true);

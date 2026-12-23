@@ -1,8 +1,8 @@
 # Judges' panel
 
 Accounts with the **judge** role get their own panel at the same addresses everyone else uses:
-`/dashboard`, `/hackathons`, `/reports` and `/profile`. Other roles' common pages use the same
-look (`PortalMain` + `styles/portal.css`). Students and employers still see contests as cards;
+`/dashboard`, `/hackathons`, `/reports` and `/profile`. Other signed-in pages use the same
+look (top bar, backdrop and footer included) (`PortalMain` + `styles/portal.css`). Students and employers still see contests as cards;
 staff see them as a list with pin and delete actions.
 
 ## First login
@@ -12,7 +12,7 @@ staff see them as a list with pin and delete actions.
    - **Step 1, About you:** name, role, company, LinkedIn, photo. If the password is temporary, the new password is set here (no need to retype the old one).
    - **Step 2, Expertise and contact:** up to 4 expertise areas (fixed list, `JUDGE_AREAS`), availability, mobile, city, time zone, organisations they are linked with (for conflicts of interest).
    - **Step 3, Pledge:** four boxes. Finishing needs all four.
-3. A judge can skip setup for the browser session. The dashboard keeps reminding them to finish.
+3. Setup can't be skipped. Until it is finished, every judges' page sends the judge back to it, and a step opens only when the steps before it are complete. The server also refuses to finish setup while a required field from steps 1–2 is empty, or before the pledge is signed.
 
 ## Organisers
 

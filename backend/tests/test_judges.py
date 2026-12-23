@@ -24,6 +24,11 @@ def test_setup_profile_pledge_and_public_listing(db, auth_client, judge_client, 
     assert judge_client.put("/api/judges/me", json={"areas": ["Cooking"]}).status_code == 422
     # Finishing needs the pledge.
     assert judge_client.put("/api/judges/me", json={"finish": True}).status_code == 400
+    # ...and a complete profile.
+    r = judge_client.put("/api/judges/me", json={"pledge": True, "finish": True})
+    assert r.status_code == 400 and "industry" in r.json()["detail"]
+    judge_client.put("/api/judges/me", json={"industry": "Finance", "experience": "10-15 years", "linkedin": "linkedin.com/in/rohan",
+                                             "city": "Mumbai", "country": "India", "timezone": "Asia/Kolkata (IST, UTC+5:30)"})
     done = judge_client.put("/api/judges/me", json={"pledge": True, "finish": True}).json()
     assert done["pledge_signed_at"] and done["setup_done_at"]
     assert db.query(User).filter(User.username == "judge1").first().display_name == "Rohan Mehta"

@@ -59,7 +59,7 @@ function SoundMixer() {
       <button
         onClick={() => setOpen((o) => !o)}
         title={enabled ? 'Sound mixer' : 'Enable sound'}
-        className={`micro-lift micro-pop w-9 h-9 rounded-lg border flex items-center justify-center transition relative ${
+        className={`zk-snd micro-lift micro-pop w-9 h-9 rounded-lg border flex items-center justify-center transition relative ${
           enabled
             ? 'bg-neon-cyan/10 border-neon-cyan/40 text-neon-cyan'
             : 'bg-white/5 border-white/10 text-slate-300 hover:text-white hover:bg-white/10'

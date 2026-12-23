@@ -38,8 +38,12 @@ export default function JudgesManager({
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hackathonId]);
-  useEffect(() => setWhen(toDatetimeLocalValue(judgingAt)), [judgingAt]);
-  useEffect(() => setLink(meetUrl || ''), [meetUrl]);
+  useEffect(() => {
+    setWhen(toDatetimeLocalValue(judgingAt));
+  }, [judgingAt]);
+  useEffect(() => {
+    setLink(meetUrl || '');
+  }, [meetUrl]);
 
   const run = async (fn: () => Promise<unknown>, done: string) => {
     setBusy(true);

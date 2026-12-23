@@ -2,8 +2,8 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 
 // Footer from the site mockup. Signed-in users get platform links in place of
-// "Get started".
-export default function Footer() {
+// "Get started". `portal` = the signed-in pages' design: no "a platform by" panel.
+export default function Footer({ portal = false }: { portal?: boolean }) {
   const { user, can } = useAuth();
   const toTop = (e: React.MouseEvent) => {
     if (window.location.pathname === '/') {
@@ -15,7 +15,7 @@ export default function Footer() {
   return (
     <footer className="v2-foot zk-ua">
       <div className="v2-wrap">
-        <div className="v2-finfo">
+        {!portal && <div className="v2-finfo">
           <div className="v2-igh">
             <span>A platform by</span>
             <img src="/zetheta-logo.png" alt="Zetheta logo" />
@@ -60,7 +60,7 @@ export default function Footer() {
               </div>
             </div>
           </div>
-        </div>
+        </div>}
 
         <div className="v2-fcols">
           <div className="v2-fbrand">
@@ -73,7 +73,7 @@ export default function Footer() {
             </Link>
             <p>
               Zetheta's arena for hackathons, ideathons and every online contest in between. Built for organisers,
-              judges, and participants. A platform by <a href="https://www.zetheta.com" target="_blank" rel="noopener">Zetheta Algorithms</a>.
+              judges, and participants.{!portal && <> A platform by <a href="https://www.zetheta.com" target="_blank" rel="noopener">Zetheta Algorithms</a>.</>}
             </p>
           </div>
           {user ? (
@@ -81,6 +81,7 @@ export default function Footer() {
               <h4>Platform</h4>
               <Link to="/dashboard">Dashboard</Link>
               <Link to="/hackathons">Hackathons</Link>
+              {(can('view_reports') || user.role === 'judge') && <Link to="/reports">Reports</Link>}
               {can('create_hackathon') && <Link to="/hackathons/new">Host a contest</Link>}
               <Link to="/profile">Profile</Link>
             </div>
@@ -100,9 +101,11 @@ export default function Footer() {
           </div>
           <div>
             <h4>Connect</h4>
-            <a href="https://www.zetheta.com" target="_blank" rel="noopener">
-              Zetheta.com
-            </a>
+            {!portal && (
+              <a href="https://www.zetheta.com" target="_blank" rel="noopener">
+                Zetheta.com
+              </a>
+            )}
             <a href="https://github.com/Zethetaprojects" target="_blank" rel="noreferrer">
               GitHub
             </a>

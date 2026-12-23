@@ -11,21 +11,23 @@ interface Props {
    * mockup CSS relies on; internal Tailwind pages leave it off.
    */
   site?: boolean;
+  /** Signed-in pages in the judges' panel design (styles/portal.css, `.jx-page`). */
+  portal?: boolean;
 }
 
 /**
  * App shell in the Zeckathon site style: aurora + dot-grid backdrop
  * (pure CSS, stilled for prefers-reduced-motion), sticky glass nav, footer.
  */
-export default function PageLayout({ children, className = '', site = false }: Props) {
+export default function PageLayout({ children, className = '', site = false, portal = false }: Props) {
   return (
-    <div className="v2-root zk-shell min-h-screen flex flex-col">
+    <div className={`v2-root zk-shell min-h-screen flex flex-col${portal ? ' jx-page' : ''}`}>
       <div className="v2-aur1" aria-hidden="true"></div>
       <div className="v2-aur2" aria-hidden="true"></div>
       <div className="v2-dots" aria-hidden="true"></div>
       <Navbar />
       <main className={`zk-main flex-1 ${site ? 'zk-ua' : ''} ${className}`}>{children}</main>
-      <Footer />
+      <Footer portal={portal} />
     </div>
   );
 }

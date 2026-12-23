@@ -1,9 +1,9 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
-import { Navigate, Routes, Route } from 'react-router-dom';
+import { lazy, Suspense } from 'react';
+import { Routes, Route } from 'react-router-dom';
 import PageLayout from './components/PageLayout';
 import LoadingScreen from './components/LoadingScreen';
 import { AuthProvider, useAuth } from './hooks/useAuth';
-import { judgesApi } from './api/judges';
+import JudgeGate from './components/JudgeGate';
 import { ConfirmProvider } from './hooks/useConfirm';
 import { MusicProvider } from './components/MusicProvider';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -58,27 +58,10 @@ const JudgeHackathons = lazy(() => import('./pages/judge/JudgeHackathons'));
 const JudgeReports = lazy(() => import('./pages/judge/JudgeReports'));
 const JudgeProfile = lazy(() => import('./pages/judge/JudgeProfile'));
 
-/** Judges get the judges' panel at the same addresses everyone else uses. */
+/** Judges get the judges' panel at the same addresses everyone else uses, once their setup is finished. */
 function ForJudges({ judge, other }: { judge: React.ReactNode; other: React.ReactNode }) {
   const { user } = useAuth();
-  return <>{user?.role === 'judge' ? judge : other}</>;
-}
-
-/** A judge who hasn't finished (or skipped) setup starts there. */
-function JudgeHome() {
-  const { user } = useAuth();
-  const [state, setState] = useState<'wait' | 'setup' | 'ok'>(user?.role === 'judge' ? 'wait' : 'ok');
-  useEffect(() => {
-    if (user?.role !== 'judge') return;
-    if (sessionStorage.getItem('judgeSetupSkipped')) {
-      setState('ok');
-      return;
-    }
-    judgesApi.me().then((r) => setState(r.data.setup_done_at ? 'ok' : 'setup')).catch(() => setState('ok'));
-  }, [user?.role]);
-  if (user?.role !== 'judge') return <Dashboard />;
-  if (state === 'wait') return pageFallback;
-  return state === 'setup' ? <Navigate to="/judge/setup" replace /> : <JudgeDashboard />;
+  return <>{user?.role === 'judge' ? <JudgeGate>{judge}</JudgeGate> : other}</>;
 }
 
 const pageFallback = (
@@ -114,7 +97,7 @@ function App() {
                 {/* Public: anyone can play as a guest; signed-in players can also save scores. */}
                 <Route path="/play/:slug" element={<PlayGame />} />
                 <Route element={<PrivateRoute />}>
-                  <Route path="/dashboard" element={<JudgeHome />} />
+                  <Route path="/dashboard" element={<ForJudges judge={<JudgeDashboard />} other={<Dashboard />} />} />
                   <Route path="/judge/setup" element={<JudgeSetup />} />
                   <Route path="/profile" element={<ForJudges judge={<JudgeProfile />} other={<ProfilePage />} />} />
                   <Route path="/change-password" element={<ChangePassword />} />

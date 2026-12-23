@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
-from app.database import engine, Base, ensure_columns, _ensure_user_role_enum
+from app.database import engine, Base, ensure_columns, _ensure_user_role_enum, schema_lock
 from app.logger import setup_logging
 from app.routers import auth, hackathons, problem_statements, teams, submissions, evaluate, leaderboard, reports, rounds
 from app.routers import cv, game_launch, games, interviews, judges, partner_games, seo, support, tracks, zetheta_auth
@@ -28,10 +28,12 @@ def _seed_games():
 async def lifespan(app: FastAPI):
     setup_logging()
     settings.validate_production()
-    Base.metadata.create_all(bind=engine)
-    ensure_columns(engine)
-    _ensure_user_role_enum()
-    _seed_games()
+    # Gunicorn starts several workers at once; they take turns changing the schema.
+    with schema_lock(engine):
+        Base.metadata.create_all(bind=engine)
+        ensure_columns(engine)
+        _ensure_user_role_enum()
+        _seed_games()
     os.makedirs(settings.upload_dir, exist_ok=True)
     logger = logging.getLogger("app.main")
     logger.info("ZECKATHON backend startup complete (environment=%s)", settings.environment)

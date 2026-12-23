@@ -7,6 +7,7 @@ import { formatError } from '../../utils/formatError';
 import Icon from '../../components/Icon';
 import PasswordInput from '../../components/PasswordInput';
 import LoadingScreen from '../../components/LoadingScreen';
+import { markJudgeSetupDone } from '../../components/JudgeGate';
 
 export const INDUSTRIES = [
   'Banking & financial services', 'Investment management', 'Fintech', 'Consulting', 'Technology & software',
@@ -49,6 +50,15 @@ const fromProfile = (p: JudgeProfile): Form => ({
   timezone: p.timezone || TIMEZONES[0], linked_orgs: p.linked_orgs || '', show_public: p.show_public, whatsapp: p.whatsapp,
 });
 
+// The server's rules (schemas.check_password_strength), checked here so the judge sees why.
+const SYMBOLS = "!@#$%^&*()_+-=[]{}|;':\",./<>?";
+const passwordProblem = (v: string) =>
+  v.length < 8 ? 'Use at least 8 characters'
+    : !/[a-zA-Z]/.test(v) ? 'Add at least one letter'
+      : !/[0-9]/.test(v) ? 'Add at least one number'
+        : ![...v].some((c) => SYMBOLS.includes(c)) ? 'Add at least one symbol, e.g. ! @ # $ %'
+          : '';
+
 const stepOneDone = (f: Form) => Boolean(f.full_name && f.designation && f.company && f.industry && f.experience && f.linkedin);
 const stepTwoDone = (f: Form) => Boolean(f.areas.length && f.judges_kind && f.availability.length && f.mobile && f.city && f.country && f.timezone);
 
@@ -69,7 +79,7 @@ export function SetupShell({ children }: { children: React.ReactNode }) {
   const { logout } = useAuth();
   const navigate = useNavigate();
   return (
-    <div className="v2-root zk-shell min-h-screen flex flex-col">
+    <div className="v2-root zk-shell min-h-screen flex flex-col jx-page">
       <div className="v2-aur1" aria-hidden="true"></div>
       <div className="v2-aur2" aria-hidden="true"></div>
       <div className="v2-dots" aria-hidden="true"></div>
@@ -127,7 +137,16 @@ export default function JudgeSetup() {
     }).catch((err) => setError(formatError(err, 'Could not load your profile')));
   }, []);
 
-  useEffect(() => window.scrollTo(0, 0), [step]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [step]);
+
+  // Setup can't be skipped: until it is finished, a judge can't open a step whose earlier steps are incomplete.
+  const reachable = !profile ? 1 : profile.setup_done_at ? 3
+    : user?.must_change_password || !stepOneDone(fromProfile(profile)) ? 1 : !stepTwoDone(fromProfile(profile)) ? 2 : 3;
+  useEffect(() => {
+    if (profile && step > reachable) setParams({ step: String(reachable) }, { replace: true });
+  }, [profile, step, reachable, setParams]);
 
   if (!form || !profile) {
     return error ? <SetupShell><main className="jo-main"><div className="v2-wrap"><p className="jo-alert">{error}</p></div></main></SetupShell>
@@ -160,7 +179,8 @@ export default function JudgeSetup() {
   const saveStep1 = async () => {
     const missing = need(['full_name', 'designation', 'company', 'industry', 'experience', 'linkedin']);
     if (mustSetPassword) {
-      if (pw.next.length < 8) missing.pw = 'At least 8 characters';
+      const weak = passwordProblem(pw.next);
+      if (weak) missing.pw = weak;
       else if (pw.next !== pw.again) missing.pw2 = "The two passwords don't match";
     }
     setErrors(missing);
@@ -214,18 +234,13 @@ export default function JudgeSetup() {
       await judgesApi.update({
         linked_orgs: form.linked_orgs, show_public: form.show_public, whatsapp: form.whatsapp, pledge: true, finish: true,
       });
+      markJudgeSetupDone();
       navigate(backToProfile ? '/profile' : '/dashboard', { replace: true });
     } catch (err) {
       setError(formatError(err, 'Could not finish setup'));
     } finally {
       setBusy(false);
     }
-  };
-
-  const skip = () => {
-    sessionStorage.setItem('judgeSetupSkipped', '1');
-    if (step < 3) go(step + 1);
-    else navigate('/dashboard');
   };
 
   const upload = async (file: File | undefined) => {
@@ -256,7 +271,7 @@ export default function JudgeSetup() {
       <label htmlFor={`jo-${k}`}>{label}<em>*</em></label>
       <div className={`jo-in${errors[k] ? ' bad' : ''}`}>
         {icon && <Icon name={icon} />}
-        <select id={`jo-${k}`} value={String(form[k] ?? '')} onChange={(e) => set(k, e.target.value as Form[typeof k])}>
+        <select id={`jo-${k}`} required value={String(form[k] ?? '')} onChange={(e) => set(k, e.target.value as Form[typeof k])}>
           <option value="">{placeholder}</option>
           {options.map((o) => <option key={o} value={o}>{o}</option>)}
         </select>
@@ -342,7 +357,7 @@ export default function JudgeSetup() {
                             <PasswordInput id="jo-pw" value={pw.next} autoComplete="new-password" placeholder="At least 8 characters"
                               onChange={(e) => { setPw({ ...pw, next: e.target.value }); setErrors((x) => ({ ...x, pw: '' })); }} />
                           </div>
-                          {errors.pw && <p className="jo-err">{errors.pw}</p>}
+                          {errors.pw ? <p className="jo-err">{errors.pw}</p> : <p className="jo-note">8+ characters with a letter, a number and a symbol.</p>}
                         </div>
                         <div className="jo-f">
                           <label htmlFor="jo-pw2">Confirm new password<em>*</em></label>
@@ -359,7 +374,6 @@ export default function JudgeSetup() {
                   <div className="jo-foot">
                     <span className="jo-save">{mustSetPassword ? 'Set your password to continue' : 'Your details are saved as you go'}</span>
                     <div className="jo-fr">
-                      {!mustSetPassword && <button type="button" className="jo-skip" onClick={skip}>Skip<span className="jo-sl"> for now</span></button>}
                       <button type="button" className="db-btn y" onClick={saveStep1} disabled={busy}>
                         {busy ? 'Saving…' : 'Save & continue'} <Icon name="right" />
                       </button>
@@ -429,7 +443,6 @@ export default function JudgeSetup() {
                   <div className="jo-foot">
                     <button type="button" className="jo-back" onClick={() => go(1)}><Icon name="left" />Back</button>
                     <div className="jo-fr">
-                      <button type="button" className="jo-skip" onClick={skip}>Skip<span className="jo-sl"> for now</span></button>
                       <button type="button" className="db-btn y" onClick={saveStep2} disabled={busy}>
                         {busy ? 'Saving…' : 'Save & continue'} <Icon name="right" />
                       </button>
@@ -478,7 +491,6 @@ export default function JudgeSetup() {
                   <div className="jo-foot">
                     <button type="button" className="jo-back" onClick={() => go(2)}><Icon name="left" />Back</button>
                     <div className="jo-fr">
-                      {!profile.setup_done_at && <button type="button" className="jo-skip" onClick={skip}>Skip<span className="jo-sl"> for now</span></button>}
                       <button type="button" className="db-btn y" onClick={finish} disabled={busy}>
                         {busy ? 'Saving…' : profile.setup_done_at ? 'Save' : 'Finish setup'} <Icon name="right" />
                       </button>
