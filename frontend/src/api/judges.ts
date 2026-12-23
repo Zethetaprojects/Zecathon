@@ -72,6 +72,10 @@ export interface JudgeDashboard {
   sessions: JudgeSession[];
   contests: JudgeContestRow[];
   open_for_you: OpenTrack[];
+  /** False when nothing matched the judge's expertise and open_for_you lists every open track. */
+  open_matched: boolean;
+  /** The next upcoming contest, for the top card before a session is booked. */
+  next_contest: { hackathon_id: number; name: string; partner_name: string | null; start_date: string | null; end_date: string | null; judging_at: string | null; tracks: number } | null;
 }
 
 export interface JudgeContest {

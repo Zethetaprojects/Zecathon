@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { JudgeDashboard as Board, judgesApi } from '../../api/judges';
 import { formatError } from '../../utils/formatError';
-import { calendarLink, day, greeting, relative, shortDay, time, monthYear } from '../../utils/judgeDates';
+import { calendarLink, day, greeting, range, relative, shortDay, time, monthYear } from '../../utils/judgeDates';
 import PortalMain from '../../components/PortalMain';
 import LoadingScreen from '../../components/LoadingScreen';
 import Icon from '../../components/Icon';
@@ -50,6 +50,8 @@ export default function JudgeDashboard() {
     }
   };
 
+  const pending = board.contests.filter((c) => c.status === 'interested');
+  const upcoming = board.next_contest;
   const todo = next
     ? [
         { key: 'guide', title: 'Read the judge guide', text: 'Rubric, scoring and session flow · 5 min', href: GUIDE_URL, cta: 'Open' },
@@ -58,15 +60,22 @@ export default function JudgeDashboard() {
           text: next.reports_ready ? 'Ready now' : next.reports_from ? `Available from ${day(next.reports_from, false)}` : 'Available after submissions close',
           href: next.reports_ready ? '/reports' : null, cta: 'Open' },
       ]
-    : [];
-  const left = todo.filter((t) => !board.checklist[t.key]).length;
+    : [
+        // Before any session is booked: the same checklist, with picking tracks instead of reports.
+        { key: 'pick', title: 'Say which tracks you would like to judge', text: pending.length ? `Interest sent for ${pending.map((c) => c.track_name || c.hackathon_name).join(', ')}` : 'The Zeckathon team confirms each judge',
+          href: '/hackathons', cta: 'Pick', done: board.contests.length > 0 },
+        { key: 'guide', title: 'Read the judge guide', text: 'Rubric, scoring and session flow · 5 min', href: GUIDE_URL, cta: 'Open' },
+        { key: 'meet', title: 'Test your Google Meet setup', text: 'Camera, mic and connection', href: MEET_TEST, cta: 'Test' },
+      ];
+  const isDone = (t: { key: string; done?: boolean }) => Boolean(t.done ?? board.checklist[t.key]);
+  const left = todo.filter((t) => !isDone(t)).length;
   const sessionLine = next
     ? [next.partner_name || next.hackathon_name, next.judging_at ? `${day(next.judging_at)}, ${time(next.judging_at)} (IST)` : 'Date to be confirmed',
        'Google Meet', `${next.teams} team${next.teams === 1 ? '' : 's'}`].join(' · ')
     : '';
   const sub = next
     ? `${board.sessions.length === 1 ? 'One session' : `${board.sessions.length} sessions`} coming up${left ? `, and ${left === 1 ? 'one thing' : `${left} things`} to do before it` : ''}.`
-    : board.contests.length ? 'No session booked right now.' : 'Say which contests you would like to judge, and the Zeckathon team will confirm you.';
+    : `No session booked yet${left ? `, and ${left === 1 ? 'one thing' : `${left} things`} to do before your first one` : ''}.`;
 
   return (
     <JudgeMain title={`${greeting()}, ${first}`} sub={sub}>
@@ -100,25 +109,45 @@ export default function JudgeDashboard() {
             <a className="db-btn g" href={GUIDE_URL} target="_blank" rel="noreferrer" onClick={() => tick('guide', true)}>Judge guide</a>
           </div>
         </section>
-      ) : null}
+      ) : (
+        <section className="jx-card jx-next">
+          <div>
+            <p className="jx-k">{pending.length ? 'Waiting for confirmation' : upcoming ? (upcoming.start_date && new Date(upcoming.start_date) <= new Date() ? 'Contest running now' : `Next contest${upcoming.start_date ? ` · ${relative(upcoming.start_date)}` : ''}`) : 'Judges\' panel'}</p>
+            <h2>{pending.length ? pending[0].track_name || pending[0].hackathon_name : upcoming ? upcoming.name : 'Get ready to judge'}</h2>
+            <p className="jx-m">
+              {pending.length
+                ? [pending[0].hackathon_name, pending[0].date ? shortDay(pending[0].date) : null, 'Interest sent'].filter(Boolean).join(' · ')
+                : upcoming
+                  ? [upcoming.partner_name || 'Zeckathon', range(upcoming.start_date, upcoming.end_date), upcoming.judging_at ? `Judging ${day(upcoming.judging_at, false)}` : null,
+                     upcoming.tracks ? `${upcoming.tracks} track${upcoming.tracks === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ')
+                  : 'New contests appear here as soon as they are announced.'}
+            </p>
+            <p className="jx-note"><Icon name="clock" />{pending.length ? 'The Zeckathon team will confirm you. Your session, meeting link and teams appear here then.' : 'Pick the tracks you would like to judge. Your session, meeting link and teams appear here once you are confirmed.'}</p>
+          </div>
+          <div className="jx-acts">
+            <Link className="db-btn y" to="/hackathons"><Icon name="flag" />{pending.length ? 'My contests' : 'Pick tracks'}</Link>
+            <a className="db-btn g" href={GUIDE_URL} target="_blank" rel="noreferrer" onClick={() => tick('guide', true)}>Judge guide</a>
+          </div>
+        </section>
+      )}
 
-      {next && (
+      {(
         <section className="jx-card jx-t1">
-          <div className="jx-sh"><h3>Before {next.judging_at ? shortDay(next.judging_at, false) : 'the session'}</h3><span>{left ? `${left} left` : 'All done'}</span></div>
+          <div className="jx-sh"><h3>{next ? `Before ${next.judging_at ? shortDay(next.judging_at, false) : 'the session'}` : 'Before your first session'}</h3><span>{left ? `${left} left` : 'All done'}</span></div>
           <ul className="jx-todo">
             {todo.map((t) => {
-              const done = Boolean(board.checklist[t.key]);
+              const done = isDone(t);
               return (
                 <li key={t.key}>
                   <span className={`jx-ck${done ? ' ok' : ''}`} role="checkbox" aria-checked={done} tabIndex={0} aria-label={`Mark "${t.title}" done`}
-                    onClick={() => tick(t.key, !done)}
-                    onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); tick(t.key, !done); } }}></span>
+                    onClick={() => t.key !== 'pick' && tick(t.key, !done)}
+                    onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && t.key !== 'pick') { e.preventDefault(); tick(t.key, !done); } }}></span>
                   <div><b>{t.title}</b><small>{t.text}</small></div>
                   {t.href ? (
-                    t.href.startsWith('/') && !t.href.endsWith('.pdf') ? <Link className="jx-b" to={t.href} onClick={() => tick(t.key, true)}>{t.cta}</Link>
+                    t.href.startsWith('/') && !t.href.endsWith('.pdf') ? <Link className="jx-b" to={t.href} onClick={() => t.key !== 'pick' && tick(t.key, true)}>{t.cta}</Link>
                       : <a className="jx-b" href={t.href} target="_blank" rel="noreferrer" onClick={() => tick(t.key, true)}>{t.cta}</a>
                   ) : (
-                    <span className="jx-lk0"><Icon name="lock" />{next.reports_from ? day(next.reports_from, false) : 'Soon'}</span>
+                    <span className="jx-lk0"><Icon name="lock" />{next?.reports_from ? day(next.reports_from, false) : 'Soon'}</span>
                   )}
                 </li>
               );
@@ -161,9 +190,9 @@ export default function JudgeDashboard() {
               ))}
             </ul>
           ) : (
-            <p className="jx-empty">{board.setup_done ? 'Nothing new matches your expertise right now.' : 'Add your areas of expertise to see matching tracks.'}</p>
+            <p className="jx-empty">No open tracks right now. New contests appear here as soon as they are announced.</p>
           )}
-          <p className="jx-fine">Matched to your expertise. The Zeckathon team confirms each judge.</p>
+          <p className="jx-fine">{board.open_matched ? 'Matched to your expertise.' : 'Open tracks. Add your areas of expertise to see the best matches first.'} The Zeckathon team confirms each judge.</p>
         </section>
       </div>
       <p className="jx-help">Questions? Write to <a href="mailto:contactus@zetheta.com">contactus@zetheta.com</a></p>

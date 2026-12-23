@@ -355,20 +355,33 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(_panel_user)):
 
     taken = {(a.hackathon_id, a.track_id) for a in mine}
     judging = {a.hackathon_id for a in mine if a.status == "confirmed"}
-    open_for_you = []
-    if areas:
-        upcoming = [h for h in db.query(Hackathon).options(selectinload(Hackathon.tracks)) if not _ended(h, now)]
+    # Tracks matching the judge's expertise; when none match (or no areas yet), every open track.
+    upcoming = sorted((h for h in db.query(Hackathon).options(selectinload(Hackathon.tracks)) if not _ended(h, now)),
+                      key=lambda h: (h.pinned_at is None, h.start_date or now))
+    def _open(matching: bool) -> list:
+        found = []
         for h in upcoming:
             if h.id in judging:
                 continue
             for t in h.tracks:
-                if (h.id, t.id) in taken or not _match(t, areas):
+                if (h.id, t.id) in taken or (matching and not _match(t, areas)):
                     continue
                 at, _ = _session(h, t)
-                open_for_you.append({
+                found.append({
                     "hackathon_id": h.id, "hackathon_name": h.name, "track_id": t.id, "track_name": t.name,
                     "date": _utc(at or h.start_date), "areas": t.areas or [],
                 })
+        return found
+    open_for_you = _open(True) if areas else []
+    open_matched = bool(open_for_you)
+    if not open_for_you:
+        open_for_you = _open(False)
+    featured = next((h for h in upcoming if h.tracks), upcoming[0] if upcoming else None)
+    next_contest = {
+        "hackathon_id": featured.id, "name": featured.name, "partner_name": featured.partner_name,
+        "start_date": _utc(featured.start_date), "end_date": _utc(featured.end_date), "judging_at": _utc(featured.judging_at),
+        "tracks": len(featured.tracks),
+    } if featured else None
     return {
         "name": row.full_name or user.display_name or user.username,
         "setup_done": bool(row.setup_done_at),
@@ -377,6 +390,8 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(_panel_user)):
         "sessions": sessions,
         "contests": contests,
         "open_for_you": open_for_you[:4],
+        "open_matched": open_matched,
+        "next_contest": next_contest,
     }
 
 
