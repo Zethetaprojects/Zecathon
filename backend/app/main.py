@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -7,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.config import settings
-from app.database import engine, Base, ensure_columns, _ensure_user_role_enum, schema_lock
+from app.database import MAX_IN_FLIGHT, engine, Base, ensure_columns, _ensure_user_role_enum, schema_lock
 from app.logger import setup_logging
 from app.routers import auth, hackathons, problem_statements, teams, submissions, evaluate, leaderboard, reports, rounds
 from app.routers import cv, game_launch, games, interviews, judges, participants, partner_games, seo, support, tracks, zetheta_auth
@@ -63,22 +64,86 @@ app.add_middleware(
 _ACTIVE_UPLOAD_SUFFIXES = (".svg", ".html", ".htm", ".xml", ".xhtml")
 
 
-@app.middleware("http")
-async def upload_security_headers(request: Request, call_next):
+class UploadSecurityHeaders:
     """Uploaded files are user content served from the app's own origin, so make
-    sure the browser never runs scripts from them (they could read the login token)."""
-    path = request.url.path
-    if path.startswith("/uploads/private/"):
-        # CVs live here; they are only given out by /api/users/{id}/cv, after a permission check.
-        from fastapi.responses import JSONResponse
-        return JSONResponse({"detail": "Not Found"}, status_code=404)
-    response = await call_next(request)
-    if path.startswith("/uploads/"):
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Content-Security-Policy"] = "script-src 'none'; base-uri 'none'; form-action 'none'"
-        if path.lower().endswith(_ACTIVE_UPLOAD_SUFFIXES):
-            response.headers["Content-Disposition"] = "attachment"
-    return response
+    sure the browser never runs scripts from them (they could read the login token).
+
+    A plain ASGI middleware, not @app.middleware("http"): with that (BaseHTTPMiddleware),
+    a client that disconnected mid-request could cancel the request before its database
+    session was closed. Under load each such request leaked a pooled connection ("idle in
+    transaction") until the worker had none left and every request on it timed out."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "") if scope["type"] == "http" else ""
+        if not path.startswith("/uploads/"):
+            return await self.app(scope, receive, send)
+        if path.startswith("/uploads/private/"):
+            # CVs live here; they are only given out by /api/users/{id}/cv, after a permission check.
+            from fastapi.responses import JSONResponse
+            return await JSONResponse({"detail": "Not Found"}, status_code=404)(scope, receive, send)
+
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                headers = [(k, v) for k, v in message.get("headers", [])
+                           if k.lower() not in (b"x-content-type-options", b"content-security-policy", b"content-disposition")
+                           or (k.lower() == b"content-disposition" and not path.lower().endswith(_ACTIVE_UPLOAD_SUFFIXES))]
+                headers += [(b"x-content-type-options", b"nosniff"),
+                            (b"content-security-policy", b"script-src 'none'; base-uri 'none'; form-action 'none'")]
+                if path.lower().endswith(_ACTIVE_UPLOAD_SUFFIXES):
+                    headers.append((b"content-disposition", b"attachment"))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        return await self.app(scope, receive, send_with_headers)
+
+
+app.add_middleware(UploadSecurityHeaders)
+
+
+class RequestLimit:
+    """At most MAX_IN_FLIGHT API requests per worker at once; the rest wait here.
+
+    Without it, a burst of traffic deadlocked a worker. Each sync route and dependency runs
+    in a 40-thread pool, and a request keeps its database connection (10 per worker) from
+    its first query until it ends. Under load all 40 threads sat waiting for a connection,
+    while the 10 connections belonged to requests waiting for a thread. Every waiter timed
+    out after 30 s and the next queued request took its place, so the worker stayed stuck
+    for minutes after the burst (the load test: 2,500 users, then 8 in 10 requests hanging).
+
+    With no more requests in progress than connections, a started request always gets its
+    connection. Waiting here costs no thread; after WAIT_SECONDS the client gets a quick
+    503 and retries (the frontend does this for GETs) rather than hanging."""
+
+    WAIT_SECONDS = 15
+    EXEMPT = ("/api/health",)
+
+    def __init__(self, app, limit: int = MAX_IN_FLIGHT):
+        self.app = app
+        self.limit = limit
+        self.slots = None  # made inside the worker's event loop, on first use
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not scope["path"].startswith("/api/") or scope["path"] in self.EXEMPT:
+            return await self.app(scope, receive, send)
+        if self.slots is None:
+            self.slots = asyncio.Semaphore(self.limit)
+        try:
+            await asyncio.wait_for(self.slots.acquire(), self.WAIT_SECONDS)
+        except asyncio.TimeoutError:
+            from fastapi.responses import JSONResponse
+            busy = JSONResponse({"detail": "Zeckathon is very busy right now. Please try again in a few seconds."},
+                                status_code=503, headers={"Retry-After": "3"})
+            return await busy(scope, receive, send)
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            self.slots.release()
+
+
+app.add_middleware(RequestLimit)
 
 
 app.include_router(zetheta_auth.router, prefix="/api/auth/zetheta", tags=["auth"])

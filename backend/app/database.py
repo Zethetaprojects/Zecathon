@@ -7,13 +7,17 @@ from sqlalchemy.orm import sessionmaker, declarative_base
 from app.config import settings
 
 _is_sqlite = settings.database_url.startswith("sqlite")
+POOL_SIZE, POOL_OVERFLOW = 5, 5
 engine = create_engine(
     settings.database_url,
     connect_args={"check_same_thread": False} if _is_sqlite else {},
     # Postgres allows 100 connections by default; with up to 8 gunicorn workers,
     # 5 + 5 per worker stays under that. pre_ping drops connections Postgres closed.
-    **({} if _is_sqlite else {"pool_size": 5, "max_overflow": 5, "pool_pre_ping": True, "pool_recycle": 1800}),
+    **({} if _is_sqlite else {"pool_size": POOL_SIZE, "max_overflow": POOL_OVERFLOW, "pool_pre_ping": True, "pool_recycle": 1800}),
 )
+# Most requests a worker serves at once (app.main.RequestLimit): one connection each, so
+# a request that has started can always get its connection. See RequestLimit for why.
+MAX_IN_FLIGHT = POOL_SIZE + POOL_OVERFLOW
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
@@ -261,7 +265,15 @@ _add_user_role_column()
 _ensure_user_role_enum()
 
 
-def get_db():
+async def get_db():
+    """One session per request.
+
+    Async on purpose: a sync generator dependency is opened and closed in the thread
+    pool. Under load, with every pool thread busy, a request whose client had given up
+    could be cancelled while waiting for a thread to close its session, so the session
+    was never closed and its connection stayed checked out ("idle in transaction") for
+    good. After ten of those a worker had no connections left and every request on it
+    hung. Here the close runs on the event loop, and runs even when the request is cancelled."""
     db = SessionLocal()
     try:
         yield db

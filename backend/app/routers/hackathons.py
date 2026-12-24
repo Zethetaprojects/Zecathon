@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from app.auth import get_current_active_user, is_platform_admin, require_permission
 from app.database import get_db
-from app.models import Hackathon, ProblemStatement, Team, TeamMember, User, UserRole
+from app.models import Hackathon, ProblemStatement, Submission, Team, TeamMember, User, UserRole
 from app.routers.judges import public_judges
 from app.routers.common import (
     can_access_hackathon,
@@ -278,6 +278,15 @@ def get_hackathon(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
+    hackathon = db.query(Hackathon).filter(Hackathon.id == hackathon_id).first()
+    if not hackathon:
+        raise HTTPException(status_code=404, detail="Hackathon not found")
+    if not can_access_hackathon(current_user, hackathon):
+        logger.warning("User id=%s role=%s denied access to hackathon id=%s owned by %s", current_user.id, current_user.role, hackathon_id, hackathon.created_by)
+        raise HTTPException(status_code=403, detail="You do not have access to this hackathon")
+    if current_user.role == UserRole.participant and not can_manage_hackathon(current_user, hackathon):
+        return _participant_detail(db, hackathon, current_user)
+
     # Load teams, members, their users and statement submissions in a few batched
     # queries; lazy loading issued ~4 queries per team (≈700 for 170 teams).
     hackathon = (
@@ -287,13 +296,9 @@ def get_hackathon(
             selectinload(Hackathon.problem_statements).selectinload(ProblemStatement.submissions),
         )
         .filter(Hackathon.id == hackathon_id)
+        .populate_existing()
         .first()
     )
-    if not hackathon:
-        raise HTTPException(status_code=404, detail="Hackathon not found")
-    if not can_access_hackathon(current_user, hackathon):
-        logger.warning("User id=%s role=%s denied access to hackathon id=%s owned by %s", current_user.id, current_user.role, hackathon_id, hackathon.created_by)
-        raise HTTPException(status_code=403, detail="You do not have access to this hackathon")
     detail = HackathonDetail.model_validate(hackathon)
     update = {
         "teams": [team_out(t, current_user, hackathon) for t in hackathon.teams],
@@ -309,6 +314,45 @@ def get_hackathon(
         shown = {s.id for s in visible_statements(db, hackathon, hackathon.problem_statements, team)}
         update["problem_statements"] = [p for p in detail.problem_statements if p.id in shown]
     return detail.model_copy(update=update)
+
+
+def _participant_detail(db: Session, hackathon: Hackathon, user: User) -> HackathonDetail:
+    """A participant's view: only their own team, and no per-team data for anyone else.
+
+    Sending every team (with members) to every participant made each contest page view
+    cost ~0.25 s of CPU and ~0.5 MB with 1,000 teams, and grew with every team: the
+    load test fell over at ~500 concurrent participants. It also showed everyone who is
+    in which team."""
+    mine = (
+        db.query(Team).join(TeamMember, TeamMember.team_id == Team.id)
+        .filter(Team.hackathon_id == hackathon.id, TeamMember.user_id == user.id)
+        .options(selectinload(Team.members).selectinload(TeamMember.user))
+        .all()
+    )
+    team_count = db.query(func.count(Team.id)).filter(Team.hackathon_id == hackathon.id).scalar() or 0
+    statements = db.query(ProblemStatement).filter(ProblemStatement.hackathon_id == hackathon.id).order_by(ProblemStatement.id).all()
+    counts = dict(
+        db.query(Submission.problem_statement_id, func.count(Submission.id))
+        .join(ProblemStatement, ProblemStatement.id == Submission.problem_statement_id)
+        .filter(ProblemStatement.hackathon_id == hackathon.id)
+        .group_by(Submission.problem_statement_id).all()
+    )
+    hidden = False
+    if not can_see_problem_statements(user, hackathon):
+        hidden, statements = bool(statements), []
+    else:
+        statements = visible_statements(db, hackathon, statements, mine[0] if mine else None)
+    fields = [f for f in ProblemStatementOut.model_fields if f != "submission_count"]
+    return HackathonDetail(
+        **HackathonOut.model_validate(hackathon).model_dump(),
+        tracks=[TrackOut.model_validate(t) for t in hackathon.tracks],
+    ).model_copy(update={
+        "teams": [team_out(t, user, hackathon) for t in mine],
+        "team_count": team_count,
+        "problem_statement_count": db.query(func.count(ProblemStatement.id)).filter(ProblemStatement.hackathon_id == hackathon.id).scalar() or 0,
+        "problem_statements": [ProblemStatementOut(**{f: getattr(p, f) for f in fields}, submission_count=counts.get(p.id, 0)) for p in statements],
+        "problem_statements_hidden": hidden,
+    })
 
 
 @router.put("/{hackathon_id}", response_model=HackathonOut)

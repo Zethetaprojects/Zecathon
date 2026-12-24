@@ -360,7 +360,8 @@ def test_join_code_only_visible_to_members_and_managers(client, db, auth_client,
     assert listed[0]["join_code"] is None
     assert client.get(f"/api/teams/{team['id']}", headers=outsider).json()["join_code"] is None
     detail = client.get(f"/api/hackathons/{hid}", headers=outsider).json()
-    assert detail["teams"][0]["join_code"] is None
+    # Participants only get their own team in the contest detail (others' teams aren't sent at all).
+    assert detail["teams"] == [] and detail["team_count"] == 1
 
     assert auth_client.get(f"/api/teams?hackathon_id={hid}").json()[0]["join_code"] == team["join_code"]
     assert participant_client.get(f"/api/hackathons/{hid}").json()["teams"][0]["join_code"] == team["join_code"]
