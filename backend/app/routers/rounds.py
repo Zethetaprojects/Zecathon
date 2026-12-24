@@ -18,6 +18,7 @@ from app.database import get_db
 from app.models import Game, Hackathon, HackathonRound, Track, InterviewAssessment, InterviewInvite, JudgeScore, RoundShortlist, Submission, Team, TeamMember, User, UserRole
 from app.routers.common import can_access_hackathon, can_manage_hackathon
 from app.schemas import EvaluationOut, JudgeScoreIn, JudgeScoreOut, ReviewIn, RoundOut, RoundUpdate, ShortlistUpdate
+from app.services.game_events import GameEventError, clean_settings, ensure_event, numeric_options
 from app.services.games import scoring_info
 from app.services.rounds import game_round_scores, game_status, game_window, get_round, last_round_number, round_name
 from app.services.tracks import all_round_slugs, open_to_everyone, round_track_ids, takes_part, team_slugs, track_games
@@ -78,13 +79,17 @@ def _round_out(db: Session, hackathon: Hackathon, number: int, row: HackathonRou
                     "available": bool((g.play_url or g.launch_url) and g.is_active),
                     "scoring": scoring_info(g),
                     # None = a common game every team plays; else only that track's teams.
-                    "track_id": track_id}
+                    "track_id": track_id,
+                    # Settings organisers can give this game per round (e.g. time per match).
+                    "settings": numeric_options(g) if staff else []}
 
         out.games = [game_out(games[s]) for s in out.game_slugs]
         for track_id, slugs in per_track.items():
             out.games += [game_out(games[s], track_id) for s in slugs if s in games and s not in out.game_slugs]
         out.opens_at = row.opens_at
         out.attempt_rule = row.attempt_rule or "best"
+        if staff:
+            out.game_settings = {k: v for k, v in (row.game_settings or {}).items() if k in games}
         out.window_start, out.window_end = start, end
         out.game_status = game_status(hackathon, number, row)
         if number == 1:
@@ -199,9 +204,47 @@ def _apply_game_settings(db: Session, row: HackathonRound, payload: RoundUpdate,
         raise HTTPException(status_code=400, detail="Pick at least one game for a game round")
     if kind in ("game", "interview") and opens_at and closes_at and opens_at >= closes_at:
         raise HTTPException(status_code=400, detail="The round must close after it opens")
+    settings = row.game_settings or {}
+    if "game_settings" in fields and payload.game_settings is not None:
+        in_round = set(slugs) | {s for v in per_track.values() for s in v}
+        found = {g.slug: g for g in db.query(Game).filter(Game.slug.in_(list(payload.game_settings)))}
+        settings = {}
+        for slug, values in payload.game_settings.items():
+            if slug not in in_round or slug not in found:
+                continue  # settings for a game that isn't in the round are dropped
+            try:
+                cleaned = clean_settings(found[slug], values)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc))
+            if cleaned:
+                settings[slug] = cleaned
 
     row.kind, row.game_slugs, row.opens_at, row.attempt_rule = kind, slugs, opens_at, rule
     row.track_games, row.track_ids, row.open_to = per_track or None, track_ids or None, open_to
+    row.game_settings = settings or None
+
+
+def _sync_game_events(db: Session, hackathon: Hackathon, row: HackathonRound) -> list:
+    """Create or update this round on every game in it that keeps its own rounds, so a refusal
+    shows up for the organiser now rather than for the first player at launch."""
+    if not row.is_game:
+        return []
+    out = []
+    _, end = game_window(hackathon, row.number, row)
+    for game in db.query(Game).filter(Game.slug.in_(all_round_slugs(row)), Game.events_url.isnot(None)).order_by(Game.name):
+        if not game.is_active:
+            continue
+        try:
+            event = ensure_event(db, game=game, hackathon=hackathon, round_row=row, window_end=end, round_name=round_name(row.number, row))
+            out.append({"slug": game.slug, "name": game.name, "ok": True, "message": f"Round ready on {game.name}", "event_id": event})
+        except GameEventError as exc:
+            db.rollback()
+            out.append({"slug": game.slug, "name": game.name, "ok": False, "message": f"{game.name}: {exc}"})
+        except Exception:  # never fail the save because a game is down
+            db.rollback()
+            logger.exception("Game event sync failed for %s hackathon=%s round=%s", game.slug, hackathon.id, row.number)
+            out.append({"slug": game.slug, "name": game.name, "ok": False, "message": f"{game.name} couldn't be reached"})
+    return out
 
 
 @router.post("/{hackathon_id}/rounds", response_model=RoundOut, status_code=status.HTTP_201_CREATED)
@@ -231,7 +274,8 @@ def add_round(
     db.commit()
     db.refresh(row)
     logger.info("Round %s added to hackathon id=%s by user id=%s", number, hackathon_id, current_user.id)
-    return _round_out(db, hackathon, number, row, current_user)
+    sync = _sync_game_events(db, hackathon, row)
+    return _round_out(db, hackathon, number, row, current_user).model_copy(update={"game_sync": sync})
 
 
 @router.put("/{hackathon_id}/rounds/{number}", response_model=RoundOut)
@@ -280,7 +324,8 @@ def update_round(
     db.commit()
     db.refresh(row)
     logger.info("Round %s of hackathon id=%s updated by user id=%s (%s)", number, hackathon_id, current_user.id, sorted(fields))
-    return _round_out(db, hackathon, number, row, current_user)
+    sync = _sync_game_events(db, hackathon, row)
+    return _round_out(db, hackathon, number, row, current_user).model_copy(update={"game_sync": sync})
 
 
 @router.delete("/{hackathon_id}/rounds/{number}", status_code=status.HTTP_204_NO_CONTENT)

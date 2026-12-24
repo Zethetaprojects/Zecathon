@@ -32,6 +32,7 @@ MIGRATION_SPECS = {
         ("events_key", "VARCHAR"),
         ("score_facets", "JSON"),
         ("scoring_note", "TEXT"),
+        ("event_options", "JSON"),
     ],
     "game_attempts": [
         ("user_id", "INTEGER"),
@@ -104,6 +105,10 @@ MIGRATION_SPECS = {
         ("track_ids", "JSON"),
         ("track_games", "JSON"),
         ("open_to", "VARCHAR"),
+        ("game_settings", "JSON"),
+    ],
+    "game_events": [
+        ("config", "JSON"),
     ],
     "tracks": [
         ("areas", "JSON"),

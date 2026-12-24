@@ -22,6 +22,7 @@ from app.models import Game, GameAttempt, Hackathon, Team, TeamMember, User, Use
 from app.routers.common import can_access_hackathon, can_manage_hackathon
 from app.services import games as svc
 from app.services import zetheta_oidc
+from app.services.game_events import numeric_options
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -39,12 +40,15 @@ class GameOut(BaseModel):
     available: bool
     # How a result becomes a percent on Zeckathon: {method, facets[{key,label}], note}
     scoring: dict = {}
+    # Settings organisers can give the game per round, e.g. time per match: [{key, label, min, max, default}]
+    round_settings: List[dict] = []
 
     @classmethod
     def of(cls, g: Game) -> "GameOut":
         return cls(slug=g.slug, name=g.name, description=g.description, skills=g.skills,
                    play_url=g.play_url, guest_url=g.guest_url,
-                   available=bool(g.play_url and g.is_active), scoring=svc.scoring_info(g))
+                   available=bool(g.play_url and g.is_active), scoring=svc.scoring_info(g),
+                   round_settings=numeric_options(g))
 
 
 class GameAdminOut(GameOut):
@@ -54,6 +58,8 @@ class GameAdminOut(GameOut):
     api_key_hint: Optional[str] = None
     events_url: Optional[str] = None
     events_key_hint: Optional[str] = None
+    # What the game's events API accepts in "config" (see Game.event_options); None = not declared.
+    event_options: Optional[List[dict]] = None
     score_facets: List[str] = []
     scoring_note: Optional[str] = None
     is_active: bool
@@ -69,6 +75,7 @@ class GameAdminUpdate(BaseModel):
     zetheta_client_id: Optional[str] = Field(None, max_length=200)
     launch_url: Optional[str] = Field(None, max_length=500)
     events_url: Optional[str] = Field(None, max_length=500)
+    event_options: Optional[List[dict]] = Field(None, max_length=20)
     score_facets: Optional[List[str]] = Field(None, max_length=30)
     scoring_note: Optional[str] = Field(None, max_length=1000)
     is_active: Optional[bool] = None
@@ -83,6 +90,29 @@ class GameAdminUpdate(BaseModel):
         if any(len(n) > 100 for n in names):
             raise ValueError("facet names are at most 100 characters")
         return list(dict.fromkeys(names))
+
+    @field_validator("event_options")
+    @classmethod
+    def options_shape(cls, v: Optional[List[dict]]) -> Optional[List[dict]]:
+        if v is None:
+            return v
+        out = []
+        for o in v:
+            key = o.get("key") if isinstance(o, dict) else None
+            if not isinstance(key, str) or not key.strip() or len(key) > 60:
+                raise ValueError("each setting needs a key")
+            item = {"key": key.strip()}
+            if item["key"] != "maxAttemptsPerPlayer":
+                item["label"] = str(o.get("label") or key)[:80]
+                for bound in ("min", "max", "default"):
+                    b = o.get(bound)
+                    if b is not None and (isinstance(b, bool) or not isinstance(b, int)):
+                        raise ValueError(f"{key}: {bound} must be a whole number")
+                    item[bound] = b
+                if item["min"] is not None and item["max"] is not None and item["min"] > item["max"]:
+                    raise ValueError(f"{key}: min is above max")
+            out.append(item)
+        return out
 
     @field_validator("play_url", "guest_url", "launch_url", "events_url")
     @classmethod
@@ -245,7 +275,7 @@ def user_games(user_id: int, db: Session = Depends(get_db), _: User = Depends(_r
 def _admin_out(g: Game) -> GameAdminOut:
     return GameAdminOut(**GameOut.of(g).model_dump(), id=g.id, zetheta_client_id=g.zetheta_client_id,
                         launch_url=g.launch_url, api_key_hint=g.api_key_hint, events_url=g.events_url,
-                        events_key_hint=g.events_key[-4:] if g.events_key else None,
+                        events_key_hint=g.events_key[-4:] if g.events_key else None, event_options=g.event_options,
                         score_facets=g.score_facets or [], scoring_note=g.scoring_note,
                         is_active=g.is_active, sort_order=g.sort_order)
 

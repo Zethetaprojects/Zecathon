@@ -372,6 +372,9 @@ class HackathonRound(Base):
     # game_slugs ({"<track id>": [slugs]}), and who takes part in rounds 2+ ("shortlist" or "everyone").
     track_ids = Column(JSON, nullable=True)
     track_games = Column(JSON, nullable=True)
+    # Game rounds: per-game settings sent when the round is created on the game's side,
+    # {"<slug>": {"timeLimitSeconds": 480}} (keys from Game.event_options).
+    game_settings = Column(JSON, nullable=True)
     open_to = Column(String, nullable=True, default="shortlist")
     created_at = Column(DateTime, default=dt.datetime.utcnow)
 
@@ -589,6 +592,12 @@ class Game(Base):
     # in the launch token. events_key is sent to the game, so it is kept as is (never returned).
     events_url = Column(String, nullable=True)
     events_key = Column(String, nullable=True)
+    # The round settings the game accepts in the events API's "config", e.g.
+    # [{"key": "timeLimitSeconds", "label": "Time per match (seconds)", "min": 60, "max": 600, "default": 300}].
+    # Organisers set them per round. None = not declared: only {"maxAttemptsPerPlayer": 1} is sent,
+    # for first-attempt rounds (the original contract). Once declared, only listed keys are sent;
+    # list {"key": "maxAttemptsPerPlayer"} to keep receiving that one.
+    event_options = Column(JSON, nullable=True)
     # Facets (from a result's data.facets, "ratio" scale 0-1) whose mean is the round score,
     # for games whose reported score isn't final. Empty = use the reported score.
     score_facets = Column(JSON, nullable=True)
@@ -672,6 +681,7 @@ class GameEvent(Base):
     name = Column(String, nullable=True)
     ends_at = Column(DateTime, nullable=True)
     attempt_rule = Column(String, nullable=True)
+    config = Column(JSON, nullable=True)  # the "config" last sent to the game
     created_at = Column(DateTime, default=dt.datetime.utcnow, nullable=False)
 
 

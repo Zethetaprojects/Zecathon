@@ -284,15 +284,66 @@ def test_game_with_events_api_gets_round_created_and_scores_from_facets(db, auth
     assert attempt.percent == 80.0 and attempt.data["reported"] == {"score": 0, "maxScore": 100}
     assert [e["total_score"] for e in auth_client.get(f"/api/leaderboard/{hid}?round=1").json()] == [800]
 
-    # A deadline change is sent on the next launch; an unreachable game refuses the launch.
-    auth_client.put(f"/api/hackathons/{hid}/rounds/1", json={"attempt_rule": "best",
-                                                              "submission_deadline": _iso(datetime.utcnow() + timedelta(days=2))})
-    assert launch().status_code == 200
-    assert fake.calls[-1][0] == "PATCH" and fake.calls[-1][1].endswith("/evt_abc123") and len(fake.calls) == 2
+    # Saving the round sends changes straight away: the new deadline, and the first-attempt limit lifted.
+    r = auth_client.put(f"/api/hackathons/{hid}/rounds/1", json={"attempt_rule": "best",
+                                                                  "submission_deadline": _iso(datetime.utcnow() + timedelta(days=2))})
+    assert r.json()["game_sync"] == [{"slug": "escape-theta", "name": "Escape Theta", "ok": True,
+                                      "message": "Round ready on Escape Theta", "event_id": "evt_abc123"}]
+    method, url, body, _ = fake.calls[-1]
+    assert method == "PATCH" and url.endswith("/evt_abc123") and len(fake.calls) == 2
+    assert body["config"] == {"maxAttemptsPerPlayer": None} and body["endsAt"].endswith("Z")
     assert launch().status_code == 200 and len(fake.calls) == 2  # unchanged: no call
-    auth_client.put(f"/api/hackathons/{hid}/rounds/1", json={"submission_deadline": _iso(datetime.utcnow() + timedelta(days=3))})
+    # A game that is down: the save still works and says so; launches wait until it is back.
     fake.fail = True
+    r = auth_client.put(f"/api/hackathons/{hid}/rounds/1", json={"submission_deadline": _iso(datetime.utcnow() + timedelta(days=3))})
+    assert r.status_code == 200 and r.json()["game_sync"][0]["ok"] is False
     assert launch().status_code == 503
+
+
+def test_round_settings_are_sent_only_as_the_game_accepts_them(db, auth_client, admin_client, participant_client, monkeypatch):
+    """Prompt Wars: time per match is set per round (60-600 s), unknown fields get a 422, so
+    maxAttemptsPerPlayer is never sent to it."""
+    from app.services import game_events
+    fake = _FakeEvents()
+    monkeypatch.setattr(game_events.httpx, "request", fake)
+    _launchable(db, admin_client)
+    r = admin_client.put("/api/games/admin/games/escape-theta", json={
+        "events_url": "https://pwg.example/api/events/external",
+        "event_options": [{"key": "timeLimitSeconds", "label": "Time per match (seconds)", "min": 60, "max": 600, "default": 300}]})
+    assert r.status_code == 200 and r.json()["event_options"][0]["max"] == 600
+    admin_client.post("/api/games/admin/games/escape-theta/events-key")
+    listed = {g["slug"]: g for g in auth_client.get("/api/games").json()}
+    assert listed["escape-theta"]["round_settings"][0]["key"] == "timeLimitSeconds"
+    hid, ps_id, (t1,) = _setup(auth_client, participant_client)
+    put = lambda body: auth_client.put(f"/api/hackathons/{hid}/rounds/1", json=body)
+
+    # Out of range, not a number, or a setting the game doesn't have: refused, nothing sent.
+    for bad in ({"timeLimitSeconds": 30}, {"timeLimitSeconds": "long"}, {"roundCount": 3}):
+        r = put({"kind": "game", "game_slugs": ["escape-theta"], "game_settings": {"escape-theta": bad}})
+        assert r.status_code == 400, (bad, r.text)
+    assert fake.calls == []
+
+    # Saved with 8 minutes and first-attempt-only: created at once, with only the time limit.
+    r = put({"kind": "game", "game_slugs": ["escape-theta"], "attempt_rule": "first",
+             "game_settings": {"escape-theta": {"timeLimitSeconds": 480}, "not-in-round": {"x": 1}}})
+    assert r.status_code == 200, r.text
+    assert r.json()["game_settings"] == {"escape-theta": {"timeLimitSeconds": 480}} and r.json()["game_sync"][0]["ok"]
+    assert r.json()["games"][0]["settings"][0]["default"] == 300
+    method, _, body, _ = fake.calls[0]
+    assert method == "POST" and body["config"] == {"timeLimitSeconds": 480}
+    assert set(body) == {"externalRoundId", "name", "endsAt", "attemptRule", "config"}
+
+    # Changed: PATCH with the new time only. Cleared: back to the game's default.
+    put({"game_settings": {"escape-theta": {"timeLimitSeconds": 120}}})
+    assert fake.calls[-1][0] == "PATCH" and fake.calls[-1][2] == {"config": {"timeLimitSeconds": 120}}
+    put({"game_settings": {}})
+    assert fake.calls[-1][2] == {"config": {"timeLimitSeconds": 300}}
+    calls = len(fake.calls)
+    put({"name": "Games"})  # renamed: the name goes, nothing else
+    assert len(fake.calls) == calls + 1 and set(fake.calls[-1][2]) == {"name", "endsAt"}
+    # Participants don't see the settings.
+    pub = participant_client.get(f"/api/hackathons/public/{hid}/rounds").json()[0]
+    assert pub.get("game_settings") in ({}, None) and pub["games"][0]["settings"] == []
 
 
 def test_event_id_wrapped_in_data_is_accepted(db, auth_client, admin_client, participant_client, monkeypatch):

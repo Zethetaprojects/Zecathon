@@ -15,6 +15,7 @@ export interface RoundSettings {
   track_ids?: number[] | null;
   track_games?: Record<string, string[]>;
   open_to?: 'shortlist' | 'everyone';
+  game_settings?: Record<string, Record<string, number>>;
 }
 
 export const roundsApi = {

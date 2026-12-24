@@ -10,6 +10,8 @@ import { scoringSentence } from '../components/GameScoring';
 type Draft = {
   play_url: string; guest_url: string; zetheta_client_id: string; launch_url: string; events_url: string;
   score_facets: string; scoring_note: string; name: string; skills: string; description: string; is_active: boolean;
+  /** JSON list of the round settings the game's events API accepts; empty = not declared. */
+  event_options: string;
 };
 type KeyKind = 'api' | 'events';
 
@@ -17,6 +19,7 @@ const draftOf = (g: GameAdmin): Draft => ({
   play_url: g.play_url ?? '', guest_url: g.guest_url ?? '', zetheta_client_id: g.zetheta_client_id ?? '', launch_url: g.launch_url ?? '',
   events_url: g.events_url ?? '', score_facets: (g.score_facets ?? []).join(', '), scoring_note: g.scoring_note ?? '', name: g.name,
   skills: g.skills ?? '', description: g.description ?? '', is_active: g.is_active,
+  event_options: g.event_options ? JSON.stringify(g.event_options, null, 1) : '',
 });
 
 const KEYS: Record<KeyKind, { label: string; prefix: string; replaceWarning: string }> = {
@@ -75,9 +78,17 @@ export default function AdminGames() {
     setBusy(slug);
     setError('');
     try {
-      const { score_facets, ...rest } = drafts[slug];
+      const { score_facets, event_options, ...rest } = drafts[slug];
       const facets = score_facets.split(/[\s,]+/).filter(Boolean);
-      const { data } = await gamesApi.adminUpdate(slug, { ...rest, score_facets: facets });
+      let options = null;
+      if (event_options.trim()) {
+        try {
+          options = JSON.parse(event_options);
+        } catch {
+          throw new Error('Round settings must be valid JSON, e.g. [{"key": "timeLimitSeconds", "label": "Time per match (seconds)", "min": 60, "max": 600, "default": 300}]');
+        }
+      }
+      const { data } = await gamesApi.adminUpdate(slug, { ...rest, score_facets: facets, event_options: options });
       setGames((gs) => gs!.map((g) => (g.slug === slug ? data : g)));
       setDrafts((d) => ({ ...d, [slug]: draftOf(data) }));
       setNotice(`${data.name} saved.`);
@@ -133,6 +144,12 @@ export default function AdminGames() {
                   <label className="text-xs text-slate-400 sm:col-span-2">Events API URL{' '}
                     <span className="text-slate-500">(only for games that need each round created on their side first; empty = not needed)</span>
                     <input className="w-full rounded px-3 py-2 neon-input mt-1" placeholder="https://game.example/api/events/external" value={d.events_url} onChange={(e) => set(g.slug, { events_url: e.target.value })} />
+                  </label>
+                  <label className="text-xs text-slate-400 sm:col-span-2">Round settings the events API accepts{' '}
+                    <span className="text-slate-500">(JSON list; organisers set these per round and they are sent as <code>config</code>. Empty = not declared: only <code>maxAttemptsPerPlayer</code> is sent, for first-attempt rounds. Once declared, only listed keys are sent; add <code>{'{"key": "maxAttemptsPerPlayer"}'}</code> to keep that one)</span>
+                    <textarea rows={3} className="w-full rounded px-3 py-2 neon-input mt-1 font-mono text-xs"
+                      placeholder='[{"key": "timeLimitSeconds", "label": "Time per match (seconds)", "min": 60, "max": 600, "default": 300}]'
+                      value={d.event_options} onChange={(e) => set(g.slug, { event_options: e.target.value })} />
                   </label>
                   <label className="text-xs text-slate-400 sm:col-span-2">Score from facets{' '}
                     <span className="text-slate-500">(comma-separated facet names; their average is the round score. Empty = use the score the game reports)</span>

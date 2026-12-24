@@ -225,9 +225,10 @@ Content-Type: application/json
 
 - Be **idempotent on `externalRoundId`**: always return the same `eventId`.
 - Answer `200` or `201` with JSON containing `"eventId"`. It becomes `event.id` in every launch token for that round.
-- Rounds where only the first attempt counts also send `"config": {"maxAttemptsPerPlayer": 1}`.
-- A round without a closing time is sent with `endsAt` a year ahead.
-- If the round is renamed or its deadline moves, the next launch sends `PATCH <your events API>/<eventId>` with `{"name": …, "endsAt": …}`.
+- **Round settings:** tell us the settings your game accepts in `config`, each with limits and a default (Prompt Wars: `timeLimitSeconds`, 60–600, default 300). Organisers set them per round, and only the keys you list are ever sent. A setting left empty is not sent, so your default applies.
+- If you list no settings, first-attempt rounds send `"config": {"maxAttemptsPerPlayer": 1}`. Once you list settings, that key is sent only if you list it too.
+- A round is created **when the organiser saves it**, as well as on the first launch. `name` is at most 100 characters. Closed rounds are not created.
+- If the organiser later renames the round, moves its deadline or changes a setting, Zeckathon sends `PATCH <your events API>/<eventId>` straight away, with only what changed: `{"name": …, "endsAt": …}` and/or `{"config": {…}}`. A cleared setting is sent as your default.
 - If a call fails or takes over 10 seconds, the player sees "not ready yet, try again in a few minutes". The next press tries again.
 
 ## 7. What to send us

@@ -211,7 +211,11 @@ export interface HackathonRound {
   game_slugs?: string[];
   /** launch: played through a Zeckathon launch token, so ZeTheta isn't needed. */
   /** track_id: null = a common game every team plays; else only that track's teams play it. */
-  games?: { slug: string; name: string; skills?: string | null; available: boolean; launch?: boolean; scoring?: GameScoring; track_id?: number | null }[];
+  games?: { slug: string; name: string; skills?: string | null; available: boolean; launch?: boolean; scoring?: GameScoring; track_id?: number | null; settings?: RoundSettingOption[] }[];
+  /** Game rounds (staff): per-game settings, {"<slug>": {"timeLimitSeconds": 480}}. */
+  game_settings?: Record<string, Record<string, number>>;
+  /** After a save: whether each game that keeps its own rounds accepted this one. */
+  game_sync?: { slug: string; name: string; ok: boolean; message: string }[] | null;
   /** The tracks this round is for (null = every team). */
   track_ids?: number[] | null;
   /** Game rounds: extra games per track, {"<track id>": [slugs]}. */
@@ -423,6 +427,17 @@ export interface Game {
   guest_url?: string | null;
   available: boolean;
   scoring?: GameScoring;
+  /** Settings organisers can give the game per round (e.g. time per match). */
+  round_settings?: RoundSettingOption[];
+}
+
+/** A per-round setting a game accepts when Zeckathon creates the round on its side. */
+export interface RoundSettingOption {
+  key: string;
+  label?: string;
+  min?: number | null;
+  max?: number | null;
+  default?: number | null;
 }
 
 export interface GameAdmin extends Game {
@@ -442,6 +457,8 @@ export interface GameAdmin extends Game {
   scoring_note?: string | null;
   is_active: boolean;
   sort_order: number;
+  /** What the game's events API accepts in "config"; null = not declared. */
+  event_options?: (RoundSettingOption | { key: 'maxAttemptsPerPlayer' })[] | null;
 }
 
 export interface GameAttempt {

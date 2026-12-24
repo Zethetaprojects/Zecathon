@@ -30,6 +30,8 @@ interface Draft {
   trackIds: number[];
   trackGames: Record<string, string[]>;
   openTo: 'shortlist' | 'everyone';
+  /** Per-game round settings as typed, {"<slug>": {"timeLimitSeconds": "480"}}. */
+  gameSettings: Record<string, Record<string, string>>;
 }
 
 const draftOf = (r: HackathonRound): Draft => ({
@@ -44,6 +46,9 @@ const draftOf = (r: HackathonRound): Draft => ({
   trackIds: r.track_ids ?? [],
   trackGames: r.track_games ?? {},
   openTo: r.open_to ?? 'shortlist',
+  gameSettings: Object.fromEntries(
+    Object.entries(r.game_settings ?? {}).map(([slug, v]) => [slug, Object.fromEntries(Object.entries(v).map(([k, n]) => [k, String(n)]))]),
+  ),
 });
 
 function interviewLabel(r: HackathonRound) {
@@ -157,10 +162,28 @@ export default function HackathonRounds() {
         if (tracks.length) payload.track_games = d.trackGames;
         payload.attempt_rule = d.attemptRule;
         payload.opens_at = d.opensAt ? new Date(d.opensAt).toISOString() : null;
+        const settings: Record<string, Record<string, number>> = {};
+        for (const [slug, values] of Object.entries(d.gameSettings)) {
+          for (const [key, raw] of Object.entries(values)) {
+            if (raw.trim() === '') continue;
+            const n = Number(raw);
+            const g = games.find((x) => x.slug === slug);
+            const label = g?.round_settings?.find((o) => o.key === key)?.label ?? key;
+            if (!Number.isInteger(n)) throw new Error(`${g?.name ?? slug}: ${label} must be a whole number.`);
+            (settings[slug] ??= {})[key] = n;
+          }
+        }
+        payload.game_settings = settings;
       }
       const { data } = await roundsApi.update(hackathonId, round.number, payload);
       replaceRound(data);
-      flash(`${data.name} saved.`);
+      const failed = (data.game_sync ?? []).filter((s) => !s.ok);
+      if (failed.length) {
+        setError(`${data.name} saved, but ${failed.map((s) => s.message).join('; ')}. Players can't launch ${failed.length === 1 ? 'that game' : 'those games'} until it works: save again to retry.`);
+      } else {
+        const ready = (data.game_sync ?? []).map((s) => s.name);
+        flash(`${data.name} saved.${ready.length ? ` Round ready on ${ready.join(', ')}.` : ''}`);
+      }
     });
 
   const addRound = () =>
@@ -614,6 +637,39 @@ export default function HackathonRounds() {
                         </select>
                       </div>
                     </div>
+                    {(() => {
+                      const picked = [...new Set([...d.gameSlugs, ...Object.values(d.trackGames).flat()])];
+                      const configurable = games.filter((g) => picked.includes(g.slug) && (g.round_settings ?? []).length);
+                      if (!configurable.length) return null;
+                      return (
+                        <div>
+                          <span className="block text-xs pixel-caps text-slate-300 mb-2">Game settings for this round</span>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            {configurable.flatMap((g) =>
+                              (g.round_settings ?? []).map((o) => (
+                                <label key={`${g.slug}-${o.key}`} className="block text-xs text-slate-300">
+                                  {g.name}: {o.label ?? o.key}
+                                  <input
+                                    type="number"
+                                    inputMode="numeric"
+                                    min={o.min ?? undefined}
+                                    max={o.max ?? undefined}
+                                    step={1}
+                                    placeholder={o.default != null ? `${o.default} (the game's default)` : ''}
+                                    value={d.gameSettings[g.slug]?.[o.key] ?? ''}
+                                    onChange={(e) => setD({ gameSettings: { ...d.gameSettings, [g.slug]: { ...d.gameSettings[g.slug], [o.key]: e.target.value } } })}
+                                    className="w-full rounded px-4 py-3 neon-input mt-1"
+                                  />
+                                  <span className="block text-[11px] text-slate-500 mt-1">
+                                    {o.min != null && o.max != null ? `${o.min} to ${o.max}. ` : ''}Empty: the game's default. Changes apply to matches started after you save.
+                                  </span>
+                                </label>
+                              )),
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
                     {round.kind === 'game' && <p className="text-[11px] text-slate-400">{windowText(round)}</p>}
                   </div>
                 )}

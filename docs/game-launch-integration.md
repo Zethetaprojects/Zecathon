@@ -172,17 +172,22 @@ Content-Type: application/json
 
 - Creating must be **idempotent on `externalRoundId`**: return the same `eventId` every time.
 - Answer `201` or `200` with JSON containing `"eventId"`. Zeckathon stores it and puts it in every launch token for that round as `event.id`.
-- Rounds where only the first attempt counts also send `"config": {"maxAttemptsPerPlayer": 1}`. `attemptRule` is always `best`, because Zeckathon enforces the first-attempt rule itself by refusing a second launch.
-- A round without a closing time is sent with `endsAt` a year ahead.
+- `attemptRule` is always `best`, because Zeckathon enforces the first-attempt rule itself by refusing a second launch.
+- **Round settings:** tell us which settings your game accepts in `config`, with limits and a default. For example, Prompt Wars takes `timeLimitSeconds` (60–600, default 300). Staff record them under Admin → Games → "Round settings the events API accepts", and organisers then set values per round. Only listed keys are sent; an empty setting is left out, so your default applies.
+- If your game lists no settings, first-attempt rounds send `"config": {"maxAttemptsPerPlayer": 1}`. Once it lists settings, that key is sent only if it is listed too.
+- A round without a closing time is sent with `endsAt` a year ahead. Closed rounds are not created. `name` is cut to 100 characters.
+- The round is created **when the organiser saves it**, and the organiser sees whether your game accepted it. If that failed, the first launch tries again.
 
-If the organisers later rename the round or move its deadline, the next launch sends:
+If the organisers later rename the round, move its deadline or change a setting, Zeckathon sends what changed straight away:
 
 ```http
 PATCH <your events API>/<eventId>
 Authorization: Bearer zkp_…
 
-{"name": "…", "endsAt": "…"}
+{"name": "…", "endsAt": "…"}      and/or      {"config": {"timeLimitSeconds": 480}}
 ```
+
+A setting the organiser clears is sent as your default.
 
 If either call fails or times out (after 10 seconds), the player sees "not ready yet, try again in a few minutes" and no token is issued. Nothing is half-created on our side: the next press tries again.
 

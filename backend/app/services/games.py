@@ -63,6 +63,14 @@ DEFAULT_GUEST_URLS = {
 }
 
 
+# Round settings a game's events API accepts (see Game.event_options), as the game's team gave them.
+DEFAULT_EVENT_OPTIONS = {
+    # Prompt Wars, 24 Dec 2026: one prompt round per attempt; time per match 60-600 s, default 300.
+    # It rejects unknown fields (422), so maxAttemptsPerPlayer must not be sent.
+    "prompt-war-games": [{"key": "timeLimitSeconds", "label": "Time per match (seconds)", "min": 60, "max": 600, "default": 300}],
+}
+
+
 def seed_games(db: Session) -> None:
     """Insert missing catalogue games and fill empty play / guest URLs. Never overwrites staff edits."""
     existing = {g.slug: g for g in db.query(Game).all()}
@@ -78,6 +86,9 @@ def seed_games(db: Session) -> None:
             changed = True
         if not game.guest_url and DEFAULT_GUEST_URLS.get(slug):
             game.guest_url = DEFAULT_GUEST_URLS[slug]
+            changed = True
+        if game.event_options is None and DEFAULT_EVENT_OPTIONS.get(slug):
+            game.event_options = DEFAULT_EVENT_OPTIONS[slug]
             changed = True
     if changed:
         db.commit()

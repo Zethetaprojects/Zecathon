@@ -544,6 +544,10 @@ class RoundOut(BaseModel):
     track_ids: Optional[List[int]] = None
     track_games: Dict[str, List[str]] = {}
     open_to: str = "shortlist"
+    # Game rounds: per-game settings sent to games that create rounds ({"<slug>": {"timeLimitSeconds": 480}}),
+    # and, after a save, whether each such game accepted the round ({slug, name, ok, message}).
+    game_settings: Dict[str, Dict[str, Any]] = {}
+    game_sync: Optional[List[Dict[str, Any]]] = None
 
 
 ROUND_KINDS = ("submission", "game", "interview")
@@ -564,6 +568,7 @@ class RoundUpdate(BaseModel):
     track_ids: Optional[List[int]] = None  # [] or None = every track
     track_games: Optional[Dict[str, List[str]]] = None
     open_to: Optional[str] = None
+    game_settings: Optional[Dict[str, Dict[str, Any]]] = None
 
     @field_validator("open_to")
     @classmethod
