@@ -24,7 +24,7 @@ If your game keeps its own event per round, Zeckathon creates it through your ev
 
 | Item | Value |
 |---|---|
-| Launch URL | The address on your site that accepts `?token=`, for example `https://escaperoom.zetheta.me/auth/login`. You tell us which address; we enter it in Admin → Games. |
+| Launch URL | The address on your site that accepts `?token=`, for example `https://escaperoom.zetheta.online/auth/login`. You tell us which address; we enter it in Admin → Games. |
 | JWKS URL | `https://www.zeckathon.com/api/games/launch/jwks.json` |
 | Issuer (`iss`) | `https://www.zeckathon.com` |
 | Audience (`aud`) | Your game's id on Zeckathon. For Escape Theta it is `escape-theta`. |
@@ -153,7 +153,7 @@ You don't need to implement any of this; it is here so you know what the score i
 
 ## 6. Games that create events first (optional)
 
-If your game needs each round created on your side before players arrive, give us your events API address (for example `https://escaperoom.zetheta.me/api/events/external`). We send you an events key (`zkp_…`); store its hash.
+If your game needs each round created on your side before players arrive, give us your events API address (for example `https://escaperoom.zetheta.online/api/events/external`). We send you an events key (`zkp_…`); store its hash.
 
 The first time a player presses **Play** in a round, Zeckathon calls:
 

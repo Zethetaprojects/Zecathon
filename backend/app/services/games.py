@@ -47,19 +47,19 @@ DEFAULT_GAMES = [
 # Live game sites. Used only to fill a game's play URL while it is empty, so a URL
 # staff set in Admin -> Games always wins.
 DEFAULT_PLAY_URLS = {
-    "bug-hunt-60": "https://bughunt-60.zetheta.me",
-    "spot-the-phish": "https://spot-the-phish.zetheta.me",
-    "prompt-war-games": "https://pwg.zetheta.me",
-    "escape-theta": "https://escaperoom.zetheta.me",
-    "portfolio-tetris": "https://portfolio-tetris.zetheta.me",
+    "bug-hunt-60": "https://bughunt-60.zetheta.online",
+    "spot-the-phish": "https://spot-the-phish.zetheta.online",
+    "prompt-war-games": "https://pwg.zetheta.online",
+    "escape-theta": "https://escaperoom.zetheta.online",
+    "portfolio-tetris": "https://portfolio-tetris.zetheta.online",
 }
 
 # Each game's guest entry, for "Play without saving to Zeckathon". Prompt War Games and
 # Portfolio Tetris have no guest mode (they need a ZeTheta / school sign-in), so none.
 DEFAULT_GUEST_URLS = {
-    "bug-hunt-60": "https://bughunt-60.zetheta.me",            # plays without signing in
-    "spot-the-phish": "https://spot-the-phish.zetheta.me/auth/login",  # "Continue as Guest"
-    "escape-theta": "https://escaperoom.zetheta.me",           # opens on the Guest tab
+    "bug-hunt-60": "https://bughunt-60.zetheta.online",            # plays without signing in
+    "spot-the-phish": "https://spot-the-phish.zetheta.online/auth/login",  # "Continue as Guest"
+    "escape-theta": "https://escaperoom.zetheta.online",           # opens on the Guest tab
 }
 
 
