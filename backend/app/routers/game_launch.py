@@ -19,6 +19,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth import get_current_active_user, is_platform_admin
+from app.routers.common import can_see_hackathon
 from app.database import get_db
 from app.models import Game, GameAttempt, GameLaunch, Hackathon, PartnerLaunch, PartnerResult, Team, TeamMember, User
 from app.services import game_launch as svc
@@ -47,7 +48,7 @@ class LaunchIn(BaseModel):
 @router.post("/launch")
 def launch_game(payload: LaunchIn, db: Session = Depends(get_db), user: User = Depends(get_current_active_user)):
     hackathon = db.get(Hackathon, payload.hackathon_id)
-    if not hackathon:
+    if not can_see_hackathon(user, hackathon):
         raise HTTPException(status_code=404, detail="Hackathon not found")
     row = get_round(db, hackathon.id, payload.round)
     if not row or not row.is_game or payload.game not in all_round_slugs(row):

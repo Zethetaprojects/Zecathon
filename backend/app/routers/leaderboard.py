@@ -4,10 +4,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, selectinload
 
-from app.auth import require_permission
+from app.auth import optional_user, require_permission
 from app.database import get_db
 from app.models import Evaluation, Hackathon, HackathonRound, ProblemStatement, Submission, Team, Track, User, UserRole
-from app.routers.common import can_access_hackathon, can_manage_hackathon
+from app.routers.common import can_access_hackathon, can_manage_hackathon, can_see_hackathon
 from app.schemas import LeaderboardEntry
 from app.services.rounds import game_round_scores, get_round, is_game_round, published_result_rounds, round_score
 from app.services.scoring.constants import verdict_for_score
@@ -154,8 +154,9 @@ def get_public_leaderboard(
     round: Optional[int] = Query(None, ge=1),
     track: Optional[int] = Query(None),
     db: Session = Depends(get_db),
+    viewer: Optional[User] = Depends(optional_user),
 ):
     hackathon = db.query(Hackathon).filter(Hackathon.id == hackathon_id).first()
-    if not hackathon:
+    if not can_see_hackathon(viewer, hackathon):
         raise HTTPException(status_code=404, detail="Hackathon not found")
     return _visible_leaderboard(db, hackathon_id, round, track)

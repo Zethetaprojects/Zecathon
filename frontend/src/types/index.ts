@@ -95,6 +95,7 @@ export interface Hackathon {
   judges?: { name: string; designation: string | null; company: string | null; photo_path: string | null; tracks: string[] }[];
   /** Pinned to the top of the hackathon lists by Zeckathon staff. */
   pinned?: boolean;
+  private?: boolean; // only admins and invited users see it
   /** Shown to participants, e.g. "₹30 Lakhs", and the per-team prizes in order. */
   prize_pool?: string | null;
   prizes?: string[] | null;

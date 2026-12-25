@@ -93,6 +93,18 @@ def get_current_active_user(request: Request, current_user: User = Depends(get_c
     return current_user
 
 
+def optional_user(request: Request, db: Session = Depends(get_db)) -> Optional[User]:
+    """The signed-in user when a valid bearer token came with the request, else None (public endpoints)."""
+    header = request.headers.get("authorization", "")
+    if not header.lower().startswith("bearer "):
+        return None
+    try:
+        user = get_current_user(header[7:].strip(), db)
+    except HTTPException:
+        return None
+    return user if user.is_active else None
+
+
 def temporary_password() -> str:
     """A password an admin hands over once; it meets the password rules."""
     import secrets

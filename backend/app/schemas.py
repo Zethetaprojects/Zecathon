@@ -289,6 +289,9 @@ class HackathonUpdate(HackathonBase):
     end_date: Optional[datetime] = None
     duration_hours: Optional[int] = None
     banner_path: Optional[str] = None
+    # Zeckathon admins only: a private contest is seen only by admins and the listed users.
+    private: Optional[bool] = None
+    access_user_ids: Optional[List[int]] = None
     rubric: Optional[Dict[str, Any]] = None
     max_participants: Optional[int] = None
     max_team_members: Optional[int] = None
@@ -309,6 +312,7 @@ class HackathonUpdate(HackathonBase):
 
 class HackathonOut(HackathonBase):
     id: int
+    private: Optional[bool] = False
     created_by: int
     created_at: datetime
     partner_number: Optional[int] = None

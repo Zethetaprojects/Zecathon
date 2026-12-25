@@ -27,6 +27,7 @@ def sitemap_hackathons(db: Session = Depends(get_db)):
     base = settings.site_url.rstrip("/")
     rows = (
         db.query(Hackathon.id, Hackathon.partner_slug, Hackathon.partner_number, Hackathon.created_at, Hackathon.updated_at)
+        .filter(Hackathon.private.isnot(True))
         .order_by(Hackathon.id)
         .all()
     )

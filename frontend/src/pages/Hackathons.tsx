@@ -300,7 +300,7 @@ export default function Hackathons() {
                   return (
                     <li key={h.id}>
                       <div>
-                        <b><Link to={hackathonPath(h)} className="hover:text-[#cdb4f7]">{h.name}</Link>{h.pinned && <span className="px-pin">Pinned</span>}</b>
+                        <b><Link to={hackathonPath(h)} className="hover:text-[#cdb4f7]">{h.name}</Link>{h.pinned && <span className="px-pin">Pinned</span>}{h.private && <span className="px-pin" title="Only admins and invited users can see this contest">Private</span>}</b>
                         <small>{[h.partner_name, formatHackathonDateRange(h.start_date, h.end_date)].filter(Boolean).join(' · ')}</small>
                       </div>
                       <span className="px-kv"><b>{h.problem_statement_count ?? 0}</b>Problems</span>

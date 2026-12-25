@@ -21,7 +21,7 @@ from app.models import (
     Evaluation, Hackathon, HackathonRound, JudgeAssignment, JudgeProfile, JudgeScore, Submission, Team, Track,
     User, UserRole,
 )
-from app.routers.common import can_manage_hackathon
+from app.routers.common import can_manage_hackathon, can_see_hackathon
 from app.schemas import JUDGE_AREAS, _areas
 from app.services.file_storage import save_upload
 from app.services.rounds import published_result_rounds
@@ -356,7 +356,8 @@ def dashboard(db: Session = Depends(get_db), user: User = Depends(_panel_user)):
     taken = {(a.hackathon_id, a.track_id) for a in mine}
     judging = {a.hackathon_id for a in mine if a.status == "confirmed"}
     # Tracks matching the judge's expertise; when none match (or no areas yet), every open track.
-    upcoming = sorted((h for h in db.query(Hackathon).options(selectinload(Hackathon.tracks)) if not _ended(h, now)),
+    upcoming = sorted((h for h in db.query(Hackathon).options(selectinload(Hackathon.tracks))
+                       if not _ended(h, now) and can_see_hackathon(user, h)),
                       key=lambda h: (h.pinned_at is None, h.start_date or now))
     def _open(matching: bool) -> list:
         found = []
@@ -404,6 +405,8 @@ def contests(db: Session = Depends(get_db), user: User = Depends(_panel_user)):
     status_of = {(a.hackathon_id, a.track_id): a.status for a in _mine(db, user)}
     out = []
     for h in db.query(Hackathon).options(selectinload(Hackathon.tracks)).order_by(Hackathon.start_date.desc()):
+        if not can_see_hackathon(user, h):
+            continue
         tracks = [{
             "id": t.id, "name": t.name, "label": t.label, "areas": t.areas or [], "match": _match(t, areas),
             "status": status_of.get((h.id, t.id)),

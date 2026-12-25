@@ -13,6 +13,20 @@ from app.schemas import TeamOut, check_rubric
 logger = logging.getLogger(__name__)
 
 
+def can_see_hackathon(user: User | None, hackathon: Hackathon | None) -> bool:
+    """Whether a contest exists for this user at all. Public contests: everyone. Private contests:
+    Zeckathon admins, the organiser who created it and the users it was opened to."""
+    if not hackathon:
+        return False
+    if not hackathon.private:
+        return True
+    if user is None:
+        return False
+    if is_platform_admin(user) or (user.role == UserRole.organizer and hackathon.created_by == user.id):
+        return True
+    return user.id in (hackathon.access_user_ids or [])
+
+
 def can_access_hackathon(user: User, hackathon: Hackathon | None) -> bool:
     """Return True if a user is allowed to view a hackathon.
 
@@ -20,7 +34,7 @@ def can_access_hackathon(user: User, hackathon: Hackathon | None) -> bool:
     hackathons they created. Participants and judges may view any hackathon (so
     they can join teams, submit projects, judge, and view leaderboards).
     """
-    if not hackathon:
+    if not can_see_hackathon(user, hackathon):
         return False
     if is_platform_admin(user):
         return True

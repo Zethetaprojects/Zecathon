@@ -60,7 +60,7 @@ export default function Dashboard() {
               return (
                 <li key={h.id}>
                   <div>
-                    <b>{h.name}{h.pinned && <span className="px-pin">Pinned</span>}</b>
+                    <b>{h.name}{h.pinned && <span className="px-pin">Pinned</span>}{h.private && <span className="px-pin" title="Only admins and invited users can see this contest">Private</span>}</b>
                     <small>{[h.partner_name, formatHackathonDateRange(h.start_date, h.end_date)].filter(Boolean).join(' · ')}</small>
                   </div>
                   <span className="px-kv"><b>{h.team_count ?? 0}</b>Teams</span>

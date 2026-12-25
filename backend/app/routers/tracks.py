@@ -9,16 +9,16 @@ GET    /api/hackathons/{id}/my-track               participant: their team's tra
 PUT    /api/teams/{team_id}/track                  team member (until locked) or organiser: set the track
 """
 import logging
-from typing import List
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.auth import get_current_active_user, require_permission
+from app.auth import get_current_active_user, optional_user, require_permission
 from app.database import get_db
 from app.models import Hackathon, HackathonRound, JudgeAssignment, ProblemStatement, Team, Track, User
-from app.routers.common import can_manage_hackathon
+from app.routers.common import can_manage_hackathon, can_see_hackathon
 from app.schemas import TeamTrackIn, TrackIn, TrackOut, TrackSettingsIn
 from app.services.tracks import lock_reason, user_team
 
@@ -63,8 +63,10 @@ def _out(track: Track, counts: dict | None) -> TrackOut:
 
 
 @router.get("/{hackathon_id}/tracks", response_model=List[TrackOut])
-def list_tracks(hackathon_id: int, db: Session = Depends(get_db)):
+def list_tracks(hackathon_id: int, db: Session = Depends(get_db), viewer: Optional[User] = Depends(optional_user)):
     hackathon = _hackathon(db, hackathon_id)
+    if not can_see_hackathon(viewer, hackathon):
+        raise HTTPException(status_code=404, detail="Hackathon not found")
     counts = _counts(db, hackathon.id)
     return [_out(t, counts) for t in hackathon.tracks]
 

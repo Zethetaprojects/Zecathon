@@ -8,15 +8,15 @@ AI score on that round's leaderboard.
 """
 import datetime as dt
 import logging
-from typing import List
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session, selectinload
 
-from app.auth import get_current_active_user, is_platform_admin, require_permission
+from app.auth import get_current_active_user, is_platform_admin, optional_user, require_permission
 from app.database import get_db
 from app.models import Game, Hackathon, HackathonRound, Track, InterviewAssessment, InterviewInvite, JudgeScore, RoundShortlist, Submission, Team, TeamMember, User, UserRole
-from app.routers.common import can_access_hackathon, can_manage_hackathon
+from app.routers.common import can_access_hackathon, can_manage_hackathon, can_see_hackathon
 from app.schemas import EvaluationOut, JudgeScoreIn, JudgeScoreOut, ReviewIn, RoundOut, RoundUpdate, ShortlistUpdate
 from app.services.game_events import GameEventError, clean_settings, ensure_event, numeric_options
 from app.services.games import scoring_info
@@ -139,9 +139,11 @@ def list_rounds(
 
 
 @router.get("/public/{hackathon_id}/rounds", response_model=List[RoundOut])
-def list_public_rounds(hackathon_id: int, db: Session = Depends(get_db)):
+def list_public_rounds(hackathon_id: int, db: Session = Depends(get_db), viewer: Optional[User] = Depends(optional_user)):
     """Rounds as anyone may see them: unpublished rounds keep their shortlist hidden."""
     hackathon = _hackathon(db, hackathon_id)
+    if not can_see_hackathon(viewer, hackathon):
+        raise HTTPException(status_code=404, detail="Hackathon not found")
     anonymous = User(id=0, role=UserRole.participant)
     return _all_rounds(db, hackathon, anonymous)
 

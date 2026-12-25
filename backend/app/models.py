@@ -220,6 +220,10 @@ class Hackathon(Base):
     # per-team prizes in order, e.g. ["₹2.5L", "₹1.5L", "₹1L"]. Empty = not shown.
     prize_pool = Column(String, nullable=True)
     prizes = Column(JSON, nullable=True)
+    # A private contest is seen only by Zeckathon admins, the organiser who created it and the
+    # users listed in access_user_ids: it is left out of every list, page and sitemap for anyone else.
+    private = Column(Boolean, nullable=True, default=False)
+    access_user_ids = Column(JSON, nullable=True)
     created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
     created_at = Column(DateTime, default=dt.datetime.utcnow)
     updated_at = Column(DateTime, nullable=True, default=dt.datetime.utcnow, onupdate=dt.datetime.utcnow)

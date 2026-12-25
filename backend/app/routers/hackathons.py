@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta
-from typing import List
+from typing import List, Optional
 
 import logging
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form
@@ -8,13 +8,14 @@ from sqlalchemy.orm import Session, selectinload
 
 from pydantic import BaseModel
 
-from app.auth import get_current_active_user, is_platform_admin, require_permission
+from app.auth import get_current_active_user, is_platform_admin, optional_user, require_permission
 from app.database import get_db
 from app.models import Hackathon, ProblemStatement, Submission, Team, TeamMember, User, UserRole
 from app.routers.judges import public_judges
 from app.routers.common import (
     can_access_hackathon,
     can_manage_hackathon,
+    can_see_hackathon,
     can_see_problem_statements,
     hackathon_not_started,
     team_out,
@@ -131,6 +132,7 @@ def list_hackathons(
     # Organizers only see hackathons they created; admins and participants see everything.
     if current_user.role == UserRole.organizer:
         hacks = [h for h in hacks if h.created_by == current_user.id]
+    hacks = [h for h in hacks if can_see_hackathon(current_user, h)]
     result = []
     for h in hacks:
         counts = _hackathon_counts(db, h)
@@ -203,6 +205,7 @@ def list_public_hackathons(db: Session = Depends(get_db)):
     hacks = (
         db.query(Hackathon)
         .filter((Hackathon.end_date == None) | (Hackathon.end_date >= now))
+        .filter(Hackathon.private.isnot(True))
         .order_by(Hackathon.start_date.asc().nulls_last())
         .all()
     )
@@ -235,10 +238,18 @@ def list_public_hackathons(db: Session = Depends(get_db)):
 def public_hackathon_stats(db: Session = Depends(get_db)):
     from app.models import Submission, Evaluation
 
-    total_hackathons = db.query(func.count(Hackathon.id)).scalar() or 0
-    total_teams = db.query(func.count(Team.id)).scalar() or 0
-    total_submissions = db.query(func.count(Submission.id)).scalar() or 0
-    total_evaluations = db.query(func.count(Evaluation.id)).scalar() or 0
+    # Private contests (tests, demos) aren't counted.
+    public = select(Hackathon.id).where(Hackathon.private.isnot(True))
+    total_hackathons = db.query(func.count(Hackathon.id)).filter(Hackathon.private.isnot(True)).scalar() or 0
+    total_teams = db.query(func.count(Team.id)).filter(Team.hackathon_id.in_(public)).scalar() or 0
+    total_submissions = (
+        db.query(func.count(Submission.id)).join(Team, Submission.team_id == Team.id)
+        .filter(Team.hackathon_id.in_(public)).scalar() or 0
+    )
+    total_evaluations = (
+        db.query(func.count(Evaluation.id)).join(Submission, Evaluation.submission_id == Submission.id)
+        .join(Team, Submission.team_id == Team.id).filter(Team.hackathon_id.in_(public)).scalar() or 0
+    )
     return {
         "total_hackathons": total_hackathons,
         "total_teams": total_teams,
@@ -248,7 +259,8 @@ def public_hackathon_stats(db: Session = Depends(get_db)):
 
 
 @router.get("/public/partner/{partner_slug}/{partner_number}", response_model=HackathonPublicDetail)
-def get_public_hackathon_by_partner(partner_slug: str, partner_number: int, db: Session = Depends(get_db)):
+def get_public_hackathon_by_partner(partner_slug: str, partner_number: int, db: Session = Depends(get_db),
+                                    viewer: Optional[User] = Depends(optional_user)):
     """A partner hackathon by its URL, e.g. /hackathons/iit-patna/1. No login needed."""
     hackathon = (
         db.query(Hackathon)
@@ -256,18 +268,19 @@ def get_public_hackathon_by_partner(partner_slug: str, partner_number: int, db: 
         .filter(Hackathon.partner_slug == partner_slug.lower(), Hackathon.partner_number == partner_number)
         .first()
     )
-    if not hackathon:
+    if not can_see_hackathon(viewer, hackathon):
         raise HTTPException(status_code=404, detail="Hackathon not found")
     return _public_detail(db, hackathon)
 
 
 @router.get("/public/{hackathon_id}", response_model=HackathonPublicDetail)
-def get_public_hackathon(hackathon_id: int, db: Session = Depends(get_db)):
+def get_public_hackathon(hackathon_id: int, db: Session = Depends(get_db),
+                         viewer: Optional[User] = Depends(optional_user)):
     """The public view of a hackathon: no login needed, no teams or scores."""
     hackathon = (
         db.query(Hackathon).options(selectinload(Hackathon.problem_statements)).filter(Hackathon.id == hackathon_id).first()
     )
-    if not hackathon:
+    if not can_see_hackathon(viewer, hackathon):
         raise HTTPException(status_code=404, detail="Hackathon not found")
     return _public_detail(db, hackathon)
 
@@ -279,7 +292,7 @@ def get_hackathon(
     current_user: User = Depends(get_current_active_user),
 ):
     hackathon = db.query(Hackathon).filter(Hackathon.id == hackathon_id).first()
-    if not hackathon:
+    if not can_see_hackathon(current_user, hackathon):
         raise HTTPException(status_code=404, detail="Hackathon not found")
     if not can_access_hackathon(current_user, hackathon):
         logger.warning("User id=%s role=%s denied access to hackathon id=%s owned by %s", current_user.id, current_user.role, hackathon_id, hackathon.created_by)
@@ -369,6 +382,17 @@ def update_hackathon(
         logger.warning("User id=%s role=%s denied update on hackathon id=%s owned by %s", current_user.id, current_user.role, hackathon_id, hackathon.created_by)
         raise HTTPException(status_code=403, detail="Only the hackathon organiser or an admin can update this hackathon")
 
+    if payload.private is not None or payload.access_user_ids is not None:
+        if not is_platform_admin(current_user):
+            raise HTTPException(status_code=403, detail="Only Zeckathon admins can make a contest private or change who sees it")
+        if payload.private is not None:
+            hackathon.private = payload.private
+        if payload.access_user_ids is not None:
+            ids = sorted(set(payload.access_user_ids))
+            found = {uid for (uid,) in db.query(User.id).filter(User.id.in_(ids or [0]))}
+            if set(ids) - found:
+                raise HTTPException(status_code=400, detail=f"No such users: {sorted(set(ids) - found)}")
+            hackathon.access_user_ids = ids or None
     if payload.name is not None:
         hackathon.name = payload.name
     if payload.description is not None:
