@@ -3,7 +3,7 @@ from datetime import datetime
 import datetime as dt
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -25,7 +25,7 @@ from app.auth import (
 )
 from app.database import get_db
 from app.models import User, UserRole, effective_role_permissions
-from app.services import user_merge
+from app.services import user_merge, zetheta_consent
 from app.schemas import (
     AdminPasswordUpdate,
     AdminUserCreate,
@@ -97,6 +97,45 @@ def accept_terms(
         current_user.accepted_terms_at = datetime.utcnow()
         db.commit()
         db.refresh(current_user)
+    return current_user
+
+
+class EmployerSharingIn(BaseModel):
+    share: bool
+
+
+@router.get("/me/employer-sharing")
+def get_employer_sharing(current_user: User = Depends(get_current_active_user)):
+    """The question about employers on ZeTheta (ZeTheta's wording) and the user's answer."""
+    return {
+        "version": zetheta_consent.VERSION,
+        "questions": zetheta_consent.QUESTIONS,
+        "answer": current_user.employer_sharing,
+        "answered_at": current_user.employer_sharing_at,
+        "zetheta_linked": bool(current_user.zetheta_sub),
+        "recorded_on_zetheta": bool(current_user.employer_sharing_synced_at and current_user.employer_sharing_at
+                                    and current_user.employer_sharing_synced_at >= current_user.employer_sharing_at),
+    }
+
+
+@router.put("/me/employer-sharing", response_model=UserOut)
+def set_employer_sharing(
+    body: EmployerSharingIn,
+    request: Request,
+    background: BackgroundTasks,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Yes or no to both questions (they are asked together); recorded on ZeTheta in the background."""
+    from app.auth import _client_ip
+
+    current_user.employer_sharing = body.share
+    current_user.employer_sharing_at = datetime.utcnow()
+    current_user.employer_sharing_ip = _client_ip(request)
+    current_user.employer_sharing_version = zetheta_consent.VERSION
+    db.commit()
+    db.refresh(current_user)
+    background.add_task(zetheta_consent.push_in_background, current_user.id)
     return current_user
 
 

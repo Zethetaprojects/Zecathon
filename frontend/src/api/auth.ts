@@ -2,6 +2,11 @@ import api from './client';
 import { Permissions, User, UserRole } from '../types';
 
 export const authApi = {
+  /** Employers on ZeTheta: the question (ZeTheta's wording) and the user's answer. */
+  employerSharing: () =>
+    api.get<{ version: string; questions: { key: string; label: string }[]; answer: boolean | null; answered_at: string | null;
+      zetheta_linked: boolean; recorded_on_zetheta: boolean }>('/auth/me/employer-sharing'),
+  setEmployerSharing: (share: boolean) => api.put('/auth/me/employer-sharing', { share }),
   login: (data: { username: string; password: string }) => {
     const form = new URLSearchParams();
     form.append('username', data.username);

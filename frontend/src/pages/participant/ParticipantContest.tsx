@@ -16,6 +16,7 @@ import { calendarLink, range, time } from '../../utils/judgeDates';
 import { DEFAULT_NON_TECH_RUBRIC, DEFAULT_TECH_RUBRIC } from '../../utils/rubric';
 import { teamInRound } from '../../utils/tracks';
 import PpIcon from './PpIcon';
+import EmployerSharingCard from './EmployerSharingCard';
 import { TeamCard, trackLine } from './ParticipantDashboard';
 import { CountdownBoxes, contestSteps, dayShort, gameLook, nextStep, partOfDay, trackLook } from './common';
 
@@ -156,6 +157,7 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
 
       <div className="pp-cg">
         <div>
+          {myTeam && <EmployerSharingCard />}
           {steps.length > 0 && (
             <section className="jx-card">
               <div className="jx-sh"><h3>How it works</h3><span>{[range(hackathon.start_date, deadline || hackathon.end_date), `${rounds.length} round${rounds.length === 1 ? '' : 's'}`].filter(Boolean).join(', ')}</span></div>

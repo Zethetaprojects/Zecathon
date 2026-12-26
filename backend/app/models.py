@@ -144,6 +144,13 @@ class User(Base):
     must_change_password = Column(Boolean, nullable=True, default=False)
     display_name = Column(String, nullable=True)
     accepted_terms_at = Column(DateTime, nullable=True)
+    # Employers on ZeTheta may see this participant and their hackathon reports (asked on Zeckathon with
+    # ZeTheta's wording; None = not answered yet). Recorded on ZeTheta when linked (synced_at).
+    employer_sharing = Column(Boolean, nullable=True)
+    employer_sharing_at = Column(DateTime, nullable=True)
+    employer_sharing_ip = Column(String, nullable=True)
+    employer_sharing_version = Column(String, nullable=True)
+    employer_sharing_synced_at = Column(DateTime, nullable=True)
     # Set when an admin merged this (duplicate) account into another: the account is then
     # deactivated. merged_zetheta_sub is the ZeTheta id it had, when the kept account already
     # had its own, so a login with it can say which account to use instead.

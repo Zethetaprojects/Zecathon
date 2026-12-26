@@ -137,6 +137,8 @@ class UserOut(BaseModel):
     has_password: bool = True
     must_change_password: bool = False
     accepted_terms_at: Optional[datetime] = None
+    employer_sharing: Optional[bool] = None
+    employer_sharing_at: Optional[datetime] = None
     has_cv: bool = False
     cv_filename: Optional[str] = None
     cv_uploaded_at: Optional[datetime] = None

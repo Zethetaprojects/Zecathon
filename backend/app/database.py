@@ -82,6 +82,11 @@ MIGRATION_SPECS = {
         ("cv_path", "VARCHAR"),
         ("cv_filename", "VARCHAR"),
         ("cv_uploaded_at", "TIMESTAMP"),
+        ("employer_sharing", "BOOLEAN"),
+        ("employer_sharing_at", "TIMESTAMP"),
+        ("employer_sharing_ip", "VARCHAR"),
+        ("employer_sharing_version", "VARCHAR"),
+        ("employer_sharing_synced_at", "TIMESTAMP"),
     ],
     "problem_statements": [
         ("rubric", "JSON"),
