@@ -3,12 +3,13 @@ import { Link } from 'react-router-dom';
 import { authApi } from '../../api/auth';
 import { gamesApi } from '../../api/games';
 import { MyContest, participantsApi } from '../../api/participants';
+import { roundsApi } from '../../api/rounds';
 import { tracksApi } from '../../api/tracks';
 import PortalMain from '../../components/PortalMain';
 import { InterviewRoundCards } from '../../components/InterviewRounds';
 import { useAuth } from '../../hooks/useAuth';
 import { useConfirm } from '../../hooks/useConfirm';
-import { Hackathon, HackathonRound, MyTrack, Submission, Team } from '../../types';
+import { GameProgress, Hackathon, HackathonRound, MyTrack, Submission, Team } from '../../types';
 import { formatError } from '../../utils/formatError';
 import { hackathonPath, isPast } from '../../utils/hackathon';
 import { calendarLink, range, time } from '../../utils/judgeDates';
@@ -37,6 +38,8 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
   const [changing, setChanging] = useState(false);
+  // Per game round: who in the team has played, and the viewer's own scores (teammates' after results are published).
+  const [progress, setProgress] = useState<Record<number, GameProgress>>({});
 
   useEffect(() => {
     participantsApi.contests().then((r) => setContest(r.data.find((c) => c.hackathon.id === hackathon.id) ?? null)).catch(() => {});
@@ -57,6 +60,14 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
   const path = hackathonPath(hackathon);
   const host = hackathon.partner_name ? `${hackathon.name} by ${hackathon.partner_name}` : hackathon.name;
   const gameRounds = rounds.filter((r) => r.kind === 'game' && (r.number === 1 || r.published));
+  const gameRoundKey = gameRounds.map((r) => r.number).join(',');
+  useEffect(() => {
+    if (!myTeam) return;
+    gameRounds.forEach((r) => {
+      roundsApi.myGameProgress(hackathon.id, r.number).then((res) => setProgress((x) => ({ ...x, [r.number]: res.data }))).catch(() => {});
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hackathon.id, myTeam?.id, myTeam?.track_id, gameRoundKey]);
   const liveGame = gameRounds.find((r) => r.game_status === 'live');
   const statements = hackathon.problem_statements ?? [];
   const members = contest?.team.members ?? [];
@@ -180,6 +191,9 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
             const games = (full.games ?? []).filter((g) => g.track_id == null || !track || g.track_id === track.id);
             const needsZt = games.some((g) => !g.launch) && !user?.zetheta_linked && taking && full.game_status !== 'closed';
             const opens = full.window_start || full.opens_at || (full.number === 1 ? hackathon.start_date : null);
+            const prog = progress[full.number];
+            const me = prog?.members.find((m) => m.you);
+            const pct = (v: number | null | undefined) => (v == null ? '' : `${Math.round(v * 10) / 10}%`);
             return (
               <section key={full.number} className="jx-card" id={`round-${full.number}`}>
                 <div className="jx-sh"><h3>Round {full.number} · Games</h3>
@@ -201,6 +215,7 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
                           <small>{trackName}</small>
                           <b>{g.name}</b>
                           <p>{!g.available ? 'Coming soon' : busy === `${full.number}:${g.slug}` ? 'Opening…' : canPlay ? `Play now${g.launch ? '' : ' · ZeTheta sign-in'}` : g.skills || look.text}</p>
+                          {me?.played[g.slug] && <p className="pp-played"><PpIcon name="check" /> Played{me.percent?.[g.slug] != null ? ` · your best ${pct(me.percent[g.slug])}` : ''}{canPlay ? ' · play again to improve' : ''}</p>}
                         </div>
                       </>
                     );
@@ -211,11 +226,20 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
                     ) : <div key={g.slug} className="pp-gc" style={{ '--c': look.c } as React.CSSProperties}>{body}</div>;
                   })}
                 </div>
+                {me && prog && (
+                  <p className="jx-msg ok pp-score">
+                    {Object.values(me.played).some(Boolean)
+                      ? <>Your score in this round: <b>{pct(me.score) || '-'}</b>{' '}({Object.values(me.played).filter(Boolean).length} of {Object.keys(me.played).length} games played).</>
+                      : 'You have not played any game in this round yet.'}
+                    {prog.members.length > 1 && <> Team: {prog.members.filter((m) => Object.values(m.played).some(Boolean)).length} of {prog.members.length} members have played.</>}
+                    {prog.results_published ? <> Team score: <b>{pct(prog.team_score) || '-'}</b>.</> : ' Only you see your score until the organisers publish the results.'}
+                  </p>
+                )}
                 <p className="jx-fine">
                   {taking === false ? 'Your team is not taking part in this round.'
                     : full.game_status === 'closed' ? 'This round has closed. Attempts made after the deadline do not count.'
                       : !myTeam ? 'Join a team to play for this contest.'
-                        : live ? 'Every member of your team should play. Results appear once the organisers publish them.'
+                        : live ? 'Every member of your team should play. Your best attempt at each game counts; team results appear once the organisers publish them.'
                           : opens ? `The games open ${dayShort(opens)}, ${time(opens)}.` : 'The games open when the organisers start this round.'}
                   {tracks.length > 0 && myTeam && !track ? ' Pick your track to unlock your track game.' : ''}
                   {full.results_published && <> <Link className="jx-a" to={`/hackathons/${hackathon.id}/leaderboard`}>Leaderboard</Link></>}
