@@ -11,10 +11,12 @@ the WorkLens service.
 | Official score | **WorkLens** gives the one official AI score and the PDF report for each submission. |
 | Zeckathon's scorer | Kept only to write a **judge brief**: questions for the panel, red flags, authenticity and admissibility checks. **It has no score of its own**, so nothing contradicts WorkLens. If WorkLens can't assess a submission, Zeckathon's scorer gives a *provisional* score that is never sent to ZeTheta. |
 | Who it's for | **One report per team.** Game scores stay individual. **Only the team leader submits** (done, Zeckathon). Every member does the AI interview. |
-| Students on ZeTheta | See the **score only**. They can **request** the PDF. |
+| Students on ZeTheta | See the **score only**. The PDF unlocks automatically when they pay, the same paid report unlock as role projects. |
 | Employers on ZeTheta | See the **PDF**, presented with the candidate's individual results (game scores, AI interview) and the judges' placing, as one "Zeckathon" block, not two reports. |
 | ZT Score | The team's WorkLens score counts towards **each member's individual ZT Score**, as their WorkLens (ZT²) part. |
 | Judge brief | Organisers and judges only, on Zeckathon. Never shown to students or employers. |
+| Rubric | WorkLens's categories by default; a contest may adjust them a little (sent with each request from the problem statement's rubric). |
+| PDF | Exactly the same look as ZeTheta's WorkLens report PDF. |
 | Winners | Judges' marks still decide, combined with the AI score by the round's judge weight. |
 
 ## Flow
@@ -36,7 +38,7 @@ the WorkLens service.
    - Sent once per team member who has linked ZeTheta, only after results are published.
    - Members who link later get it then, as game results already do.
 6. **On ZeTheta.** The report is stored in a new `ExternalReport` record, with a copy of the PDF.
-   - The student sees the score and a "Request the report" button.
+   - The student sees the score and an "Unlock the report" button (paid; unlocks automatically after payment).
    - Employers see the PDF in the candidate's Zeckathon block.
    - The score feeds the member's ZT² / ZT Score.
 
@@ -44,9 +46,9 @@ the WorkLens service.
 
 | Repo | Changes | Rough size |
 | --- | --- | --- |
-| WorkLens | Access control (API key) and HTTPS before Zeckathon calls it; accept problem-statement text on the repo analysis; read more than the first attachment (doc + deck). ZeTheta's evaluator then sends the key too. | 0.5–1.5 days |
+| WorkLens | Access control (API key) and HTTPS before Zeckathon calls it; accept problem-statement text and an optional rubric on the repo and document analysis; read more than the first attachment (doc + deck). ZeTheta's evaluator then sends the key too. | 0.5–1.5 days |
 | Zeckathon | Settings (`WORKLENS_URL`, key, timeout); report table per submission; `services/worklens.py` (request, call, poll, map, copy PDF); judge-brief step; run, bulk-run and status endpoints; send to ZeTheta when results are published and when a member links; buttons and report links on Teams, Judge reports and the participant contest page. | 3 days |
-| ZeTheta website | `ExternalReport` model + migration; `api/v1/reports/import`; `reports:import` scope for the Zeckathon client; PDF copy; ZT² includes team reports; student "request the report" flow; employer view of the Zeckathon block; integration doc. | 2–3 days |
+| ZeTheta website | `ExternalReport` model + migration; `api/v1/reports/import`; `reports:import` scope for the Zeckathon client; PDF copy; ZT² includes team reports; the paid report unlock for hackathon reports; employer view of the Zeckathon block; integration doc. | 2–3 days |
 
 **Cost:** about $0.01 per report on WorkLens's default model (Gemini Flash-Lite), so about $2 for 200 teams, plus about the same for the judge briefs.
 
@@ -54,6 +56,5 @@ the WorkLens service.
 
 ## Still open
 
-1. Which WorkLens server and branch is production (`main` or `enterprise/infra`)? Who adds the API key and HTTPS? Which model and key pays for hackathon runs?
-2. Should WorkLens use each problem statement's Zeckathon rubric, or its own categories?
-3. Student PDF requests: who approves them (automatic, staff, or a paid unlock like role projects)?
+1. Production WorkLens is the `enterprise/infra` branch (the only one CI deploys). Still to confirm: its host and domain, who adds the API key and HTTPS, and which model and key pays for hackathon runs.
+2. Price of the hackathon report unlock (the same as role projects?).
