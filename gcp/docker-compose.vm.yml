@@ -79,6 +79,10 @@ services:
       ZIOS_KEY: ${ZIOS_KEY:-}
       ZIOS_WEBHOOK_SECRET: ${ZIOS_WEBHOOK_SECRET:-}
       ZIOS_ENDPOINT_SECRET: ${ZIOS_ENDPOINT_SECRET:-}
+      # ZeTheta WorkLens: official per-team score and PDF report. Empty URL or key = off.
+      WORKLENS_URL: ${WORKLENS_URL:-}
+      WORKLENS_API_KEY: ${WORKLENS_API_KEY:-}
+      WORKLENS_AUTO: ${WORKLENS_AUTO:-false}
     volumes:
       - zecathon_uploads:/data/uploads
       - zecathon_logs:/app/logs
