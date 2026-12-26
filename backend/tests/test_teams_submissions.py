@@ -313,3 +313,17 @@ def test_delete_hackathon_removes_rounds_and_game_data(auth_client, participant_
     assert db.query(GameLaunch).filter_by(hackathon_id=hackathon_id).count() == 0
     assert db.query(GameAttempt).filter_by(hackathon_id=hackathon_id).count() == 0
     assert db.query(Game).filter_by(slug="del-g").count() == 1
+
+
+def test_only_the_team_leader_submits(auth_client, participant_client, client):
+    hid = auth_client.post("/api/hackathons", json={"name": "Leader rule"}).json()["id"]
+    ps_id = auth_client.post(f"/api/hackathons/{hid}/problem-statements", data={"title": "Build"}).json()["id"]
+    team = participant_client.post("/api/teams", json={"hackathon_id": hid, "name": "Leaders"}).json()
+    register_user(client, {"username": "plainmember", "email": "plainmember@example.com", "password": "Secret123!"})
+    token = client.post("/api/auth/login", data={"username": "plainmember", "password": "Secret123!"}).json()["access_token"]
+    member = {"Authorization": f"Bearer {token}"}
+    assert client.post("/api/teams/join-by-code", json={"code": team["join_code"]}, headers=member).status_code == 200
+    form = {"team_id": team["id"], "problem_statement_id": ps_id, "type": "tech", "submission_url": "https://github.com/example/repo"}
+    r = client.post("/api/submissions", data=form, headers=member)
+    assert r.status_code == 403 and "team leader" in r.json()["detail"]
+    assert participant_client.post("/api/submissions", data=form).status_code == 201

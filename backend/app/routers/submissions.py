@@ -90,6 +90,11 @@ async def create_submission(
         )
 
     manager = can_manage_hackathon(current_user, team.hackathon)
+    # One submission per team, made by its leader (organisers may still submit on a team's behalf).
+    if not manager and not db.query(TeamMember.id).filter(
+        TeamMember.team_id == team.id, TeamMember.user_id == current_user.id, TeamMember.role == "leader"
+    ).first():
+        raise HTTPException(status_code=403, detail="Only your team leader can submit for the team.")
     round_number = round_number or 1
     if round_number < 1:
         raise HTTPException(status_code=400, detail="Invalid round")

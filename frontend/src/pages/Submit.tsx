@@ -254,6 +254,23 @@ export default function Submit() {
     );
   }
 
+  const leader = team.members?.find((m) => m.role === 'leader');
+  if (!isManager && leader && leader.user_id !== user?.id) {
+    return (
+      <PageLayout className="px-4 py-8 sm:px-6 lg:px-8">
+        <div className="max-w-3xl mx-auto glass-panel p-8 text-center">
+          <h2 className="font-pixel text-lg text-neon-cyan mb-2">YOUR TEAM LEADER SUBMITS</h2>
+          <p className="text-slate-300 mb-4">
+            Each team makes one submission, and only its leader can make it. Ask {leader.username || 'your team leader'} to submit for {team.name}.
+          </p>
+          <Link to={`/hackathons/${hackathonId}`} className="text-neon-cyan hover:text-white text-sm">
+            ← Back to the contest
+          </Link>
+        </div>
+      </PageLayout>
+    );
+  }
+
   if (!canSubmit) {
     return (
       <PageLayout className="px-4 py-8 sm:px-6 lg:px-8">

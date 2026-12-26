@@ -74,6 +74,8 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
   const withCv = members.filter((m) => m.has_cv);
   const missingCv = members.filter((m) => !m.has_cv);
   const deadline = hackathon.submission_deadline;
+  // Only the team leader submits for the team.
+  const iLead = !myTeam?.members?.length || myTeam.members.some((m) => m.user_id === user?.id && m.role === 'leader');
 
   const play = async (round: HackathonRound, slug: string) => {
     setBusy(`${round.number}:${slug}`);
@@ -268,7 +270,8 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
                         {ps.description && <small style={{ whiteSpace: 'pre-line' }}>{ps.description}</small>}
                       </div>
                       {ps.file_path && <a className="jx-b" href={resolveFile(ps.file_path)} target="_blank" rel="noreferrer"><PpIcon name="download" />Download</a>}
-                      {myTeam && !isPast(deadline) && (
+                      {myTeam && !isPast(deadline) && !iLead && !sub && <span className="jx-st" title="Only your team leader can submit for the team">Your team leader submits</span>}
+                      {myTeam && !isPast(deadline) && iLead && (
                         <Link className={sub ? 'jx-b' : 'db-btn y sm'} to={`/hackathons/${hackathon.id}/submit/${myTeam.id}/${ps.id}${roundQuery}`}>{sub ? 'Update submission' : 'Submit'}</Link>
                       )}
                       {sub && <span className="jx-st ok"><i></i>Submitted</span>}
