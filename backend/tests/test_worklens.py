@@ -74,6 +74,11 @@ def test_run_scores_and_copies_to_zetheta(setup, db, monkeypatch, tmp_path):
     assert body["report"]["score"] == 61.5 and body["report"]["reportUrl"] == "https://s3.test/r.pdf"
     assert body["report"]["submission"]["repoUrl"] == "https://github.com/acme/screener"
     assert body["report"]["competition"]["team"]["name"] == "Team WL"
+    # what ZeTheta needs to make the submission a Two-Day Sprint
+    r = body["report"]
+    assert r["kind"] == "TECHNICAL" and isinstance(r["problemStatementId"], int)
+    assert r["submittedAt"].endswith("Z") and "+" not in r["submittedAt"]
+    assert r["categories"] == {"design": {"score": 6, "maxScore": 10}}
     assert report.zetheta_user_ids == [setup["leader"].id]
 
     # A second export sends nothing new

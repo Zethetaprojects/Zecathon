@@ -184,6 +184,11 @@ def _member_users(db: Session, team_id: int) -> list[User]:
     return db.query(User).filter(User.id.in_(ids)).all() if ids else []
 
 
+def _iso(t: dt.datetime) -> str:
+    """UTC, as ZeTheta's API reads it (2026-12-26T10:00:00Z)."""
+    return t.replace(microsecond=0, tzinfo=None).isoformat() + "Z"
+
+
 def _report_body(db: Session, report: WorklensReport, user: User) -> dict:
     sub = db.get(Submission, report.submission_id)
     team = db.get(Team, sub.team_id)
@@ -208,8 +213,27 @@ def _report_body(db: Session, report: WorklensReport, user: User) -> dict:
         "competition": {"platform": "zeckathon", "hackathonId": hackathon.id, "name": hackathon.name,
                         "round": sub.round_number or 1, "team": {"id": team.id, "name": team.name}},
         "problemStatement": ps.title[:300],
+        "problemStatementId": ps.id,
+        "kind": "TECHNICAL" if report.mode == "tech-repo" or "github.com/" in (sub.submission_url or "") else "NON_TECHNICAL",
+        "submittedAt": _iso(sub.updated_at or sub.created_at),
         "submission": links,
     }
+    # ZeTheta turns each team submission into a Two-Day Sprint under the hackathon's track
+    track_id = team.track_id or ps.track_id
+    track = db.get(Track, track_id) if track_id else None
+    if track:
+        body["competition"]["track"] = {"id": track.id, "name": track.name[:200]}
+    if hackathon.start_date:
+        body["competition"]["startsAt"] = _iso(hackathon.start_date)
+    if hackathon.end_date:
+        body["competition"]["endsAt"] = _iso(hackathon.end_date)
+    if ps.description:
+        body["problemStatementText"] = ps.description[:20000]
+    cats = {k[:100]: {"score": v.get("score"), "maxScore": v.get("max_score")}
+            for k, v in (report.categories or {}).items()
+            if isinstance(v, dict) and all(isinstance(v.get(f), (int, float, type(None))) for f in ("score", "max_score"))}
+    if cats:
+        body["categories"] = cats
     if report.verdict:
         body["verdict"] = report.verdict[:100]
     return {"sub": user.zetheta_sub, "report": body}
