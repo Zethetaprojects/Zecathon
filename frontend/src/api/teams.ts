@@ -31,4 +31,13 @@ export const submissionsApi = {
   evaluateNonTech: (id: number) => api.post<Evaluation>(`/evaluate/non-tech/${id}`),
   retryTech: (id: number) => api.post<Evaluation>(`/evaluate/tech/${id}/retry`),
   retryNonTech: (id: number) => api.post<Evaluation>(`/evaluate/non-tech/${id}/retry`),
+  /** Organisers: score a submission with ZeTheta WorkLens (in the background). */
+  runWorklens: (id: number) => api.post<{ queued: number[] }>(`/submissions/${id}/worklens`),
+  /** Organisers: WorkLens for every submission without a finished report (optionally one round). */
+  runWorklensAll: (hackathonId: number, roundNumber?: number) =>
+    api.post<{ queued: number[]; skipped: number }>(`/submissions/hackathon/${hackathonId}/worklens`, null, {
+      params: roundNumber ? { round_number: roundNumber } : {},
+    }),
+  /** Organisers: copy a finished WorkLens report to the members' ZeTheta accounts again. */
+  resendWorklens: (id: number) => api.post<{ outcome: string }>(`/submissions/${id}/worklens/zetheta`),
 };

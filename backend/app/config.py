@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     public_base_url: str = ""
     # Canonical public address used in sitemaps (search engines index this host).
     site_url: str = "https://www.zeckathon.com"
+    # ZeTheta WorkLens (official per-team score and PDF report). Empty URL or key = off.
+    worklens_url: str = ""  # e.g. https://worklens.zetheta.online
+    worklens_api_key: str = ""
+    worklens_auto: bool = False  # run WorkLens on every new submission
+    worklens_timeout_seconds: int = 700
+    worklens_concurrency: int = 2
 
     # "Sign in with ZeTheta" (OpenID Connect). Empty client id = button disabled.
     zetheta_issuer: str = ""  # e.g. https://34.100.229.153.sslip.io (no trailing slash)

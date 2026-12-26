@@ -3,7 +3,7 @@ from typing import List
 import logging
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File, Form
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, UploadFile, File, Form
 from sqlalchemy.orm import Session, selectinload
 
 from app.auth import get_current_active_user, require_permission
@@ -11,6 +11,7 @@ from app.database import get_db
 from app.models import Hackathon, ProblemStatement, Submission, SubmissionStatus, SubmissionType, Team, TeamMember, User, UserRole
 from app.routers.common import can_manage_hackathon, hackathon_not_started, is_manager
 from app.schemas import StaffSubmissionDetail, SubmissionDetail, SubmissionOut
+from app.services import worklens
 from app.services.file_storage import save_upload
 from app.services.github_client import parse_github_url
 from app.services.rounds import get_round, is_shortlisted, results_published, round_name
@@ -67,6 +68,7 @@ async def create_submission(
     submission_file: UploadFile = File(None),
     ppt_file: UploadFile = File(None),
     round_number: int = Form(1),
+    background: BackgroundTasks = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("submit_project")),
 ):
@@ -226,6 +228,8 @@ async def create_submission(
     db.commit()
     db.refresh(submission)
     logger.info("Submission created id=%s type=%s team_id=%s ps_id=%s round=%s by user id=%s", submission.id, submission.type, team_id, problem_statement_id, round_number, current_user.id)
+    if background is not None:
+        background.add_task(worklens.auto_run, submission.id)
     return submission
 
 
@@ -248,7 +252,7 @@ def list_hackathon_submissions(
     return (
         db.query(Submission)
         .join(Team, Submission.team_id == Team.id)
-        .options(selectinload(Submission.evaluation), selectinload(Submission.judge_scores))
+        .options(selectinload(Submission.evaluation), selectinload(Submission.judge_scores), selectinload(Submission.worklens))
         .filter(Team.hackathon_id == hackathon_id)
         .order_by(Submission.created_at.asc())
         .all()
@@ -269,7 +273,15 @@ def get_submission(
     if staff:
         return submission
     out = SubmissionDetail.model_validate(submission)
-    if not out.evaluation or not results_published(get_round(db, team.hackathon_id, submission.round_number or 1)):
+    published = results_published(get_round(db, team.hackathon_id, submission.round_number or 1))
+    # The team sees WorkLens's score and verdict once results are published; the PDF is for
+    # staff and employers (on ZeTheta), never the team.
+    wl = out.worklens
+    team_wl = (wl.model_copy(update={"report_url": None, "categories": None, "error": None, "zetheta_user_ids": None,
+                                     "zetheta_error": None, "requested_by": None, "mode": None})
+               if wl and published and wl.status == "done" else None)
+    out = out.model_copy(update={"worklens": team_wl})
+    if not out.evaluation or not published:
         # The team sees its score only once the organiser publishes the round's results.
         return out.model_copy(update={"evaluation": None})
     # Judges' review notes are internal.
@@ -311,3 +323,78 @@ def delete_submission(
     db.delete(submission)
     db.commit()
     return None
+
+
+# ---- ZeTheta WorkLens -------------------------------------------------------------------------
+def _manage_submission(submission_id: int, user: User, db: Session) -> Submission:
+    sub = db.query(Submission).filter(Submission.id == submission_id).first()
+    if not sub:
+        raise HTTPException(status_code=404, detail="Submission not found")
+    team = db.get(Team, sub.team_id)
+    if not can_manage_hackathon(user, team.hackathon):
+        raise HTTPException(status_code=403, detail="Only the hackathon's organisers can run WorkLens")
+    return sub
+
+
+def _require_worklens():
+    if not worklens.enabled():
+        raise HTTPException(status_code=503, detail="WorkLens is not set up on this server (WORKLENS_URL / WORKLENS_API_KEY).")
+
+
+@router.post("/{submission_id}/worklens", status_code=status.HTTP_202_ACCEPTED)
+def run_worklens(
+    submission_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Score one submission with WorkLens (again) in the background."""
+    sub = _manage_submission(submission_id, current_user, db)
+    _require_worklens()
+    queued = worklens.queue(db, [sub], current_user.username)
+    if not queued:
+        raise HTTPException(status_code=409, detail="WorkLens is already scoring this submission.")
+    worklens.start(queued)
+    return {"queued": queued}
+
+
+@router.post("/hackathon/{hackathon_id}/worklens", status_code=status.HTTP_202_ACCEPTED)
+def run_worklens_all(
+    hackathon_id: int,
+    round_number: int | None = None,
+    only_missing: bool = True,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Score every submission in a contest (or one round). By default only those without a
+    finished WorkLens report; only_missing=false re-scores all."""
+    hackathon = db.query(Hackathon).filter(Hackathon.id == hackathon_id).first()
+    if not hackathon:
+        raise HTTPException(status_code=404, detail="Hackathon not found")
+    if not can_manage_hackathon(current_user, hackathon):
+        raise HTTPException(status_code=403, detail="Only the hackathon's organisers can run WorkLens")
+    _require_worklens()
+    q = (db.query(Submission).join(Team, Submission.team_id == Team.id)
+         .options(selectinload(Submission.worklens)).filter(Team.hackathon_id == hackathon_id))
+    if round_number:
+        q = q.filter(Submission.round_number == round_number)
+    subs = [s for s in q.order_by(Submission.id).all()
+            if not only_missing or not s.worklens or s.worklens.status == "error"]
+    queued = worklens.queue(db, subs, current_user.username)
+    worklens.start(queued)
+    return {"queued": queued, "skipped": len(subs) - len(queued)}
+
+
+@router.post("/{submission_id}/worklens/zetheta")
+def resend_worklens(
+    submission_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Copy a finished report to the members' ZeTheta accounts again (e.g. after an outage)."""
+    sub = _manage_submission(submission_id, current_user, db)
+    if not sub.worklens or sub.worklens.status != "done":
+        raise HTTPException(status_code=400, detail="This submission has no finished WorkLens report yet.")
+    if not worklens.export_enabled():
+        raise HTTPException(status_code=503, detail="ZeTheta is not set up on this server.")
+    outcome = worklens.export(db, sub.worklens)
+    return {"outcome": outcome, "zetheta_user_ids": sub.worklens.zetheta_user_ids, "error": sub.worklens.zetheta_error}

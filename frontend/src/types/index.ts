@@ -164,6 +164,21 @@ export interface TeamMember {
 export type SubmissionType = 'tech' | 'non_tech';
 export type SubmissionStatus = 'pending' | 'evaluated' | 'failed' | 'not_assessable';
 
+export interface Worklens {
+  status: 'queued' | 'running' | 'done' | 'error';
+  score?: number | null;
+  verdict?: string | null;
+  report_url?: string | null;
+  mode?: string | null;
+  error?: string | null;
+  seconds?: number | null;
+  requested_by?: string | null;
+  started_at?: string | null;
+  finished_at?: string | null;
+  zetheta_user_ids?: number[] | null;
+  zetheta_error?: string | null;
+}
+
 export interface Submission {
   id: number;
   team_id: number;
@@ -178,6 +193,8 @@ export interface Submission {
   created_at: string;
   updated_at: string;
   evaluation?: Evaluation;
+  /** ZeTheta WorkLens's official score and report (staff see the PDF; the team only the score once published). */
+  worklens?: Worklens | null;
   /** Judges' marks; only in the organiser/judge list of a hackathon's submissions. */
   judge_scores?: JudgeScore[];
 }

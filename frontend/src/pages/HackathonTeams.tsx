@@ -15,6 +15,7 @@ import { useConfirm } from '../hooks/useConfirm';
 import CvButton from '../components/CvButton';
 import PageLayout from '../components/PageLayout';
 import EvaluationReport from '../components/EvaluationReport';
+import WorklensChip from '../components/WorklensChip';
 import BackButton from '../components/BackButton';
 import LoadingScreen from '../components/LoadingScreen';
 import CopyButton from '../components/CopyButton';
@@ -179,6 +180,30 @@ export default function HackathonTeams() {
   useEffect(() => {
     fetchSubmissions(teams);
   }, [teams]);
+
+  // While WorkLens is scoring any submission, refresh every 15 seconds to show the result.
+  const worklensRunning = useMemo(
+    () => Object.values(submissionsByTeam).some((list) => list.some((s) => s.worklens?.status === 'queued' || s.worklens?.status === 'running')),
+    [submissionsByTeam],
+  );
+  useEffect(() => {
+    if (!worklensRunning || isParticipantView) return;
+    const id = window.setInterval(() => fetchSubmissions(teams), 15000);
+    return () => window.clearInterval(id);
+  }, [worklensRunning, teams]);
+  const [worklensBusy, setWorklensBusy] = useState(false);
+  const runWorklensAll = async () => {
+    setWorklensBusy(true);
+    try {
+      const r = await submissionsApi.runWorklensAll(hackathonId, activeRound);
+      flash(r.data.queued.length ? `WorkLens is scoring ${r.data.queued.length} submission${r.data.queued.length === 1 ? '' : 's'}. Results appear here as they finish.` : 'Every submission in this round already has a WorkLens report.');
+      fetchSubmissions(teams);
+    } catch (err) {
+      setError(formatError(err, 'Could not start WorkLens'));
+    } finally {
+      setWorklensBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!bulk?.running) return;
@@ -669,6 +694,9 @@ export default function HackathonTeams() {
                     {ev.total_score} pts · {ev.verdict}
                   </button>
                 )}
+                {sub && !isParticipantView && (
+                  <WorklensChip submission={sub} canRun={isManager} onChanged={() => fetchSubmissions(teams)} />
+                )}
                 {ev && isFallbackScore(ev.llm_source) && (
                   <span title="Not a real AI score. Re-run the evaluation." className="text-[10px] px-1.5 py-0.5 rounded bg-yellow-400/10 text-yellow-300 border border-yellow-400/30">
                     Fallback score
@@ -968,6 +996,30 @@ export default function HackathonTeams() {
               </section>
             )}
           </>
+        )}
+
+        {/* ---------------- ZeTheta WorkLens ---------------- */}
+        {!isParticipantView && isManager && roundQueue.length > 0 && (
+          <section className="glass-panel p-5 sm:p-6 mb-6 border border-emerald-400/30">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 className="font-pixel text-xs text-white mb-1">ZETHETA WORKLENS</h2>
+                <p className="text-xs text-slate-400">
+                  The official score and PDF report for each team submission. It counts in every member's ZT² score on ZeTheta,
+                  where employers can open the report; teams see the score once results are published.{' '}
+                  {roundQueue.filter(({ sub }) => sub.worklens?.status === 'done').length} of {roundQueue.length} scored in this round.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={runWorklensAll}
+                disabled={worklensBusy}
+                className="px-4 py-2 rounded text-xs border border-emerald-400/50 text-emerald-300 hover:bg-emerald-400/10 transition disabled:opacity-60 whitespace-nowrap"
+              >
+                {worklensBusy ? 'Starting…' : 'Run WorkLens for the rest'}
+              </button>
+            </div>
+          </section>
         )}
 
         {/* ---------------- Bulk evaluation ---------------- */}

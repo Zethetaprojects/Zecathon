@@ -24,7 +24,7 @@ from app.auth import RateLimiter, _client_ip, create_access_token, get_current_a
 from app.config import settings
 from app.database import get_db
 from app.models import LoginCode, User, UserRole
-from app.services import zetheta_export, zetheta_oidc
+from app.services import worklens, zetheta_export, zetheta_oidc
 from app.services.zetheta_oidc import ZethetaError
 
 router = APIRouter()
@@ -265,6 +265,7 @@ def callback(
         return _fail(cookie, str(exc))
     # Hackathon game results played before linking ZeTheta now go to the ZeTheta account.
     background.add_task(zetheta_export.run_in_background, user_id=user.id)
+    background.add_task(worklens.export_user_in_background, user.id)
 
     if cookie.get("link"):
         response = RedirectResponse("/profile?linked=1", 303)

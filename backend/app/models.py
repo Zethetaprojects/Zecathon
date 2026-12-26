@@ -501,6 +501,36 @@ class Submission(Base):
     problem_statement = relationship("ProblemStatement", back_populates="submissions")
     evaluation = relationship("Evaluation", back_populates="submission", uselist=False, cascade="all, delete-orphan")
     judge_scores = relationship("JudgeScore", back_populates="submission", cascade="all, delete-orphan")
+    worklens = relationship("WorklensReport", back_populates="submission", uselist=False, cascade="all, delete-orphan")
+
+
+class WorklensReport(Base):
+    """ZeTheta WorkLens's official score and PDF report for one team submission.
+
+    The same report counts for every member of the team; it is copied to each member's
+    ZeTheta account (ZT² score; employers see the PDF there).
+    """
+    __tablename__ = "worklens_reports"
+
+    id = Column(Integer, primary_key=True, index=True)
+    submission_id = Column(Integer, ForeignKey("submissions.id"), unique=True, nullable=False)
+    status = Column(String, nullable=False, default="queued")  # queued, running, done, error
+    score = Column(Float, nullable=True)  # percentage 0-100
+    verdict = Column(String, nullable=True)
+    report_url = Column(String, nullable=True)  # the PDF (staff and employers only)
+    mode = Column(String, nullable=True)  # tech-repo or document
+    categories = Column(JSON, nullable=True)
+    error = Column(Text, nullable=True)
+    seconds = Column(Float, nullable=True)
+    requested_by = Column(String, nullable=True)  # username, or "auto"
+    started_at = Column(DateTime, nullable=True)
+    finished_at = Column(DateTime, nullable=True)
+    # ZeTheta copies: user ids that ZeTheta has, and the last refusal/outage, if any
+    zetheta_user_ids = Column(JSON, nullable=True)
+    zetheta_error = Column(String, nullable=True)
+    created_at = Column(DateTime, default=dt.datetime.utcnow)
+
+    submission = relationship("Submission", back_populates="worklens")
 
 
 class Evaluation(Base):

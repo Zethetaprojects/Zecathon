@@ -460,8 +460,28 @@ class EvaluationOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class WorklensOut(BaseModel):
+    """ZeTheta WorkLens's official score and report for a submission (staff view)."""
+    status: str
+    score: Optional[float] = None
+    verdict: Optional[str] = None
+    report_url: Optional[str] = None
+    mode: Optional[str] = None
+    categories: Optional[Dict[str, Any]] = None
+    error: Optional[str] = None
+    seconds: Optional[float] = None
+    requested_by: Optional[str] = None
+    started_at: Optional[datetime] = None
+    finished_at: Optional[datetime] = None
+    zetheta_user_ids: Optional[List[int]] = None
+    zetheta_error: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class SubmissionDetail(SubmissionOut):
     evaluation: Optional[EvaluationOut] = None
+    worklens: Optional[WorklensOut] = None
 
     model_config = ConfigDict(from_attributes=True)
 

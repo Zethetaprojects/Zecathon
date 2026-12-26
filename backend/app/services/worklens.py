@@ -1,0 +1,331 @@
+"""ZeTheta WorkLens: the official score and PDF report for each team submission.
+
+One report per submission (so per team). It is run in the background:
+  - automatically on a new submission when WORKLENS_AUTO is on, or
+  - by an organiser (one submission, or every submission in a contest).
+
+The problem statement goes to WorkLens as a PDF link (the statement's own PDF if it has one,
+otherwise a PDF made from its text). Code projects go to the course endpoint with the GitHub
+repository; documents and presentations go to the document endpoint.
+
+When the report is done, it is copied to each team member's ZeTheta account through
+POST {issuer}/api/v1/reports/import (the team's score counts in each member's ZT²; employers
+see the PDF there, students see the score). Members who link ZeTheta later get it then.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import logging
+import os
+import threading
+from typing import Optional
+
+import httpx
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.models import Hackathon, ProblemStatement, Submission, SubmissionType, Team, TeamMember, Track, User, WorklensReport
+
+log = logging.getLogger(__name__)
+
+STALE = dt.timedelta(minutes=20)  # a "running" report older than this was cut off (restart)
+DOC_SUFFIXES = (".pdf", ".docx", ".doc", ".pptx", ".ppt", ".xlsx", ".xls", ".txt", ".md")
+_slots = threading.BoundedSemaphore(max(1, settings.worklens_concurrency))
+
+
+def enabled() -> bool:
+    return bool(settings.worklens_url and settings.worklens_api_key)
+
+
+def export_enabled() -> bool:
+    return bool(settings.zetheta_issuer and settings.zetheta_client_id and settings.zetheta_client_secret)
+
+
+def is_busy(report: Optional[WorklensReport]) -> bool:
+    if not report or report.status not in ("queued", "running"):
+        return False
+    since = report.started_at or report.created_at
+    return bool(since and dt.datetime.utcnow() - since < STALE)
+
+
+def _absolute(url: str) -> str:
+    if url.startswith("/"):
+        return settings.site_url.rstrip("/") + url
+    return url
+
+
+def _latin1(text: str) -> str:
+    """fpdf's built-in fonts are Latin-1 only."""
+    swaps = {"—": "-", "–": "-", "‘": "'", "’": "'", "“": '"', "”": '"', "•": "-", "…": "..."}
+    for a, b in swaps.items():
+        text = text.replace(a, b)
+    return text.encode("latin-1", "replace").decode("latin-1")
+
+
+def statement_pdf_url(ps: ProblemStatement, hackathon: Hackathon) -> str:
+    """A public link to the problem statement as a PDF (made once per version of the text)."""
+    if ps.file_path and ps.file_path.lower().split("?")[0].endswith(".pdf") and not ps.file_path.startswith("/uploads/private/"):
+        return _absolute(ps.file_path)
+    from fpdf import FPDF
+
+    digest = hashlib.sha256(f"{hackathon.name}\n{ps.title}\n{ps.description or ''}".encode()).hexdigest()[:16]
+    name = f"ws-ps{ps.id}-{digest}.pdf"
+    path = os.path.join(settings.upload_dir, name)
+    if not os.path.exists(path):
+        pdf = FPDF()
+        pdf.add_page()
+        pdf.set_font("Helvetica", "B", 15)
+        pdf.multi_cell(0, 8, _latin1(f"{hackathon.name} - problem statement"))
+        pdf.ln(2)
+        pdf.multi_cell(0, 8, _latin1(ps.title))
+        pdf.ln(3)
+        pdf.set_font("Helvetica", size=11)
+        pdf.multi_cell(0, 6, _latin1(ps.description or ""))
+        pdf.output(path + ".tmp")
+        os.replace(path + ".tmp", path)
+    return _absolute(f"/uploads/{name}")
+
+
+def build_request(db: Session, sub: Submission) -> tuple[str, str, dict] | tuple[None, str, None]:
+    """(mode, url, body) for WorkLens, or (None, reason, None) when there is nothing it can read."""
+    team = db.get(Team, sub.team_id)
+    ps = db.get(ProblemStatement, sub.problem_statement_id)
+    hackathon = db.get(Hackathon, team.hackathon_id)
+    track_row = db.get(Track, team.track_id) if team.track_id else None
+    track = track_row.name if track_row else None
+    base = {
+        "name": team.name,
+        "user_id": f"zeckathon-team-{team.id}",
+        "user_data": {"name": team.name},
+        "course_number": f"ZK{hackathon.id}-PS{ps.id}",
+        "course_name": ps.title[:80],
+        "role_name": f"{hackathon.name} - {track}" if track else hackathon.name,
+        "cv": "",
+        "storage_mode": "s3",
+    }
+    root = settings.worklens_url.rstrip("/")
+    files = [u for u in (sub.submission_url, sub.ppt_url) if u and u.startswith("/uploads/") and u.lower().endswith(DOC_SUFFIXES)]
+    repo = sub.submission_url if "github.com/" in (sub.submission_url or "") else sub.github_url
+    if sub.type == SubmissionType.tech or (repo and not files):
+        if not repo:
+            return None, "No GitHub repository was submitted.", None
+        name = repo.split("github.com/", 1)[1].strip("/").removesuffix(".git")
+        tasks = [{"type": "file", "name": "problem-statement.pdf", "url": statement_pdf_url(ps, hackathon), "ext": "application/pdf"}]
+        return "tech-repo", f"{root}/api/zetheta/analyze", {
+            **base, "repo_url": repo, "repo_name": name, "repo_base_name": name.split("/")[-1], "tasks": tasks,
+        }
+    if files:
+        return "document", f"{root}/api/v2/zetheta/analyze/document", {
+            **base, "attachments": [_absolute(u) for u in files],
+            "problem_statement_text": f"{ps.title}\n\n{ps.description or ''}",
+        }
+    return None, "Nothing WorkLens can read was submitted (no GitHub repository or document).", None
+
+
+def _queue(db: Session, sub: Submission, by: str) -> Optional[WorklensReport]:
+    report = sub.worklens
+    if is_busy(report):
+        return None
+    if not report:
+        report = WorklensReport(submission_id=sub.id)
+        db.add(report)
+    report.status, report.error, report.requested_by = "queued", None, by
+    report.started_at, report.finished_at = None, None
+    report.created_at = dt.datetime.utcnow()
+    db.commit()
+    return report
+
+
+def run(db: Session, submission_id: int) -> WorklensReport:
+    """Score one submission now (blocking) and copy the result to ZeTheta."""
+    sub = db.get(Submission, submission_id)
+    report = sub.worklens or WorklensReport(submission_id=sub.id, requested_by="auto")
+    if report.id is None:
+        db.add(report)
+    report.status, report.started_at, report.error = "running", dt.datetime.utcnow(), None
+    db.commit()
+    mode, url, body = build_request(db, sub)
+    if not mode:
+        report.status, report.error, report.finished_at = "error", url, dt.datetime.utcnow()
+        db.commit()
+        return report
+    report.mode = mode
+    started = dt.datetime.utcnow()
+    try:
+        r = httpx.post(url, json=body, timeout=settings.worklens_timeout_seconds,
+                       headers={"X-API-Key": settings.worklens_api_key})
+        data = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+        if r.status_code != 200 or not data.get("success"):
+            detail = data.get("detail") or r.text[:300]
+            raise RuntimeError(f"WorkLens answered {r.status_code}: {str(detail)[:300]}")
+        summary = data.get("analysis_summary") or {}
+        report.score = float(summary.get("percentage") or 0)
+        report.verdict = str(summary.get("verdict") or "") or None
+        report.report_url = data.get("report_pdf") or data.get("report_uri")
+        report.categories = {k: {"score": v.get("score"), "max_score": v.get("max_score")}
+                             for k, v in (summary.get("category_scores") or {}).items() if isinstance(v, dict)}
+        report.status = "done"
+        report.zetheta_user_ids, report.zetheta_error = [], None
+    except Exception as exc:  # noqa: BLE001 - recorded on the report
+        report.status = "error"
+        report.error = ("WorkLens timed out." if isinstance(exc, httpx.TimeoutException) else str(exc))[:500]
+        log.warning("WorkLens run for submission %s failed: %s", submission_id, report.error)
+    report.seconds = round((dt.datetime.utcnow() - started).total_seconds(), 1)
+    report.finished_at = dt.datetime.utcnow()
+    db.commit()
+    if report.status == "done":
+        export(db, report)
+    return report
+
+
+def _member_users(db: Session, team_id: int) -> list[User]:
+    ids = [m.user_id for m in db.query(TeamMember).filter(TeamMember.team_id == team_id).all()]
+    return db.query(User).filter(User.id.in_(ids)).all() if ids else []
+
+
+def _report_body(db: Session, report: WorklensReport, user: User) -> dict:
+    sub = db.get(Submission, report.submission_id)
+    team = db.get(Team, sub.team_id)
+    ps = db.get(ProblemStatement, sub.problem_statement_id)
+    hackathon = db.get(Hackathon, team.hackathon_id)
+    links = {}
+    repo = sub.submission_url if "github.com/" in (sub.submission_url or "") else sub.github_url
+    if repo:
+        links["repoUrl"] = repo
+    if sub.ppt_url:
+        links["presentationUrl"] = _absolute(sub.ppt_url)
+    others = [_absolute(u) for u in (sub.submission_url,) if u and u.startswith("/uploads/")]
+    if others:
+        links["otherUrls"] = others
+    body = {
+        "externalId": f"zeckathon-worklens-sub{sub.id}-user{user.id}",
+        "title": f"Zeckathon · {hackathon.name} · Round {sub.round_number or 1}"[:200],
+        "score": round(float(report.score or 0), 2),
+        "maxScore": 100,
+        "reportUrl": report.report_url,
+        "occurredAt": (report.finished_at or dt.datetime.utcnow()).replace(microsecond=0).isoformat() + "Z",
+        "competition": {"platform": "zeckathon", "hackathonId": hackathon.id, "name": hackathon.name,
+                        "round": sub.round_number or 1, "team": {"id": team.id, "name": team.name}},
+        "problemStatement": ps.title[:300],
+        "submission": links,
+    }
+    if report.verdict:
+        body["verdict"] = report.verdict[:100]
+    return {"sub": user.zetheta_sub, "report": body}
+
+
+def export(db: Session, report: WorklensReport) -> str:
+    """Copy a done report to each linked member's ZeTheta account: "sent", "partial" or "down"."""
+    if report.status != "done" or not report.report_url or not export_enabled():
+        return "partial"
+    sub = db.get(Submission, report.submission_id)
+    sent = set(report.zetheta_user_ids or [])
+    url = f"{settings.zetheta_issuer.rstrip('/')}/api/v1/reports/import"
+    outcome = "sent"
+    for user in _member_users(db, sub.team_id):
+        if user.id in sent:
+            continue
+        if not user.zetheta_sub:
+            outcome = "partial"  # sent when they link ZeTheta
+            continue
+        try:
+            r = httpx.post(url, json=_report_body(db, report, user), timeout=30,
+                           auth=(settings.zetheta_client_id, settings.zetheta_client_secret))
+        except httpx.HTTPError as exc:
+            report.zetheta_error = f"ZeTheta unreachable: {exc}"[:300]
+            outcome = "down"
+            break
+        if r.status_code in (200, 201):
+            sent.add(user.id)
+            continue
+        report.zetheta_error = f"ZeTheta answered {r.status_code} for {user.username}: {r.text[:200]}"
+        outcome = "down" if r.status_code not in (400, 409) else "partial"
+        if outcome == "down":
+            break
+    report.zetheta_user_ids = sorted(sent)
+    if outcome == "sent":
+        report.zetheta_error = None
+    db.commit()
+    return outcome
+
+
+def export_for_user(db: Session, user_id: int) -> None:
+    """After someone links ZeTheta: send them their teams' done reports."""
+    team_ids = [m.team_id for m in db.query(TeamMember).filter(TeamMember.user_id == user_id).all()]
+    if not team_ids:
+        return
+    reports = (db.query(WorklensReport).join(Submission, WorklensReport.submission_id == Submission.id)
+               .filter(Submission.team_id.in_(team_ids), WorklensReport.status == "done").all())
+    for report in reports:
+        if user_id not in (report.zetheta_user_ids or []) and export(db, report) == "down":
+            return
+
+
+# ---- background ----------------------------------------------------------------------------
+def queue(db: Session, submissions: list[Submission], by: str) -> list[int]:
+    """Mark submissions as queued; returns the ids that were queued (busy ones are skipped)."""
+    return [s.id for s in submissions if _queue(db, s, by)]
+
+
+def _worker(submission_ids: list[int]) -> None:
+    from app.database import SessionLocal
+
+    for sid in submission_ids:
+        with _slots:
+            db = SessionLocal()
+            try:
+                run(db, sid)
+            except Exception:  # noqa: BLE001 - a background run must never break anything
+                log.exception("WorkLens run for submission %s crashed", sid)
+                db.rollback()
+                report = db.query(WorklensReport).filter(WorklensReport.submission_id == sid).first()
+                if report and report.status in ("queued", "running"):
+                    report.status, report.error = "error", "The run stopped unexpectedly."
+                    db.commit()
+            finally:
+                db.close()
+
+
+def start(submission_ids: list[int]) -> None:
+    """Run in a background thread, a few at a time (WorkLens has a handful of workers)."""
+    if not submission_ids:
+        return
+    if len(submission_ids) == 1:
+        threading.Thread(target=_worker, args=(submission_ids,), daemon=True).start()
+        return
+    n = max(1, settings.worklens_concurrency)
+    for i in range(n):
+        chunk = submission_ids[i::n]
+        if chunk:
+            threading.Thread(target=_worker, args=(chunk,), daemon=True).start()
+
+
+def auto_run(submission_id: int) -> None:
+    """For FastAPI BackgroundTasks after a new submission."""
+    if not (enabled() and settings.worklens_auto):
+        return
+    from app.database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        sub = db.get(Submission, submission_id)
+        if sub and queue(db, [sub], "auto"):
+            start([sub.id])
+    finally:
+        db.close()
+
+
+def export_user_in_background(user_id: int) -> None:
+    if not export_enabled():
+        return
+    from app.database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        export_for_user(db, user_id)
+    except Exception:  # noqa: BLE001
+        log.exception("WorkLens ZeTheta export for user %s failed", user_id)
+        db.rollback()
+    finally:
+        db.close()
