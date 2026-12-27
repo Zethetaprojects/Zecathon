@@ -16,6 +16,7 @@ import { useAuth } from '../hooks/useAuth';
 import { useConfirm } from '../hooks/useConfirm';
 import { isManagerRole } from '../utils/role';
 import { scoringSentence } from '../components/GameScoring';
+import WinnersPanel from '../components/WinnersPanel';
 
 
 export default function Leaderboard() {
@@ -227,6 +228,8 @@ export default function Leaderboard() {
               <LeaderboardTable entries={trackId == null ? entries : entries.filter((e) => e.track_id === trackId)} />
             </>
           )}
+
+          {isManagerRole(user?.role) && !loading && <WinnersPanel hackathonId={hackathonId} tracks={tracks} canEdit={canPublish} />}
         </div>
       </div>
     </PageLayout>

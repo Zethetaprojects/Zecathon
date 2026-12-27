@@ -43,6 +43,7 @@ MIGRATION_SPECS = {
         ("zetheta_exported_at", "TIMESTAMP"),
     ],
     "hackathons": [
+        ("winner_rules", "JSON"),
         ("private", "BOOLEAN"),
         ("access_user_ids", "JSON"),
         ("rubric", "JSON"),

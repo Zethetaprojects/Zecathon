@@ -6,6 +6,7 @@ import LoadingScreen from '../../components/LoadingScreen';
 import { HackathonRound } from '../../types';
 import { copyText } from '../../utils/clipboard';
 import { day, shortDay, time } from '../../utils/judgeDates';
+import { isPast } from '../../utils/hackathon';
 import PpIcon from './PpIcon';
 
 /** Track colours and icons, in track order (as in the design). */
@@ -191,4 +192,43 @@ export function ParticipantGate({ children }: { children: React.ReactNode }) {
   if (state === 'wait') return <LoadingScreen message="Loading…" />;
   if (state === 'setup') return <Navigate to="/participant/setup" replace />;
   return <>{children}</>;
+}
+
+
+export type RoundTone = 'live' | 'done' | 'up' | 'closed' | 'off';
+
+/** Where a team stands in a round, for the contest page and the dashboard (they must agree). */
+export function roundState(r: HackathonRound, ctx: {
+  startDate?: string | null;
+  deadline?: string | null;
+  /** Game rounds: whether the viewer has played each of the round's games. */
+  played?: boolean[];
+  /** Submission rounds: whether the team has submitted in this round. */
+  submitted?: boolean;
+  /** false = the team is not in this round (tracks, shortlist). */
+  inRound?: boolean | null;
+}): { label: string; tone: RoundTone } {
+  if (ctx.inRound === false) return { label: 'Not your round', tone: 'off' };
+  const opens = r.window_start || r.opens_at || (r.number === 1 ? ctx.startDate : null);
+  if (r.kind === 'game') {
+    const played = ctx.played ?? [];
+    const all = played.length > 0 && played.every(Boolean);
+    if (r.game_status === 'closed') return played.some(Boolean) ? { label: 'Done', tone: 'done' } : { label: 'Closed', tone: 'closed' };
+    if (r.game_status === 'live') return all ? { label: 'Played · open', tone: 'done' } : { label: 'Live now', tone: 'live' };
+    return { label: 'Upcoming', tone: 'up' };
+  }
+  if (r.kind === 'interview') {
+    if (opens && !isPast(opens)) return { label: 'Upcoming', tone: 'up' };
+    return r.interview?.published ? { label: 'Open', tone: 'live' } : { label: 'Upcoming', tone: 'up' };
+  }
+  if (ctx.submitted) return { label: 'Submitted', tone: 'done' };
+  const due = (r.number === 1 ? ctx.deadline : r.submission_deadline || ctx.deadline) || null;
+  if (isPast(due)) return { label: 'Closed', tone: 'closed' };
+  if (opens && !isPast(opens)) return { label: 'Upcoming', tone: 'up' };
+  return { label: 'Live now', tone: 'live' };
+}
+
+/** The round to act on: the first live one, else the next upcoming one. */
+export function focusRound<T extends { r: HackathonRound; s: { tone: RoundTone } }>(states: T[]): T | undefined {
+  return states.find((x) => x.s.tone === 'live') ?? states.find((x) => x.s.tone === 'up');
 }

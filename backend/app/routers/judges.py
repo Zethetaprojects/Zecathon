@@ -559,6 +559,13 @@ def report(hackathon_id: int, db: Session = Depends(get_db), user: User = Depend
     subs.sort(key=lambda x: (x["ai_score"] is None, -(x["ai_score"] or 0)))
     winners = sorted(({"rank": x["rank"], "team_name": x["team_name"], "track_name": x["track_name"]}
                       for x in subs if x["rank"] and x["rank"] <= 3), key=lambda w: (w["track_name"] or "", w["rank"]))
+    if h.winner_rules and ranks:
+        # The contest has winner rules (one winner per college, ...): list the winners they give.
+        from app.services.winners import pick_winners
+
+        picked = pick_winners(db, h)
+        winners = [{"rank": w["place"], "team_name": w["team_name"], "track_name": t["track_name"]}
+                   for t in picked["tracks"] if scope is None or t["track_id"] in scope for w in t["winners"]]
     return {
         "hackathon": {"id": h.id, "name": h.name, "partner_name": h.partner_name,
                       "start_date": _utc(h.start_date), "end_date": _utc(h.end_date)},

@@ -1,6 +1,7 @@
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, selectinload
 
@@ -11,6 +12,7 @@ from app.routers.common import can_access_hackathon, can_manage_hackathon, can_s
 from app.schemas import LeaderboardEntry
 from app.services.rounds import game_round_scores, get_round, is_game_round, published_result_rounds, round_score
 from app.services.scoring.constants import verdict_for_score
+from app.services.winners import pick_winners
 
 router = APIRouter()
 
@@ -160,3 +162,52 @@ def get_public_leaderboard(
     if not can_see_hackathon(viewer, hackathon):
         raise HTTPException(status_code=404, detail="Hackathon not found")
     return _visible_leaderboard(db, hackathon_id, round, track)
+
+
+# ------------------------------------------------------------------ winners (organisers only)
+class WinnerRules(BaseModel):
+    """Organiser-only rules for picking winners (app/services/winners.py)."""
+
+    one_per_college_tracks: List[int] = []
+    pedigree_tracks: List[int] = []
+    places: Optional[int] = Field(None, ge=1, le=10)
+
+
+def _managed(db: Session, hackathon_id: int, user: User) -> Hackathon:
+    hackathon = db.get(Hackathon, hackathon_id)
+    if not hackathon:
+        raise HTTPException(status_code=404, detail="Hackathon not found")
+    if not can_manage_hackathon(user, hackathon):
+        raise HTTPException(status_code=403, detail="Only the organisers can see this")
+    return hackathon
+
+
+@router.get("/{hackathon_id}/winners")
+def get_winners(
+    hackathon_id: int,
+    round: Optional[int] = Query(None, ge=1, description="Submission round; defaults to the last one"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("view_leaderboard")),
+):
+    """Each track's suggested winners with the contest's winner rules applied, and who was passed over."""
+    return pick_winners(db, _managed(db, hackathon_id, current_user), round)
+
+
+@router.get("/{hackathon_id}/winner-rules", response_model=WinnerRules)
+def get_winner_rules(hackathon_id: int, db: Session = Depends(get_db),
+                     current_user: User = Depends(require_permission("view_leaderboard"))):
+    return WinnerRules(**(_managed(db, hackathon_id, current_user).winner_rules or {}))
+
+
+@router.put("/{hackathon_id}/winner-rules", response_model=WinnerRules)
+def set_winner_rules(hackathon_id: int, payload: WinnerRules, db: Session = Depends(get_db),
+                     current_user: User = Depends(require_permission("edit_hackathon"))):
+    hackathon = _managed(db, hackathon_id, current_user)
+    ids = {t.id for t in hackathon.tracks}
+    bad = (set(payload.one_per_college_tracks) | set(payload.pedigree_tracks)) - ids
+    if bad:
+        raise HTTPException(status_code=400, detail=f"Not tracks of this contest: {sorted(bad)}")
+    rules = payload.model_dump(exclude_none=True)
+    hackathon.winner_rules = rules if (rules.get("one_per_college_tracks") or rules.get("pedigree_tracks")) else None
+    db.commit()
+    return WinnerRules(**(hackathon.winner_rules or {}))

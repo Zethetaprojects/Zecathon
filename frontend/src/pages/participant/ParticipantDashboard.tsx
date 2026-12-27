@@ -7,12 +7,12 @@ import { tracksApi } from '../../api/tracks';
 import PortalMain from '../../components/PortalMain';
 import LoadingScreen from '../../components/LoadingScreen';
 import { useAuth } from '../../hooks/useAuth';
-import { Hackathon, HackathonRound, Track } from '../../types';
+import { GameProgress, Hackathon, HackathonRound, Track } from '../../types';
 import { getHackathonStatus, hackathonPath } from '../../utils/hackathon';
 import { range, shortDay } from '../../utils/judgeDates';
 import PpIcon from './PpIcon';
 import {
-  CopyBtn, CountdownBoxes, contestSteps, dayShort, gameLook, groupByDay, joined, nextStep, partOfDay, reminderLink, trackLook,
+  CopyBtn, CountdownBoxes, contestSteps, focusRound, roundState, dayShort, gameLook, groupByDay, joined, nextStep, partOfDay, reminderLink, trackLook,
   useCountdown,
 } from './common';
 
@@ -36,6 +36,7 @@ export default function ParticipantDashboard() {
   const [all, setAll] = useState<Hackathon[]>([]);
   const [rounds, setRounds] = useState<HackathonRound[]>([]);
   const [tracks, setTracks] = useState<Track[]>([]);
+  const [progress, setProgress] = useState<Record<number, GameProgress>>({});
 
   useEffect(() => {
     participantsApi.contests().then((r) => setContests(r.data)).catch(() => setContests([]));
@@ -58,8 +59,32 @@ export default function ParticipantDashboard() {
     const h = current?.hackathon ?? featured;
     return h ? contestSteps(h, rounds, current?.track?.judging_at) : [];
   }, [current, featured, rounds]);
-  const up = nextStep(steps);
-  const left = useCountdown(up?.when);
+  // Game progress of the team's contest, so a round already played isn't shown as next.
+  useEffect(() => {
+    if (!current) return;
+    rounds.filter((r) => r.kind === 'game' && (r.number === 1 || r.published)).forEach((r) => {
+      roundsApi.myGameProgress(current.hackathon.id, r.number).then((res) => setProgress((x) => ({ ...x, [r.number]: res.data }))).catch(() => {});
+    });
+  }, [current?.hackathon.id, rounds]);
+  const states = useMemo(() => {
+    if (!current) return [];
+    const shown = [...rounds].filter((r) => r.number === 1 || r.published).sort((a, b) => a.number - b.number);
+    const firstSub = shown.find((r) => (r.kind ?? 'submission') === 'submission')?.number;
+    return shown.map((r) => ({ r, s: roundState(r, {
+      startDate: current.hackathon.start_date, deadline: current.hackathon.submission_deadline,
+      played: Object.values(progress[r.number]?.members.find((m) => m.you)?.played ?? {}),
+      submitted: r.number === firstSub && current.submission_count > 0,
+    }) }));
+  }, [current, rounds, progress]);
+  const focus = focusRound(states);
+  const focusLive = focus?.s.tone === 'live';
+  // The step to mark "Up next": the focus round's (its build step while a submission round is open).
+  const submissionLive = focusLive && (focus?.r.kind ?? 'submission') === 'submission';
+  const up = focus
+    ? (submissionLive && steps.find((x) => x.key === `b${focus.r.number}`)) || steps.find((x) => x.round === focus.r.number) || null
+    : nextStep(steps);
+  const left = useCountdown(focusLive ? null : up?.when);
+  const ROUND_KIND: Record<string, string> = { game: 'Games', interview: 'AI interview', submission: 'Build & submit' };
 
   if (contests === null) return <LoadingScreen message="Loading your dashboard…" />;
 
@@ -98,7 +123,9 @@ export default function ParticipantDashboard() {
   }
   const doneCount = todos.filter((t) => t.done).length;
 
-  const gameRound = rounds.find((r) => r.kind === 'game');
+  const gameRound = focus?.r.kind === 'game' ? focus.r
+    : current ? states.find((x) => x.r.kind === 'game' && x.s.tone !== 'done' && x.s.tone !== 'closed')?.r
+      : rounds.find((r) => r.kind === 'game');
   const games = (gameRound?.games ?? []).filter((g) => g.track_id == null || !current?.track || g.track_id === current.track.id);
 
   const myTrackIds = new Set(contests.map((c) => c.track?.id).filter(Boolean));
@@ -146,6 +173,13 @@ export default function ParticipantDashboard() {
           {(h?.prize_pool || featured?.prize_pool) && (
             <p className="pp-prize"><b>{h?.prize_pool || featured?.prize_pool}</b> in stipends{(h?.track_count || 0) > 1 ? ` across ${h?.track_count} tracks` : ''} · win to get hired</p>
           )}
+          {focus && focusLive && (
+            <div className="pp-hr2 pd-now">
+              <small>Now</small>
+              <b>Round {focus.r.number} · {ROUND_KIND[focus.r.kind ?? 'submission']}</b>
+              <span>{focus.r.kind === 'game' ? 'Every member plays every game' : focus.r.kind === 'interview' ? 'Every member records their own interview' : 'Your team leader submits before the deadline'}</span>
+            </div>
+          )}
           {up?.when && left && (
             <div className="pp-hr2">
               <small>{up.round ? `Round ${up.round} opens in` : `${up.title} in`}</small>
@@ -156,8 +190,8 @@ export default function ParticipantDashboard() {
           <div className="jx-acts" style={!up?.when || !left ? { marginTop: 18 } : undefined}>
             {current ? (
               <>
-                <Link className="db-btn y" to={path}>Open contest <PpIcon name="right" /></Link>
-                <Link className="db-btn g" to={`${path}#scoring`}>How you're scored</Link>
+                <Link className="db-btn y" to={focusLive ? `${path}#round-${focus!.r.number}` : path}>{focusLive ? `Go to Round ${focus!.r.number}` : 'Open contest'} <PpIcon name="right" /></Link>
+                <Link className="db-btn g" to={focusLive ? path : `${path}#scoring`}>{focusLive ? 'Open contest' : "How you're scored"}</Link>
               </>
             ) : (
               <>
@@ -239,6 +273,21 @@ export default function ParticipantDashboard() {
             </section>
           )}
           {current && <TeamCard contest={current} />}
+          {games.length === 0 && states.length > 0 && (
+            <section className="jx-card">
+              <div className="jx-sh"><h3>Your progress</h3><span>{states.filter((x) => x.s.tone === 'done').length} of {states.filter((x) => x.s.tone !== 'off').length} rounds done</span></div>
+              <ol className="pc-prog">
+                {states.map(({ r, s: st }) => (
+                  <li key={r.number} className={`t-${st.tone}`} style={{ '--c': r.kind === 'game' ? '#ffd21f' : r.kind === 'interview' ? '#ff7ab8' : '#d59bff' } as React.CSSProperties}>
+                    <span className="pc-dot">{st.tone === 'done' ? <PpIcon name="check" /> : r.number}</span>
+                    <div><b>Round {r.number} · {ROUND_KIND[r.kind ?? 'submission']}</b></div>
+                    <span className={`pc-chip t-${st.tone}`}>{st.label}</span>
+                    <Link className="jx-a" to={`${path}#round-${r.number}`}>Open</Link>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
         </div>
       )}
 

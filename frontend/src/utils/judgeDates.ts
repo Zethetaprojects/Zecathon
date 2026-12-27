@@ -37,6 +37,7 @@ export function range(start: string | null | undefined, end: string | null | und
   const b = parse(end);
   if (!a) return '';
   if (!b) return shortDay(start);
+  if (shortDay(start) === shortDay(end)) return shortDay(end);
   const sameMonth = shortDay(start).split(' ').slice(1).join(' ') === shortDay(end).split(' ').slice(1).join(' ');
   return sameMonth ? `${a.toLocaleDateString('en-GB', { day: 'numeric', timeZone: TZ })}–${shortDay(end)}` : `${shortDay(start, false)} – ${shortDay(end)}`;
 }

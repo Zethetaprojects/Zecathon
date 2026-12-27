@@ -227,6 +227,9 @@ class Hackathon(Base):
     # per-team prizes in order, e.g. ["₹2.5L", "₹1.5L", "₹1L"]. Empty = not shown.
     prize_pool = Column(String, nullable=True)
     prizes = Column(JSON, nullable=True)
+    # Organiser-only rules for picking winners (app/services/winners.py), e.g.
+    # {"one_per_college_tracks": [1, 2, 3], "pedigree_tracks": [4]}. Never shown to participants.
+    winner_rules = Column(JSON, nullable=True)
     # A private contest is seen only by Zeckathon admins, the organiser who created it and the
     # users listed in access_user_ids: it is left out of every list, page and sitemap for anyone else.
     private = Column(Boolean, nullable=True, default=False)

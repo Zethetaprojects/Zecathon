@@ -18,11 +18,11 @@ import { DEFAULT_NON_TECH_RUBRIC, DEFAULT_TECH_RUBRIC } from '../../utils/rubric
 import { teamInRound } from '../../utils/tracks';
 import PpIcon from './PpIcon';
 import EmployerSharingCard from './EmployerSharingCard';
+import CollegeCard from './CollegeCard';
 import { TeamCard, trackLine } from './ParticipantDashboard';
-import { CountdownBoxes, contestSteps, dayShort, gameLook, nextStep, partOfDay, trackLook } from './common';
+import { CountdownBoxes, contestSteps, dayShort, focusRound, gameLook, nextStep, partOfDay, roundState, trackLook } from './common';
 
 type Tab = 'overview' | 'rounds' | 'statements' | 'prizes' | 'rules' | 'faq';
-type Tone = 'live' | 'done' | 'up' | 'closed' | 'off';
 
 const ROUND_LOOK: Record<string, { c: string; icon: string; kind: string }> = {
   game: { c: '#ffd21f', icon: 'game', kind: 'Games' },
@@ -136,29 +136,15 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
   const statementsOf = (r: HackathonRound) => statements.filter((ps) => (ps.round_number ?? firstSubmissionRound) === r.number);
 
   /** Where the viewer's team stands in a round. */
-  const roundState = (r: HackathonRound): { label: string; tone: Tone } => {
-    if (myTeam && teamInRound(r, myTeam) === false) return { label: 'Not your round', tone: 'off' };
-    const opens = r.window_start || r.opens_at || (r.number === 1 ? hackathon.start_date : null);
-    if (r.kind === 'game') {
-      const me = progress[r.number]?.members.find((m) => m.you);
-      const played = me ? Object.values(me.played) : [];
-      const all = played.length > 0 && played.every(Boolean);
-      if (r.game_status === 'closed') return played.some(Boolean) ? { label: 'Done', tone: 'done' } : { label: 'Closed', tone: 'closed' };
-      if (r.game_status === 'live') return all ? { label: 'Played · open', tone: 'done' } : { label: 'Live now', tone: 'live' };
-      return { label: 'Upcoming', tone: 'up' };
-    }
-    if (r.kind === 'interview') {
-      if (opens && !isPast(opens)) return { label: 'Upcoming', tone: 'up' };
-      return r.interview?.published ? { label: 'Open', tone: 'live' } : { label: 'Upcoming', tone: 'up' };
-    }
-    if (submissions.some((s) => (s.round_number ?? firstSubmissionRound) === r.number)) return { label: 'Submitted', tone: 'done' };
-    if (isPast(roundDeadline(r))) return { label: 'Closed', tone: 'closed' };
-    if (opens && !isPast(opens)) return { label: 'Upcoming', tone: 'up' };
-    return { label: 'Live now', tone: 'live' };
-  };
+  const stateOf = (r: HackathonRound) => roundState(r, {
+    startDate: hackathon.start_date, deadline,
+    played: Object.values(progress[r.number]?.members.find((m) => m.you)?.played ?? {}),
+    submitted: submissions.some((s) => (s.round_number ?? firstSubmissionRound) === r.number),
+    inRound: myTeam ? teamInRound(r, myTeam) : null,
+  });
   // The round to open first: the first one that is live, else the next upcoming one.
-  const states = shownRounds.map((r) => ({ r, s: roundState(r) }));
-  const current = (states.find((x) => x.s.tone === 'live') ?? states.find((x) => x.s.tone === 'up'))?.r.number ?? null;
+  const states = shownRounds.map((r) => ({ r, s: stateOf(r) }));
+  const current = focusRound(states)?.r.number ?? null;
   const expanded = openRound ?? current;
 
   const play = async (round: HackathonRound, slug: string) => {
@@ -370,6 +356,7 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
 
   const overview = (
     <>
+      {myTeam && <CollegeCard />}
       {myTeam && tracks.length > 0 && (!track || (changing && mine?.can_change)) && (
         <section className="jx-card" id="tracks">
           <div className="jx-sh"><h3>{track ? 'Your track' : 'Pick your track'}</h3><span>{mine?.track_deadline ? `Until ${dayShort(mine.track_deadline)}, ${time(mine.track_deadline)}` : 'One per team'}</span></div>

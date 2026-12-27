@@ -8,6 +8,7 @@ import PortalMain from '../../components/PortalMain';
 import LoadingScreen from '../../components/LoadingScreen';
 import { Hackathon, HackathonRound, Track } from '../../types';
 import { getHackathonStatus, hackathonPath } from '../../utils/hackathon';
+import { uploadUrl } from '../../utils/download';
 import { monthYear, range } from '../../utils/judgeDates';
 import PpIcon from './PpIcon';
 import { trackLook } from './common';
@@ -127,86 +128,118 @@ export default function ParticipantHackathons() {
     });
 
   const myCount = mine.length;
-  const openCount = openCards.reduce((n, x) => n + x.cards.filter((c) => fmtOk(c.k)).length, 0);
-  const counts: Record<Tab, number> = { all: openCount + soonCards.length + pastRows.length, open: openCount, up: soonCards.length, mine: myCount, past: pastRows.length };
+  const liveCount = openCards.filter((x) => x.cards.some((c) => fmtOk(c.k))).length;
+  const upCount = openCards.filter((x) => x.h.start_date && getHackathonStatus(x.h.start_date, x.h.end_date).status === 'upcoming').length + soonCards.length;
+  const counts: Record<Tab, number> = { all: liveCount + soonCards.length + pastRows.length, open: liveCount, up: upCount, mine: myCount, past: pastRows.length };
   const TABS: [Tab, string, string][] = [['all', 'All', 't-all'], ['open', 'Open now', 't-open'], ['up', 'Upcoming', 't-up'], ['mine', 'My contests', 't-mine'], ['past', 'Past', 't-past']];
   const setSortKey = (key: SortKey) => setSort((s) => (s.key === key ? { key, dir: s.dir === 'a' ? 'd' : 'a' } : { key, dir: key === 'when' ? 'd' : 'a' }));
 
-  return (
-    <PortalMain className="pp" kicker="Hackathons" title="Play your way in" sub="Pick a track, register with your team, and compete for stipends and job offers.">
-      <div className="jx-wrap">
-        {TABS.map(([t]) => (
-          <input key={t} type="radio" name="pp-t" id={`pp-${t}`} className="jh-x" checked={tab === t} onChange={() => setTab(t)} />
-        ))}
-        {(['a', 't', 'i'] as Fmt[]).map((f) => (
-          <input key={f} type="radio" name="pp-f" id={`pp-f${f}`} className="jh-x" checked={fmt === f} onChange={() => setFmt(f)} />
-        ))}
-        <div className="jx-bar">
-          <div className="jx-seg">
-            {TABS.map(([t, label, cls]) => <label key={t} htmlFor={`pp-${t}`} className={cls}>{label} <em>{counts[t]}</em></label>)}
-          </div>
-          <label className="jx-search">
-            <PpIcon name="search" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search contests" aria-label="Search contests" />
-          </label>
-          <div className="pp-fl">
-            <label htmlFor="pp-fa" className="f-a">All formats</label>
-            <label htmlFor="pp-ft" className="f-t">Tech</label>
-            <label htmlFor="pp-fi" className="f-i">Ideathon</label>
+  const statusOf = (h: Hackathon) => {
+    const st = h.start_date ? getHackathonStatus(h.start_date, h.end_date).status : 'soon';
+    return st === 'open' ? { label: 'Live now', cls: 'live' } : st === 'upcoming' ? { label: 'Registrations open', cls: 'reg' } : st === 'soon' ? { label: 'Coming soon', cls: 'soon' } : { label: 'Ended', cls: 'end' };
+  };
+  const visible = [...openCards.map((x) => x.h), ...soonCards]
+    .filter((h) => {
+      const ts = tracks[h.id] ?? [];
+      return !ts.length || ts.some((t) => fmtOk(kind(t.label)));
+    })
+    .filter((h) => (tab === 'open' ? h.start_date : tab === 'up' ? !h.start_date || statusOf(h).cls === 'reg' : tab === 'mine' ? myByHack.has(h.id) : tab !== 'past'));
+  const myOpen = mine.filter((c) => open.some((h) => h.id === c.hackathon.id) && match(c.hackathon.name));
+
+  const card = (h: Hackathon) => {
+    const my = myByHack.get(h.id);
+    const st = statusOf(h);
+    const ts = tracks[h.id] ?? [];
+    const banner = h.banner_path ? uploadUrl(h.banner_path) : null;
+    const logo = h.partner_logo_path ? uploadUrl(h.partner_logo_path) : null;
+    const initials = (h.partner_name || h.name).split(/\s+/).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+    const teams = h.team_count ?? 0;
+    return (
+      <article key={h.id} className={`ph-card${my ? ' mine' : ''}`}>
+        <Link to={hackathonPath(h)} className="ph-cover" style={banner ? { backgroundImage: `url("${banner}")` } : undefined} aria-label={h.name}>
+          <span className={`ph-st s-${st.cls}`}><i></i>{st.label}</span>
+          {my && <span className="ph-reg"><PpIcon name="check" />Registered</span>}
+        </Link>
+        <div className="ph-body">
+          <span className="ph-logo">{logo ? <img src={logo} alt="" /> : initials}</span>
+          <h3><Link to={hackathonPath(h)}>{h.name}</Link></h3>
+          <p className="ph-host">{h.partner_name ? `with ${h.partner_name}` : 'by Zeckathon'}</p>
+          <ul className="ph-meta">
+            <li><PpIcon name="calendar" />{range(h.start_date, h.end_date) || 'Dates soon'}</li>
+            <li><PpIcon name="globe" />Online</li>
+            {h.max_team_members ? <li><PpIcon name="users" />Teams of up to {h.max_team_members}</li> : null}
+            {teams > 0 && <li><PpIcon name="user" />{teams} team{teams === 1 ? '' : 's'} registered</li>}
+          </ul>
+          {ts.length > 0 && (
+            <div className="ph-tracks">
+              {ts.map((t, i) => (
+                <span key={t.id} className={`${my?.track?.id === t.id ? 'on' : ''}${fmtOk(kind(t.label)) ? '' : ' dim'}`} style={{ '--c': trackLook(i).c } as React.CSSProperties}>
+                  <PpIcon name={trackLook(i).icon} />{t.name}
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="ph-foot">
+            {h.prize_pool ? <div className="ph-prize"><small>Prizes</small><b>{h.prize_pool}</b></div>
+              : h.prizes?.length ? <div className="ph-prize"><small>Top prize</small><b>{h.prizes[0]}</b></div> : <span />}
+            {my
+              ? <Link className="db-btn y sm" to={hackathonPath(h)}>Open <PpIcon name="right" /></Link>
+              : <Link className="db-btn g sm" to={hackathonPath(h)}>{st.cls === 'end' ? 'See results' : 'View details'}</Link>}
           </div>
         </div>
+      </article>
+    );
+  };
 
-        {openCards.map(({ h, cards }) => (
-          <section key={h.id} className="jx-card pp-sec s-open">
-            <div className="pp-evh">
-              <div>
-                <span className="pp-live"><i></i>{getHackathonStatus(h.start_date, h.end_date).status === 'open' ? 'Live now' : 'Registrations open'}</span>
-                <h2>{h.partner_name ? `${h.name} by ${h.partner_name}` : h.name}</h2>
-                <p className="jx-m">
-                  {[range(h.start_date, h.end_date), 'Online', h.max_team_members ? `Teams of up to ${h.max_team_members}` : '',
-                    (tracks[h.id]?.length ?? 0) > 1 ? `${tracks[h.id].length} tracks${h.prizes?.length ? `, ${h.prizes.length * tracks[h.id].length} winning teams` : ''}` : '']
-                    .filter(Boolean).join(' · ')}
-                </p>
-              </div>
-              {h.prize_pool && <div className="pp-pz"><small>Stipends worth</small><b>{h.prize_pool}</b><span>Win to get hired</span></div>}
-            </div>
-            <div className="pp-tcs">
-              {cards.map((c) => (
-                <article key={c.key} className={`pp-tc${c.mine ? ' mine' : ''} k-${c.k}`} style={{ '--c': c.c } as React.CSSProperties}>
-                  <span className="pp-ic"><PpIcon name={c.icon} /></span>
-                  <div className="pp-tx">
-                    <b>{c.name}</b>
-                    <small>{c.mine ? <><em className="pp-rg"><PpIcon name="check" />Registered</em> · {c.sub.split(' · ').slice(1, 2).join('')}</> : c.sub}</small>
+  return (
+    <PortalMain className="pp" kicker="Hackathons" title="Play your way in" sub="Pick a track, register with your team, and compete for stipends and job offers.">
+      <div className="ph-bar">
+        <div className="pc-tabs ph-tabs" role="tablist">
+          {TABS.map(([t, label]) => (
+            <button key={t} type="button" role="tab" aria-selected={tab === t} className={`px-plain${tab === t ? ' on' : ''}`} onClick={() => setTab(t)}>{label}<em>{counts[t]}</em></button>
+          ))}
+        </div>
+        <label className="jx-search ph-search">
+          <PpIcon name="search" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search contests or tracks" aria-label="Search contests" />
+        </label>
+        <div className="ph-fmt" role="group" aria-label="Format">
+          {([['a', 'All formats'], ['t', 'Tech'], ['i', 'Ideathon']] as [Fmt, string][]).map(([f, label]) => (
+            <button key={f} type="button" className={`px-plain${fmt === f ? ' on' : ''}`} onClick={() => setFmt(f)}>{label}</button>
+          ))}
+        </div>
+      </div>
+
+      {tab !== 'past' && myOpen.length > 0 && tab !== 'mine' && (
+        <section className="ph-mine">
+          <h2>Your contests</h2>
+          <div className="ph-mrow">
+            {myOpen.map((c) => {
+              const h = open.find((x) => x.id === c.hackathon.id)!;
+              return (
+                <Link key={c.hackathon.id} to={hackathonPath(h)} className="ph-mc">
+                  <span className="ph-mi"><PpIcon name="check" /></span>
+                  <div>
+                    <b>{c.track?.name ?? c.hackathon.name}</b>
+                    <small>{[c.track ? c.hackathon.name : null, `Team ${c.team.name.replace(/^team\s+/i, '')}`, range(c.hackathon.start_date, c.hackathon.end_date)].filter(Boolean).join(' · ')}</small>
                   </div>
-                  {c.mine
-                    ? <Link className="db-btn y sm" to={hackathonPath(h)}>Open <PpIcon name="right" /></Link>
-                    : <Link className="jx-b" to={hackathonPath(h)}>View</Link>}
-                </article>
-              ))}
-            </div>
-          </section>
-        ))}
+                  <span className="ph-go">Open <PpIcon name="right" /></span>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
-        {soonCards.length > 0 && (
-          <section className="jx-card pp-sec s-up">
-            <div className="jx-gh"><div><h3>Upcoming</h3><small>Announced. Registrations open soon</small></div></div>
-            <div className="pp-tcs">
-              {soonCards.map((h, i) => (
-                <article key={h.id} className="pp-tc pp-soon k-tech" style={{ '--c': trackLook(i + 5).c } as React.CSSProperties}>
-                  <span className="pp-ic"><PpIcon name={trackLook(i + 5).icon} /></span>
-                  <div className="pp-tx"><b>{h.name}</b><small>{h.partner_name || 'Online'} · Dates soon</small></div>
-                  <Link className="jx-b" to={hackathonPath(h)}>View</Link>
-                </article>
-              ))}
-            </div>
-          </section>
-        )}
+      {tab !== 'past' && (
+        visible.length
+          ? <div className="ph-grid">{visible.map(card)}</div>
+          : <section className="jx-card"><p className="jx-empty">{q ? 'No contests match your search.' : tab === 'mine' ? "You haven't joined a contest yet. Pick one above and register with your team." : 'No contests here right now. New ones appear as soon as they open.'}</p></section>
+      )}
 
-        {!openCards.length && !soonCards.length && (tab === 'open' || tab === 'up') && (
-          <section className="jx-card"><p className="jx-empty">{q ? 'No contests match your search.' : 'No contests are open right now. New ones appear here as soon as they open.'}</p></section>
-        )}
-
-        <section className="jx-card pp-sec s-past">
+      <div className="jx-wrap">
+        {(tab === 'all' || tab === 'past') && (
+        <section className="jx-card ph-past">
           <input type="checkbox" id="pm-only" className="jh-x" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />
           <div className="jx-gh pp-pgh">
             <div><h3>Past contests</h3><small>Results and winners</small></div>
@@ -245,6 +278,7 @@ export default function ParticipantHackathons() {
             {!shownPast.length && <li><span className="jx-empty">No past contests match these filters.</span></li>}
           </ul>
         </section>
+        )}
       </div>
       <p className="jx-help">Running a contest at your college? Write to <a href="mailto:contactus@zetheta.com">contactus@zetheta.com</a></p>
     </PortalMain>

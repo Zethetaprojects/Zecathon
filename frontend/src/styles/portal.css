@@ -1017,3 +1017,68 @@ button.db-btn:disabled,button.jx-b:disabled{opacity:.55;cursor:default}
   .pc-prog li>.jx-a{display:none}
   .pc-tabs button.px-plain{padding:9px 12px;font-size:13.5px}
 }
+.pc-college{border-color:rgba(255,210,31,.35)!important}
+.pc-cf{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.pc-in{flex:1 1 260px;min-width:0;padding:11px 14px;border-radius:10px;background:rgba(5,6,11,.6);border:1px solid rgba(255,255,255,.15);color:#fff;font-size:14.5px}
+.pc-in:focus{outline:none;border-color:#ffd21f}
+
+/* Participant hackathons list: contest cards (Devfolio/Unstop-style). */
+.ph-bar{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:22px}
+.ph-tabs.pc-tabs{position:static;margin:0;flex:0 1 auto}
+.ph-search{flex:1 1 240px;min-width:200px}
+.ph-fmt{display:flex;gap:6px}
+.ph-fmt button.px-plain{padding:9px 14px;border-radius:10px;font-size:13.5px;font-weight:600;color:#a3a6be;border:1px solid rgba(255,255,255,.12)}
+.ph-fmt button.px-plain.on{color:#fff;border-color:rgba(255,255,255,.4);background:rgba(255,255,255,.07)}
+.ph-mine{margin-bottom:24px}
+.ph-mine h2,.ph-past h3{font-size:16.5px}
+.ph-mine h2{margin:0 0 10px;font-weight:600;color:#fff}
+.ph-mrow{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.ph-mc{display:flex;align-items:center;gap:14px;padding:14px 16px;border-radius:14px;text-decoration:none;background:linear-gradient(135deg,rgba(255,210,31,.1),rgba(255,255,255,.02));border:1px solid rgba(255,210,31,.35);transition:border-color .15s,transform .15s}
+.ph-mc:hover{border-color:#ffd21f;transform:translateY(-1px)}
+.ph-mi{flex:none;width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;color:#05060b;background:#34e3b5}
+.ph-mi .pg-ic{width:18px;height:18px}
+.ph-mc>div{flex:1;min-width:0}
+.ph-mc b{display:block;font-size:15px;color:#fff}
+.ph-mc small{display:block;font-size:12.5px;color:#a3a6be;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph-go{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:#ffd21f}
+.ph-go .pg-ic{width:15px;height:15px}
+
+.ph-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:18px;margin-bottom:26px}
+.ph-card{display:flex;flex-direction:column;overflow:hidden;border-radius:18px;background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(255,255,255,.015));border:1px solid rgba(255,255,255,.1);transition:border-color .15s,transform .15s,box-shadow .15s}
+.ph-card:hover{border-color:rgba(255,255,255,.22);transform:translateY(-2px);box-shadow:0 18px 40px rgba(0,0,0,.35)}
+.ph-card.mine{border-color:rgba(255,210,31,.4)}
+.ph-cover{position:relative;display:block;height:132px;background:radial-gradient(120% 160% at 0% 0%,rgba(151,58,198,.6),transparent 55%),radial-gradient(90% 140% at 100% 100%,rgba(52,227,181,.28),transparent 60%),linear-gradient(120deg,#1a1230,#0c1420);background-size:cover;background-position:center}
+.ph-cover:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.15),rgba(12,13,22,.55))}
+.ph-st,.ph-reg{position:absolute;top:12px;z-index:1;display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.ph-st{left:12px;color:#fff;background:rgba(5,6,11,.65);border:1px solid rgba(255,255,255,.18)}
+.ph-st i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.ph-st.s-live{color:#34e3b5;border-color:rgba(52,227,181,.5)}
+.ph-st.s-reg{color:#ffd21f;border-color:rgba(255,210,31,.5)}
+.ph-st.s-soon{color:#d59bff;border-color:rgba(213,155,255,.5)}
+.ph-reg{right:12px;color:#05060b;background:#34e3b5}
+.ph-reg .pg-ic{width:13px;height:13px}
+.ph-body{position:relative;display:flex;flex-direction:column;flex:1;padding:0 20px 18px}
+.ph-logo{width:60px;height:60px;margin-top:-30px;border-radius:15px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:linear-gradient(135deg,#ffe680,#ffd21f);border:3px solid #10111a;font-family:'Orbitron',sans-serif;font-weight:900;font-size:18px;color:#05060b;position:relative;z-index:1}
+.ph-logo img{width:100%;height:100%;object-fit:contain;background:#fff;padding:5px}
+.ph-body h3{margin:10px 0 0;font-family:'Orbitron',sans-serif;font-weight:800;font-size:19px;line-height:1.25}
+.ph-body h3 a{color:#fff;text-decoration:none}
+.ph-body h3 a:hover{color:#ffd21f}
+.ph-host{margin:3px 0 0;font-size:13px;color:#8b8fa8}
+.ph-meta{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px 16px}
+.ph-meta li{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#c9ccdf}
+.ph-meta .pg-ic{width:15px;height:15px;color:#8b8fa8}
+.ph-tracks{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.ph-tracks span{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:8px;font-size:12px;font-weight:600;color:var(--c);background:color-mix(in srgb,var(--c) 10%,transparent);border:1px solid color-mix(in srgb,var(--c) 28%,transparent)}
+.ph-tracks span .pg-ic{width:13px;height:13px}
+.ph-tracks span.on{background:color-mix(in srgb,var(--c) 22%,transparent);border-color:var(--c)}
+.ph-tracks span.dim{opacity:.35}
+.ph-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;padding-top:16px;border-top:1px solid rgba(255,255,255,.07);margin-top:16px}
+.ph-prize small{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8b8fa8}
+.ph-prize b{display:block;font-family:'Orbitron',sans-serif;font-weight:900;font-size:20px;color:#ffd21f}
+@media (max-width:700px){.ph-grid,.ph-mrow{grid-template-columns:1fr}.ph-fmt{width:100%}.ph-fmt button.px-plain{flex:1}.ph-tabs.pc-tabs{width:100%}}
+.pd-now{text-align:left}
+.pd-now>b{display:block;margin-top:6px;font-size:18px;color:#fff}
+.pd-now>span{display:block;margin-top:2px;font-size:13px;color:#a3a6be}
+.pp-so label{display:inline-flex}
+.pp-so label.on{color:#ffd21f}
+@media (max-width:700px){.ph-mrow{grid-template-columns:minmax(0,1fr)}.ph-grid{grid-template-columns:minmax(0,1fr)}}
