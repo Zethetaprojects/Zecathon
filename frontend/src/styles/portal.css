@@ -928,6 +928,9 @@ button.db-btn:disabled,button.jx-b:disabled{opacity:.55;cursor:default}
 .pc-chip.t-done{color:#ffd21f;border-color:rgba(255,210,31,.4);background:rgba(255,210,31,.08)}
 .pc-chip.t-up{color:#d59bff;border-color:rgba(213,155,255,.35)}
 .pc-chip.t-off{opacity:.6}
+.pc-chip.t-lock{color:#9aa0b4;border-color:rgba(255,255,255,.16)}
+.pc-prog li.t-lock{opacity:.72}
+.pc-stage.t0 .pc-num b{color:#34e3b5}
 
 .pc-prog{list-style:none;margin:0;padding:0}
 .pc-prog li{display:grid;grid-template-columns:34px minmax(0,1fr) auto auto;align-items:center;gap:14px;padding:12px 0;border-top:1px solid rgba(255,255,255,.06)}

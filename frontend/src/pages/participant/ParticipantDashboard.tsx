@@ -12,7 +12,7 @@ import { getHackathonStatus, hackathonPath } from '../../utils/hackathon';
 import { range, shortDay } from '../../utils/judgeDates';
 import PpIcon from './PpIcon';
 import {
-  CopyBtn, CountdownBoxes, contestSteps, focusRound, roundState, dayShort, gameLook, groupByDay, joined, nextStep, partOfDay, reminderLink, trackLook,
+  CopyBtn, CountdownBoxes, contestSteps, focusRound, roundState, trackStage, dayShort, gameLook, groupByDay, joined, nextStep, partOfDay, reminderLink, trackLook,
   useCountdown,
 } from './common';
 
@@ -57,8 +57,12 @@ export default function ParticipantDashboard() {
 
   const steps = useMemo(() => {
     const h = current?.hackathon ?? featured;
-    return h ? contestSteps(h, rounds, current?.track?.judging_at) : [];
+    const noTrack = Boolean(current && current.hackathon.track_count && !current.track);
+    return h ? contestSteps(h, rounds, current?.track?.judging_at, noTrack ? {} : null) : [];
   }, [current, featured, rounds]);
+  // Round 0: a team without a track picks one before anything else.
+  const noTrack = Boolean(current && current.hackathon.track_count && !current.track);
+  const pickState = current ? trackStage({ hasTracks: current.hackathon.track_count > 0, picked: Boolean(current.track) }) : null;
   // Game progress of the team's contest, so a round already played isn't shown as next.
   useEffect(() => {
     if (!current) return;
@@ -74,16 +78,18 @@ export default function ParticipantDashboard() {
       startDate: current.hackathon.start_date, deadline: current.hackathon.submission_deadline,
       played: Object.values(progress[r.number]?.members.find((m) => m.you)?.played ?? {}),
       submitted: r.number === firstSub && current.submission_count > 0,
+      noTrack: Boolean(current.hackathon.track_count && !current.track),
     }) }));
   }, [current, rounds, progress]);
-  const focus = focusRound(states);
+  const focus = noTrack ? undefined : focusRound(states);
   const focusLive = focus?.s.tone === 'live';
   // The step to mark "Up next": the focus round's (its build step while a submission round is open).
   const submissionLive = focusLive && (focus?.r.kind ?? 'submission') === 'submission';
-  const up = focus
+  const up = noTrack ? steps.find((x) => x.key === 'track') ?? null
+    : focus
     ? (submissionLive && steps.find((x) => x.key === `b${focus.r.number}`)) || steps.find((x) => x.round === focus.r.number) || null
     : nextStep(steps);
-  const left = useCountdown(focusLive ? null : up?.when);
+  const left = useCountdown(focusLive || noTrack ? null : up?.when);
   const ROUND_KIND: Record<string, string> = { game: 'Games', interview: 'AI interview', submission: 'Build & submit' };
 
   if (contests === null) return <LoadingScreen message="Loading your dashboard…" />;
@@ -109,7 +115,7 @@ export default function ParticipantDashboard() {
     }));
     if (!profile?.has_cv) todos.push({ key: 'mycv', title: 'Upload your CV', text: 'Needed to unlock problem statements', icon: 'file', c: '#ff7ab8',
       action: <Link className="db-btn y sm" to="/profile">Upload</Link> });
-    if (!current.track && current.hackathon.track_count) todos.push({ key: 'track', title: 'Pick your track', text: 'Your team plays the games of its track', icon: 'sparkle', c: '#ffd21f',
+    if (!current.track && current.hackathon.track_count) todos.unshift({ key: 'track', title: 'Choose your track (Round 0)', text: 'Do this first: it decides your games, statements and interview', icon: 'sparkle', c: '#ffd21f',
       action: <Link className="db-btn y sm" to={path}>Pick</Link> });
     if (max && team.members.length < max && team.join_code) todos.push({ key: 'invite', title: team.members.length === max - 1 ? 'Invite a third teammate' : 'Invite a teammate',
       text: `Optional · teams can have up to ${max} members`, icon: 'users', c: '#d59bff', action: <CopyBtn text={team.join_code} label="Copy code" /> });
@@ -173,6 +179,13 @@ export default function ParticipantDashboard() {
           {(h?.prize_pool || featured?.prize_pool) && (
             <p className="pp-prize"><b>{h?.prize_pool || featured?.prize_pool}</b> in stipends{(h?.track_count || 0) > 1 ? ` across ${h?.track_count} tracks` : ''} · win to get hired</p>
           )}
+          {noTrack && (
+            <div className="pp-hr2 pd-now">
+              <small>Now</small>
+              <b>Round 0 · Choose your track</b>
+              <span>Your team picks one of {current?.hackathon.track_count} tracks before Round 1</span>
+            </div>
+          )}
           {focus && focusLive && (
             <div className="pp-hr2 pd-now">
               <small>Now</small>
@@ -190,8 +203,8 @@ export default function ParticipantDashboard() {
           <div className="jx-acts" style={!up?.when || !left ? { marginTop: 18 } : undefined}>
             {current ? (
               <>
-                <Link className="db-btn y" to={focusLive ? `${path}#round-${focus!.r.number}` : path}>{focusLive ? `Go to Round ${focus!.r.number}` : 'Open contest'} <PpIcon name="right" /></Link>
-                <Link className="db-btn g" to={focusLive ? path : `${path}#scoring`}>{focusLive ? 'Open contest' : "How you're scored"}</Link>
+                {noTrack ? <Link className="db-btn y" to={`${path}#tracks`}>Choose your track <PpIcon name="right" /></Link> : <Link className="db-btn y" to={focusLive ? `${path}#round-${focus!.r.number}` : path}>{focusLive ? `Go to Round ${focus!.r.number}` : 'Open contest'} <PpIcon name="right" /></Link>}
+                <Link className="db-btn g" to={focusLive || noTrack ? path : `${path}#scoring`}>{focusLive || noTrack ? 'Open contest' : "How you're scored"}</Link>
               </>
             ) : (
               <>
@@ -277,6 +290,14 @@ export default function ParticipantDashboard() {
             <section className="jx-card">
               <div className="jx-sh"><h3>Your progress</h3><span>{states.filter((x) => x.s.tone === 'done').length} of {states.filter((x) => x.s.tone !== 'off').length} rounds done</span></div>
               <ol className="pc-prog">
+                {pickState && (
+                  <li className={`t-${pickState.tone}`} style={{ '--c': '#34e3b5' } as React.CSSProperties}>
+                    <span className="pc-dot">{pickState.tone === 'done' ? <PpIcon name="check" /> : 0}</span>
+                    <div><b>Round 0 · Choose your track</b></div>
+                    <span className={`pc-chip t-${pickState.tone}`}>{pickState.label}</span>
+                    <Link className="jx-a" to={`${path}#tracks`}>{noTrack ? 'Pick' : 'Open'}</Link>
+                  </li>
+                )}
                 {states.map(({ r, s: st }) => (
                   <li key={r.number} className={`t-${st.tone}`} style={{ '--c': r.kind === 'game' ? '#ffd21f' : r.kind === 'interview' ? '#ff7ab8' : '#d59bff' } as React.CSSProperties}>
                     <span className="pc-dot">{st.tone === 'done' ? <PpIcon name="check" /> : r.number}</span>

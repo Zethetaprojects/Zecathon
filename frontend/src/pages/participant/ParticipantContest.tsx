@@ -20,7 +20,7 @@ import PpIcon from './PpIcon';
 import EmployerSharingCard from './EmployerSharingCard';
 import CollegeCard from './CollegeCard';
 import { TeamCard, trackLine } from './ParticipantDashboard';
-import { CountdownBoxes, contestSteps, dayShort, focusRound, gameLook, nextStep, partOfDay, roundState, trackLook } from './common';
+import { CountdownBoxes, contestSteps, dayShort, focusRound, gameLook, nextStep, partOfDay, roundState, trackLook, trackStage } from './common';
 
 type Tab = 'overview' | 'rounds' | 'statements' | 'prizes' | 'rules' | 'faq';
 
@@ -86,8 +86,8 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
       const to = fromHash(window.location.hash);
       if (!to) return;
       setTab(to.tab);
-      if (to.round) setOpenRound(to.round);
-      const id = to.round ? `round-${to.round}` : window.location.hash.slice(1);
+      if (to.round != null) setOpenRound(to.round);
+      const id = to.round != null ? `round-${to.round}` : window.location.hash.slice(1);
       window.setTimeout(() => (document.getElementById(id) ?? document.getElementById('pc-tabs'))?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60);
     };
     window.addEventListener('hashchange', onHash);
@@ -98,17 +98,22 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
 
   const go = (to: Tab, round?: number) => {
     setTab(to);
-    if (round) setOpenRound(round);
-    window.history.replaceState(null, '', `#${round ? `round-${round}` : to}`);
+    if (round != null) setOpenRound(round);
+    window.history.replaceState(null, '', `#${round != null ? `round-${round}` : to}`);
     const bar = document.getElementById('pc-tabs');
     if (bar && bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ block: 'start' });
-    if (round) window.setTimeout(() => document.getElementById(`round-${round}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60);
+    if (round != null) window.setTimeout(() => document.getElementById(`round-${round}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 60);
   };
 
   const tracks = useMemo(() => [...(hackathon.tracks ?? [])].sort((a, b) => a.sort_order - b.sort_order || a.id - b.id), [hackathon.tracks]);
   const track = tracks.find((t) => t.id === myTeam?.track_id) ?? null;
   const trackIndex = track ? tracks.indexOf(track) : -1;
-  const steps = useMemo(() => contestSteps(hackathon, rounds, track?.judging_at), [hackathon, rounds, track?.judging_at]);
+  // Round 0: a team in a contest with tracks picks one before anything that depends on it.
+  const noTrack = Boolean(myTeam && tracks.length && !track);
+  const pickState = myTeam ? trackStage({ hasTracks: tracks.length > 0, picked: Boolean(track), canChange: mine ? mine.can_change : null, deadline: mine?.track_deadline }) : null;
+  const pickNow = noTrack && pickState?.tone === 'live';
+  const steps = useMemo(() => contestSteps(hackathon, rounds, track?.judging_at, noTrack ? { deadline: mine?.track_deadline } : null),
+    [hackathon, rounds, track?.judging_at, noTrack, mine?.track_deadline]);
   const up = nextStep(steps);
   const ideathon = (track?.label || '').toLowerCase().includes('idea');
   const path = hackathonPath(hackathon);
@@ -141,10 +146,11 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
     played: Object.values(progress[r.number]?.members.find((m) => m.you)?.played ?? {}),
     submitted: submissions.some((s) => (s.round_number ?? firstSubmissionRound) === r.number),
     inRound: myTeam ? teamInRound(r, myTeam) : null,
+    noTrack,
   });
   // The round to open first: the first one that is live, else the next upcoming one.
   const states = shownRounds.map((r) => ({ r, s: stateOf(r) }));
-  const current = focusRound(states)?.r.number ?? null;
+  const current = noTrack ? 0 : focusRound(states)?.r.number ?? null;
   const expanded = openRound ?? current;
 
   const play = async (round: HackathonRound, slug: string) => {
@@ -195,7 +201,15 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
   const focusKind = focus ? ROUND_LOOK[focus.kind ?? 'submission'].kind : '';
   const focusOpens = focus ? roundOpens(focus) : null;
   const focusCloses = focus ? roundCloses(focus) : null;
-  const next = focus
+  const next = noTrack
+    ? {
+        title: 'Round 0 · Choose your track',
+        when: pickNow
+          ? mine?.track_deadline ? `Open now · closes ${dayShort(mine.track_deadline)}, ${time(mine.track_deadline)}` : 'Open now · do this before Round 1'
+          : `${mine?.locked_reason ?? 'Track picking is closed'}. Ask the organisers to place your team.`,
+        countdown: pickNow ? mine?.track_deadline ?? null : null,
+      }
+    : focus
     ? {
         title: `Round ${focus.number} · ${focusKind}`,
         when: liveRound
@@ -207,7 +221,8 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
 
   // The one main action for where the team is now.
   const primary = !myTeam ? <Link className="db-btn y" to={`/hackathons/${hackathon.id}/teams`}>Join or create a team <PpIcon name="right" /></Link>
-    : tracks.length && !track && mine?.can_change ? <a className="db-btn y" href="#tracks">Pick your track <PpIcon name="right" /></a>
+    : noTrack ? (pickNow ? <a className="db-btn y" href="#tracks">Choose your track <PpIcon name="right" /></a>
+      : <Link className="db-btn y" to="/support">Ask the organisers <PpIcon name="right" /></Link>)
       : liveRound ? (
         liveRound.kind === 'game' ? <a className="db-btn y" href={`#round-${liveRound.number}`}>Play Round {liveRound.number} games <PpIcon name="right" /></a>
           : liveRound.kind === 'interview' ? <a className="db-btn y" href={`#round-${liveRound.number}`}>Go to Round {liveRound.number} interview <PpIcon name="right" /></a>
@@ -352,25 +367,34 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
     ['What happens after the contest?', "Your team's project and its WorkLens score are added to each member's ZeTheta profile as a two-day sprint, next to their other work."],
   ];
 
+  // Round 0: the track cards (overview card and the Round 0 stage share them).
+  const trackPicker = (
+    <>
+      <p className="pp-p">{track ? `Your team is in ${track.name}.${mine?.can_change ? ' You can still change it.' : ''}`
+        : mine?.can_change === false ? `${mine.locked_reason ?? 'Track picking is closed'}. Ask the organisers to put your team in a track.`
+          : "Your team competes in one track. It decides your track game, your problem statements and your AI interview, so pick it before Round 1. Anyone in the team can pick; you can switch until someone plays the track game or your team submits."}</p>
+      <div className="pp-tcs">
+        {tracks.map((t, i) => (
+          <article key={t.id} className={`pp-tc${t.id === track?.id ? ' mine' : ''}`} style={{ '--c': trackLook(i).c } as React.CSSProperties}>
+            <span className="pp-ic"><PpIcon name={trackLook(i).icon} /></span>
+            <div className="pp-tx"><b>{t.name}</b><small>{[t.label, `Track ${String(i + 1).padStart(2, '0')}`].filter(Boolean).join(' · ')}</small></div>
+            {t.id === track?.id ? <span className="pp-dn">Yours</span>
+              : mine?.can_change ? <button type="button" className="jx-b" disabled={busy === 'track'} onClick={() => pickTrack(t.id, t.name)}>{track ? 'Switch' : 'Pick'}</button> : <span></span>}
+          </article>
+        ))}
+      </div>
+    </>
+  );
+
   /* ---------- tabs ---------- */
 
   const overview = (
     <>
       {myTeam && <CollegeCard />}
       {myTeam && tracks.length > 0 && (!track || (changing && mine?.can_change)) && (
-        <section className="jx-card" id="tracks">
-          <div className="jx-sh"><h3>{track ? 'Your track' : 'Pick your track'}</h3><span>{mine?.track_deadline ? `Until ${dayShort(mine.track_deadline)}, ${time(mine.track_deadline)}` : 'One per team'}</span></div>
-          <p className="pp-p">{track ? `Your team is in ${track.name}. You can still change it.` : mine?.can_change === false ? `${mine.locked_reason ?? 'Track picking is closed'}. Ask the organisers to put your team in a track.` : "Pick one to unlock your track game and your track's problem statements."}</p>
-          <div className="pp-tcs">
-            {tracks.map((t, i) => (
-              <article key={t.id} className={`pp-tc${t.id === track?.id ? ' mine' : ''}`} style={{ '--c': trackLook(i).c } as React.CSSProperties}>
-                <span className="pp-ic"><PpIcon name={trackLook(i).icon} /></span>
-                <div className="pp-tx"><b>{t.name}</b><small>{[t.label, `Track ${String(i + 1).padStart(2, '0')}`].filter(Boolean).join(' · ')}</small></div>
-                {t.id === track?.id ? <span className="pp-dn">Yours</span>
-                  : mine?.can_change ? <button type="button" className="jx-b" disabled={busy === 'track'} onClick={() => pickTrack(t.id, t.name)}>{track ? 'Switch' : 'Pick'}</button> : <span></span>}
-              </article>
-            ))}
-          </div>
+        <section className={`jx-card${noTrack ? ' pc-pick' : ''}`} id="tracks">
+          <div className="jx-sh"><h3>{track ? 'Your track' : 'Round 0 · Choose your track'}</h3><span>{mine?.track_deadline ? `Until ${dayShort(mine.track_deadline)}, ${time(mine.track_deadline)}` : 'One per team'}</span></div>
+          {trackPicker}
         </section>
       )}
 
@@ -378,6 +402,14 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
         <section className="jx-card">
           <div className="jx-sh"><h3>Your progress</h3><span>{states.filter((x) => x.s.tone === 'done').length} of {states.filter((x) => x.s.tone !== 'off').length} rounds done</span></div>
           <ol className="pc-prog">
+            {pickState && (
+              <li className={`t-${pickState.tone}`} style={{ '--c': '#34e3b5' } as React.CSSProperties} onClick={() => go('rounds', 0)}>
+                <span className="pc-dot">{pickState.tone === 'done' ? <PpIcon name="check" /> : 0}</span>
+                <div><b>Round 0 · Choose your track</b><small>{track ? track.name : 'One track per team'}</small></div>
+                <span className={`pc-chip t-${pickState.tone}`}>{pickState.label}</span>
+                <button type="button" className="jx-a" onClick={(e) => { e.stopPropagation(); go('rounds', 0); }}>{pickNow ? 'Pick' : 'Open'}</button>
+              </li>
+            )}
             {states.map(({ r, s }) => {
               const look = ROUND_LOOK[r.kind ?? 'submission'];
               return (
@@ -409,7 +441,7 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
             {steps.map((s) => (
               <li key={s.key} className={s === up ? 'now' : ''} style={{ '--c': s.c } as React.CSSProperties}>
                 <span><PpIcon name={s.icon} /></span>
-                <div><small>{s.whenLabel}</small><b>{s.round ? `Round ${s.round} · ` : ''}{s.title}</b><p>{s.text}</p></div>
+                <div><small>{s.whenLabel}</small><b>{s.round != null ? `Round ${s.round} · ` : ''}{s.title}</b><p>{s.text}</p></div>
               </li>
             ))}
           </ol>
@@ -420,6 +452,21 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
 
   const roundsTab = (
     <ol className="pc-stages">
+      {pickState && (
+        <li id="round-0" className={`pc-stage t0${expanded === 0 ? ' open' : ''}${current === 0 ? ' now' : ''}`} style={{ '--c': '#34e3b5' } as React.CSSProperties}>
+          <button type="button" className="pc-sh px-plain" aria-expanded={expanded === 0} onClick={() => setOpenRound(expanded === 0 ? -1 : 0)}>
+            <span className="pc-num"><small>Round</small><b>0</b></span>
+            <span className="pc-st">
+              <small><PpIcon name="sparkle" />Track</small>
+              <b>{track ? `Your track: ${track.name}` : 'Choose your track'}</b>
+              <em>{mine?.track_deadline ? `Closes ${dayShort(mine.track_deadline)}, ${time(mine.track_deadline)}` : 'Before Round 1'}</em>
+            </span>
+            <span className={`pc-chip t-${pickState.tone}`}>{pickState.label}</span>
+            <span className="pc-car"><PpIcon name="chevron" /></span>
+          </button>
+          {expanded === 0 && <div className="pc-sb">{trackPicker}</div>}
+        </li>
+      )}
       {shownRounds.length === 0 && <li className="jx-card"><p className="pp-p">The organisers haven't published the rounds yet.</p></li>}
       {states.map(({ r, s }) => {
         const look = ROUND_LOOK[r.kind ?? 'submission'];
@@ -546,7 +593,7 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
       {myTeam && <p className="pc-team">Team <b>{myTeam.name.replace(/^team\s+/i, '')}</b>{contest?.track ? ` · ${trackLine(contest)}` : ''}</p>}
       {next && (
         <div className="pc-next">
-          <small>{liveRound ? 'Now' : 'Up next'}</small>
+          <small>{liveRound || noTrack ? 'Now' : 'Up next'}</small>
           <b>{next.title}</b>
           <span>{next.when}</span>
           {next.countdown && <CountdownBoxes iso={next.countdown} small label={`${next.title}: ${next.when}`} />}
@@ -575,6 +622,7 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
             </div>
             <h1 className="pp-h1">{track?.name ?? hackathon.name}</h1>
             <p className="pc-by">{track ? host : hackathon.partner_name ? `by ${hackathon.partner_name}` : 'on Zeckathon'}</p>
+            {noTrack && <p className="pc-by"><a className="jx-a" href="#tracks">{pickNow ? `No track yet · choose one of the ${tracks.length} tracks to begin` : 'No track yet · ask the organisers to place your team'}</a></p>}
           </div>
         </div>
         <ul className="pc-facts">

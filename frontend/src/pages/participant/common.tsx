@@ -91,9 +91,15 @@ export function contestSteps(
   h: { start_date?: string | null; submission_deadline?: string | null; judging_at?: string | null },
   rounds: HackathonRound[],
   trackJudging?: string | null,
+  trackPick?: { deadline?: string | null } | null,
 ): Step[] {
   const label = (iso: string | null, fallback: string) => (iso ? `${dayShort(iso)} · ${partOfDay(iso)}` : fallback);
   const steps: Step[] = [];
+  if (trackPick) {
+    steps.push({ key: 'track', round: 0, title: 'Choose your track', icon: 'sparkle', c: '#34e3b5', when: null,
+      whenLabel: trackPick.deadline ? `Now · until ${dayShort(trackPick.deadline)}` : 'Now · before Round 1',
+      text: "Your team picks one track. It decides your track game, your problem statements and your interview." });
+  }
   const sorted = [...rounds].sort((a, b) => a.number - b.number);
   sorted.forEach((r, i) => {
     const opens = r.window_start || r.opens_at || (r.number === 1 ? h.start_date || null : null);
@@ -138,7 +144,7 @@ export function groupByDay(steps: Step[]) {
   const groups: { label: string; steps: Step[] }[] = [];
   steps.forEach((s) => {
     const last = groups[groups.length - 1];
-    const label = s.when ? dayShort(s.when) : last ? last.label : 'Dates soon';
+    const label = s.key === 'track' ? 'Now' : s.when ? dayShort(s.when) : last ? last.label : 'Dates soon';
     if (last && last.label === label) last.steps.push(s);
     else groups.push({ label, steps: [s] });
   });
@@ -195,7 +201,23 @@ export function ParticipantGate({ children }: { children: React.ReactNode }) {
 }
 
 
-export type RoundTone = 'live' | 'done' | 'up' | 'closed' | 'off';
+export type RoundTone = 'live' | 'done' | 'up' | 'closed' | 'off' | 'lock';
+
+/** Rounds a team can't take part in until it has a track: a game round with only track games,
+ * and every submission or interview round (their statements and questions are per track). */
+export function needsTrack(r: HackathonRound) {
+  if (r.kind === 'game') return (r.games ?? []).length > 0 && (r.games ?? []).every((g) => g.track_id != null);
+  return true;
+}
+
+/** "Round 0": picking the team's track, shown before Round 1 whenever a contest has tracks. */
+export function trackStage(ctx: { hasTracks: boolean; picked: boolean; canChange?: boolean | null; deadline?: string | null }):
+  { label: string; tone: RoundTone } | null {
+  if (!ctx.hasTracks) return null;
+  if (ctx.picked) return { label: 'Done', tone: 'done' };
+  if (ctx.canChange === false || isPast(ctx.deadline)) return { label: 'Closed', tone: 'closed' };
+  return { label: 'Do this first', tone: 'live' };
+}
 
 /** Where a team stands in a round, for the contest page and the dashboard (they must agree). */
 export function roundState(r: HackathonRound, ctx: {
@@ -207,8 +229,11 @@ export function roundState(r: HackathonRound, ctx: {
   submitted?: boolean;
   /** false = the team is not in this round (tracks, shortlist). */
   inRound?: boolean | null;
+  /** The team has no track yet (in a contest with tracks). */
+  noTrack?: boolean;
 }): { label: string; tone: RoundTone } {
   if (ctx.inRound === false) return { label: 'Not your round', tone: 'off' };
+  if (ctx.noTrack && needsTrack(r) && r.game_status !== 'closed') return { label: 'Pick a track first', tone: 'lock' };
   const opens = r.window_start || r.opens_at || (r.number === 1 ? ctx.startDate : null);
   if (r.kind === 'game') {
     const played = ctx.played ?? [];
