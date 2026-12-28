@@ -608,7 +608,7 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
   // The "choose your track" email link (#tracks) for someone not registered yet: picking a
   // track is part of registering, so take them to the registration form.
   if (!myTeam && window.location.hash === '#tracks' && hackathon.tracks?.length) {
-    return <Navigate to={`/hackathons/${hackathon.id}/teams`} replace />;
+    return <Navigate to={`/hackathons/${hackathon.id}/teams#register`} replace />;
   }
 
   return (

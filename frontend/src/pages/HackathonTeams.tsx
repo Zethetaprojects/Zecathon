@@ -174,6 +174,12 @@ export default function HackathonTeams() {
       })
       .catch(() => [] as HackathonRound[]);
 
+  // The "choose your track" email link lands here (#register) for people not registered yet.
+  useEffect(() => {
+    if (loading || window.location.hash !== '#register') return;
+    window.setTimeout(() => document.getElementById('register')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 100);
+  }, [loading]);
+
   useEffect(() => {
     fetchHackathon();
     fetchTeams();
@@ -933,7 +939,7 @@ export default function HackathonTeams() {
                 </div>
               </section>
             ) : (
-              <section className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+              <section id="register" className="scroll-mt-28 grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
                 {canCreateTeam && (
                   <div className="glass-panel p-6 border-t-4 border-neon-pink/60">
                     <h2 className="font-pixel text-xs text-white mb-2">CREATE A TEAM</h2>
