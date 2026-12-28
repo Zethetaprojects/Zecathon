@@ -20,6 +20,7 @@ import BackButton from '../components/BackButton';
 import LoadingScreen from '../components/LoadingScreen';
 import CopyButton from '../components/CopyButton';
 import TrackAnalytics from '../components/TrackAnalytics';
+import ParticipantImport from '../components/ParticipantImport';
 import Countdown from '../components/Countdown';
 import SubmissionGuidelines from '../components/SubmissionGuidelines';
 import RoundTabs from '../components/RoundTabs';
@@ -844,6 +845,7 @@ export default function HackathonTeams() {
         </div>
 
         {isManager && tracks.length > 0 && <TrackAnalytics hackathonId={hackathonId} />}
+        {isManager && <ParticipantImport hackathonId={hackathonId} onImported={() => fetchTeams()} />}
 
         {rounds.length > 1 && (
           <div className="glass-panel p-4 sm:p-5 mb-6 border border-neon-purple/25">

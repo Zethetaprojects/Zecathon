@@ -885,3 +885,48 @@ class PartnerResult(Base):
     delivered_at = Column(DateTime, nullable=True)
     attempts = Column(Integer, nullable=False, default=0)
     created_at = Column(DateTime, default=dt.datetime.utcnow, nullable=False)
+
+
+class ParticipantImport(Base):
+    """An organiser's bulk upload of people registered on Unstop or Devfolio
+    (app/services/participant_import.py): accounts, teams and a welcome email."""
+
+    __tablename__ = "participant_imports"
+
+    id = Column(Integer, primary_key=True, index=True)
+    hackathon_id = Column(Integer, ForeignKey("hackathons.id"), nullable=False, index=True)
+    source = Column(String, nullable=False)  # unstop | devfolio
+    filename = Column(String, nullable=True)
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_at = Column(DateTime, default=dt.datetime.utcnow)
+    send_email = Column(Boolean, nullable=False, default=True)
+    subject = Column(String, nullable=True)
+    body = Column(Text, nullable=True)
+    rows = relationship("ParticipantImportRow", back_populates="import_", cascade="all, delete-orphan",
+                        order_by="ParticipantImportRow.row_no")
+
+
+class ParticipantImportRow(Base):
+    """One person from an upload: what happened to them and to their welcome email.
+    Passwords are never stored: a new account gets its temporary password when the email goes out."""
+
+    __tablename__ = "participant_import_rows"
+
+    id = Column(Integer, primary_key=True, index=True)
+    import_id = Column(Integer, ForeignKey("participant_imports.id"), nullable=False, index=True)
+    row_no = Column(Integer, nullable=False)
+    email = Column(String, nullable=True)
+    name = Column(String, nullable=True)
+    team_name = Column(String, nullable=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    team_id = Column(Integer, ForeignKey("teams.id"), nullable=True)
+    # created (new account) | added (existing account joined a team) | already (was registered) | error
+    outcome = Column(String, nullable=False)
+    message = Column(String, nullable=True)
+    # none (no email) | pending | sending | sent | failed
+    email_status = Column(String, nullable=False, default="none", index=True)
+    email_error = Column(String, nullable=True)
+    claimed_at = Column(DateTime, nullable=True)
+    sent_at = Column(DateTime, nullable=True)
+    import_ = relationship("ParticipantImport", back_populates="rows")
+

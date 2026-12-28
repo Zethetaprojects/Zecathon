@@ -36,6 +36,16 @@ class Settings(BaseSettings):
     # Canonical public address used in sitemaps (search engines index this host).
     site_url: str = "https://www.zeckathon.com"
     # ZeTheta WorkLens (official per-team score and PDF report). Empty URL or key = off.
+    # Outgoing email (Google Workspace SMTP with an app password). Empty host = email off.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    mail_from: str = ""
+    mail_from_name: str = "Zeckathon"
+    mail_reply_to: str = ""
+    # Seconds between emails in a bulk send (Gmail limits how fast and how many per day).
+    mail_send_interval: float = 1.2
     worklens_url: str = ""  # e.g. https://worklens.zetheta.online
     worklens_api_key: str = ""
     worklens_auto: bool = False  # run WorkLens on every new submission

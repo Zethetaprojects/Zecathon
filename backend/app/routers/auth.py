@@ -6,6 +6,7 @@ from typing import List
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.auth import (
@@ -67,14 +68,18 @@ def login(
     _: bool = Depends(LOGIN_PER_IP),
 ):
     LOGIN_PER_ACCOUNT.hit(db, f"{_client_ip(request)}|{form_data.username.strip().lower()}")
-    user = db.query(User).filter(User.username == form_data.username).first()
+    login_id = form_data.username.strip()
+    user = db.query(User).filter(User.username == login_id).first()
+    if user is None and "@" in login_id:
+        # Accounts made from an Unstop / Devfolio upload are given their email to log in with.
+        user = db.query(User).filter(func.lower(User.email) == login_id.lower()).first()
     if user and not user.has_password:
         raise HTTPException(
             status_code=400,
             detail="This account signs in with ZeTheta. Use \"Continue with ZeTheta\".",
         )
     if not user or not verify_password(form_data.password, user.hashed_password):
-        raise HTTPException(status_code=400, detail="Incorrect username or password")
+        raise HTTPException(status_code=400, detail="Incorrect username, email or password")
     if not user.is_active:
         raise HTTPException(status_code=403, detail="This account has been deactivated")
     token = create_access_token(data={"sub": user.username})

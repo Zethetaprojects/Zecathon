@@ -51,9 +51,9 @@ export default function Login() {
         )}
 
         <div className="au-f">
-          <p className="au-s">Judges and organisers: log in with your Zeckathon username and password.</p>
+          <p className="au-s">Log in with your Zeckathon username or email and password.</p>
           <label className="pg-label" htmlFor="login-username">
-            Username
+            Username or email
           </label>
           <div className="pg-field">
             <svg className="pg-ic" viewBox="0 0 24 24" aria-hidden="true">
