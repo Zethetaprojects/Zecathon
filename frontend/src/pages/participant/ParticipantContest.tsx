@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { authApi } from '../../api/auth';
 import { gamesApi } from '../../api/games';
 import { MyContest, participantsApi } from '../../api/participants';
@@ -604,6 +604,12 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
       {deadline && <p className="jx-fine">Submissions {isPast(deadline) ? 'closed' : 'close'} {dayShort(deadline)}, {time(deadline)}</p>}
     </section>
   );
+
+  // The "choose your track" email link (#tracks) for someone not registered yet: picking a
+  // track is part of registering, so take them to the registration form.
+  if (!myTeam && window.location.hash === '#tracks' && hackathon.tracks?.length) {
+    return <Navigate to={`/hackathons/${hackathon.id}/teams`} replace />;
+  }
 
   return (
     <PortalMain className="pp" kicker="" title="">
