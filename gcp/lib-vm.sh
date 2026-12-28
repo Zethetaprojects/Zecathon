@@ -142,9 +142,23 @@ backup_database() {
 
 build_frontend() {
   log_info "Building frontend..."
-  (cd "${APP_DIR}/frontend" && npm ci --no-audit --no-fund && npm run build)
+  # Build in a separate folder, then copy into dist/ WITHOUT deleting the previous
+  # build's files. Pages already open in a browser still load their old code chunks;
+  # deleting them made those pages crash ("Failed to fetch dynamically imported
+  # module") after every deploy, and dist/ was empty while the build ran.
+  local src="${APP_DIR}/frontend" build="${APP_DIR}/.frontend-build"
+  mkdir -p "${build}" "${src}/dist/assets"
+  find "${build}" -mindepth 1 -maxdepth 1 ! -name node_modules -exec rm -rf {} +
+  tar -C "${src}" --exclude=./node_modules --exclude=./dist --exclude=./dist-ssr -cf - . | tar -C "${build}" -xf -
+  (cd "${build}" && npm ci --no-audit --no-fund && npm run build)
+  cp -a "${build}/dist/assets/." "${src}/dist/assets/"   # code first,
+  local f
+  for f in "${build}/dist"/*; do                          # then the pages that load it
+    [ "$(basename "${f}")" = assets ] || cp -a "${f}" "${src}/dist/"
+  done
+  find "${src}/dist/assets" -type f -mtime +14 -delete 2>/dev/null || true
   npm cache clean --force >/dev/null 2>&1 || true
-  log_ok "Frontend built to ${APP_DIR}/frontend/dist."
+  log_ok "Frontend built to ${src}/dist (older code chunks kept for 14 days)."
 }
 
 install_unit() {

@@ -113,6 +113,9 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
   const noTrack = Boolean(myTeam && tracks.length && !track);
   const pickState = myTeam ? trackStage({ hasTracks: tracks.length > 0, picked: Boolean(track), canChange: mine ? mine.can_change : null, deadline: mine?.track_deadline }) : null;
   const pickNow = noTrack && pickState?.tone === 'live';
+  // Only the team leader picks (or changes) the track; members see who does.
+  const canPick = Boolean(mine?.can_change && mine.is_leader !== false);
+  const leaderNote = `Only your team leader${mine?.leader_name ? `, ${mine.leader_name},` : ''} can pick the track.`;
   // Round 0 popup: opens by itself for a team that still has to pick (always from the
   // "choose your track" email link, otherwise once per browser session).
   const [pickOpen, setPickOpen] = useState(false);
@@ -247,7 +250,7 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
 
   // The one main action for where the team is now.
   const primary = !myTeam ? <Link className="db-btn y" to={`/hackathons/${hackathon.id}/teams`}>Join or create a team <PpIcon name="right" /></Link>
-    : noTrack ? (pickNow ? <a className="db-btn y" href="#tracks" onClick={openPicker}>Choose your track <PpIcon name="right" /></a>
+    : noTrack ? (pickNow ? <a className="db-btn y" href="#tracks" onClick={openPicker}>{canPick || !mine ? 'Choose your track' : 'Your leader picks the track'} <PpIcon name="right" /></a>
       : <Link className="db-btn y" to="/support">Ask the organisers <PpIcon name="right" /></Link>)
       : liveRound ? (
         liveRound.kind === 'game' ? <a className="db-btn y" href={`#round-${liveRound.number}`}>Play Round {liveRound.number} games <PpIcon name="right" /></a>
@@ -396,16 +399,17 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
   // Round 0: the track cards (overview card and the Round 0 stage share them).
   const trackPicker = (
     <>
-      <p className="pp-p">{track ? `Your team is in ${track.name}.${mine?.can_change ? ' You can still change it.' : ''}`
+      <p className="pp-p">{track ? `Your team is in ${track.name}.${canPick ? ' You can still change it.' : mine?.can_change ? ` ${leaderNote}` : ''}`
+        : mine?.can_change && !canPick ? `Your team hasn't picked a track yet. ${leaderNote} Share this page with them.`
         : mine?.can_change === false ? `${mine.locked_reason ?? 'Track picking is closed'}. Ask the organisers to put your team in a track.`
-          : "Your team competes in one track. It decides your track game, your problem statements and your AI interview, so pick it before Round 1. Anyone in the team can pick; you can switch until someone plays the track game or your team submits."}</p>
+          : "Your team competes in one track. It decides your track game, your problem statements and your AI interview, so pick it before Round 1. Your team leader picks; they can switch until someone plays the track game or your team submits."}</p>
       <div className="pp-tcs">
         {tracks.map((t, i) => (
           <article key={t.id} className={`pp-tc${t.id === track?.id ? ' mine' : ''}`} style={{ '--c': trackLook(i).c } as React.CSSProperties}>
             <span className="pp-ic"><PpIcon name={trackLook(i).icon} /></span>
             <div className="pp-tx"><b>{t.name}</b><small>{[t.label, `Track ${String(i + 1).padStart(2, '0')}`].filter(Boolean).join(' · ')}</small></div>
             {t.id === track?.id ? <span className="pp-dn">Yours</span>
-              : mine?.can_change ? <button type="button" className="jx-b" disabled={busy === 'track'} onClick={() => pickTrack(t.id, t.name)}>{track ? 'Switch' : 'Pick'}</button> : <span></span>}
+              : canPick ? <button type="button" className="jx-b" disabled={busy === 'track'} onClick={() => pickTrack(t.id, t.name)}>{track ? 'Switch' : 'Pick'}</button> : <span></span>}
           </article>
         ))}
       </div>
@@ -650,7 +654,7 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
             <div className="pp-tags">
               <span className={`pc-live s-${status.toLowerCase()}`}><i></i>{status}</span>
               {track && <span>{track.label ? `${track.label} track` : 'Track'} {String(trackIndex + 1).padStart(2, '0')}</span>}
-              {track && mine?.can_change && !changing && <a className="jx-a" href="#tracks" onClick={() => setChanging(true)} style={{ fontSize: 12.5, alignSelf: 'center' }}>Change track</a>}
+              {track && canPick && !changing && <a className="jx-a" href="#tracks" onClick={() => setChanging(true)} style={{ fontSize: 12.5, alignSelf: 'center' }}>Change track</a>}
             </div>
             <h1 className="pp-h1">{track?.name ?? hackathon.name}</h1>
             <p className="pc-by">{track ? host : hackathon.partner_name ? `by ${hackathon.partner_name}` : 'on Zeckathon'}</p>
@@ -706,13 +710,13 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
           <div className="pc-modal-box" onClick={(e) => e.stopPropagation()}>
             <button type="button" className="pc-modal-x" aria-label="Close" onClick={() => setPickOpen(false)}>×</button>
             <small className="pc-modal-k">Round 0{mine?.track_deadline ? ` · until ${dayShort(mine.track_deadline)}, ${time(mine.track_deadline)}` : ' · before Round 1'}</small>
-            <h2 id="pc-pick-title">Choose your team's track</h2>
-            <p className="pp-p">Team <b>{myTeam?.name}</b> competes in one track. It decides your track game, your problem statements and your AI interview. Anyone in the team can pick, and you can switch until someone plays the track game or your team submits.</p>
+            <h2 id="pc-pick-title">{canPick ? "Choose your team's track" : 'Your team needs a track'}</h2>
+            <p className="pp-p">Team <b>{myTeam?.name}</b> competes in one track. It decides your track game, your problem statements and your AI interview.{canPick ? ' You can switch until someone plays the track game or your team submits.' : <> <b>{leaderNote}</b> Share this link with them.</>}</p>
             <div className="pp-tcs pc-modal-tcs" role="radiogroup" aria-label="Tracks">
               {tracks.map((t, i) => (
                 <button type="button" role="radio" aria-checked={pickSel === t.id} key={t.id}
                   className={`pp-tc${pickSel === t.id ? ' mine' : ''}`} style={{ '--c': trackLook(i).c } as React.CSSProperties}
-                  onClick={() => setPickSel(t.id)}>
+                  disabled={!canPick} onClick={() => setPickSel(t.id)}>
                   <span className="pp-ic"><PpIcon name={trackLook(i).icon} /></span>
                   <span className="pp-tx"><b>{t.name}</b><small>{[t.label, `Track ${String(i + 1).padStart(2, '0')}`].filter(Boolean).join(' · ')}</small></span>
                   {pickSel === t.id && <span className="pp-dn"><PpIcon name="check" /></span>}
@@ -721,11 +725,11 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
             </div>
             {error && <p className="jx-msg bad" role="alert">{error}</p>}
             <div className="pc-modal-acts">
-              <button type="button" className="db-btn g sm" onClick={() => setPickOpen(false)}>Later</button>
-              <button type="button" className="db-btn y" disabled={pickSel == null || busy === 'track'}
+              <button type="button" className="db-btn g sm" onClick={() => setPickOpen(false)}>{canPick ? 'Later' : 'Got it'}</button>
+              {canPick && <button type="button" className="db-btn y" disabled={pickSel == null || busy === 'track'}
                 onClick={() => pickSel != null && pickTrack(pickSel, tracks.find((t) => t.id === pickSel)?.name ?? '', true)}>
                 {busy === 'track' ? 'Saving…' : pickSel != null ? `Confirm ${tracks.find((t) => t.id === pickSel)?.name}` : 'Pick a track'}
-              </button>
+              </button>}
             </div>
           </div>
         </div>,

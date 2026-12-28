@@ -1095,5 +1095,6 @@ button.db-btn:disabled,button.jx-b:disabled{opacity:.55;cursor:default}
 .pc-modal-x:hover{color:#fff}
 .pc-modal-tcs{margin:18px 0 6px;overflow:auto;min-height:0;flex:1 1 auto;padding:2px}
 .pc-modal-tcs .pp-tc{cursor:pointer;text-align:left;color:inherit;font:inherit;width:100%}
+.pc-modal-tcs .pp-tc:disabled{cursor:default;opacity:.85}
 .pc-modal-acts{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
 @media (max-width:640px){.pc-modal{align-items:flex-end;padding:0}.pc-modal-box{padding:22px 18px 18px;border-radius:20px 20px 0 0;max-height:92dvh}.pc-modal-box h2{font-size:19px;padding-right:36px}.pc-modal-box .pp-p{font-size:13.5px}.pc-modal-tcs{grid-template-columns:1fr;gap:8px}.pc-modal-tcs .pp-tc{padding:10px 12px}.pc-modal-acts .db-btn.y{flex:1}}

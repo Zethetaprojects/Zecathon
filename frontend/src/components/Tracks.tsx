@@ -145,6 +145,8 @@ export function TrackPicker({
         <p className={`text-sm mb-4 ${current ? 'text-neon-cyan' : 'text-neon-yellow'}`}>
           {current
             ? `Your team is in ${trackName(tracks, current)}.${mine.can_change ? ' You can still change it.' : ` ${mine.locked_reason ?? ''}`}`
+            : mine.can_change && mine.is_leader === false
+              ? `Your team hasn't picked a track yet. Only your team leader${mine.leader_name ? `, ${mine.leader_name},` : ''} can pick it.`
             : mine.can_change
               ? "Your team hasn't picked a track yet. Pick one to unlock your track game and your track's problem statements."
               : `${mine.locked_reason ?? 'Track picking is closed'}. Ask the organisers to put your team in a track.`}
@@ -160,7 +162,7 @@ export function TrackPicker({
             games={perTrack(t.id)}
             selected={current === t.id}
             action={
-              teamId && !manager && mine?.can_change && current !== t.id ? (
+              teamId && !manager && mine?.can_change && mine.is_leader !== false && current !== t.id ? (
                 <button
                   type="button"
                   disabled={busy}

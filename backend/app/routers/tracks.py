@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_active_user, optional_user, require_permission
 from app.database import get_db
-from app.models import Hackathon, HackathonRound, JudgeAssignment, ProblemStatement, Team, TeamMember, Track, User
+from app.models import Hackathon, HackathonRound, JudgeAssignment, ParticipantProfile, ProblemStatement, Team, TeamMember, Track, User
 from app.routers.common import can_manage_hackathon, can_see_hackathon
 from app.schemas import TeamTrackIn, TrackIn, TrackOut, TrackSettingsIn
 from app.services.tracks import lock_reason, user_team
@@ -146,6 +146,21 @@ def track_settings(hackathon_id: int, payload: TrackSettingsIn, db: Session = De
     return {"track_deadline": hackathon.track_deadline.isoformat() + "Z" if hackathon.track_deadline else None}
 
 
+def _leads(team: Team, user_id: int) -> bool:
+    """Only the team leader picks the track (any member, if the team has no leader)."""
+    leaders = [m for m in team.members if m.role == "leader"]
+    return not leaders or any(m.user_id == user_id for m in leaders)
+
+
+def _leader_name(db: Session, team: Team) -> Optional[str]:
+    lead = next((m for m in team.members if m.role == "leader"), None)
+    if not lead:
+        return None
+    prof = db.get(ParticipantProfile, lead.user_id)
+    u = db.get(User, lead.user_id)
+    return (prof.full_name if prof and prof.full_name else None) or (u.username if u else None)
+
+
 @router.get("/{hackathon_id}/my-track")
 def my_track(hackathon_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_active_user)):
     hackathon = _hackathon(db, hackathon_id)
@@ -154,6 +169,7 @@ def my_track(hackathon_id: int, db: Session = Depends(get_db), user: User = Depe
         return {"team_id": None, "track_id": None, "can_change": False, "locked_reason": "Join a team first"}
     reason = lock_reason(db, team)
     return {"team_id": team.id, "track_id": team.track_id, "can_change": reason is None, "locked_reason": reason,
+            "is_leader": _leads(team, user.id), "leader_name": _leader_name(db, team),
             "track_deadline": hackathon.track_deadline.isoformat() + "Z" if hackathon.track_deadline else None}
 
 
@@ -168,6 +184,8 @@ def set_team_track(team_id: int, payload: TeamTrackIn, db: Session = Depends(get
     member = any(m.user_id == user.id for m in team.members)
     if not (manager or member):
         raise HTTPException(status_code=403, detail="Only the team's members or the hackathon's organisers can pick its track")
+    if not manager and not _leads(team, user.id):
+        raise HTTPException(status_code=403, detail="Only your team leader can pick or change the track")
     if payload.track_id is not None:
         _track(db, hackathon.id, payload.track_id)
     elif not manager:

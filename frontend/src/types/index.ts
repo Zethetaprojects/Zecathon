@@ -123,6 +123,9 @@ export interface MyTrack {
   can_change: boolean;
   locked_reason?: string | null;
   track_deadline?: string | null;
+  /** Only the team leader picks the track. */
+  is_leader?: boolean;
+  leader_name?: string | null;
 }
 
 export interface ProblemStatement {

@@ -200,3 +200,18 @@ def test_registration_picks_the_track_and_organisers_see_track_stats(db, auth_cl
     assert by["HR-Thon"]["teams"] == 1 and by["HR-Thon"]["participants"] == 1 and by["HR-Thon"]["daily"][-1] == 1
     assert by["Invest-Thon"]["new_7d"] == 1
     assert stats["no_track"]["teams"] == 1 and stats["no_track"]["daily"] == [0] * 7
+
+
+def test_only_the_team_leader_picks_the_track(db, auth_client, participant_client, second_participant):
+    hid, _, _ = _setup(auth_client)
+    hr, invest = _tracks(auth_client, hid, "HR-Thon", "Invest-Thon")
+    team = participant_client.post("/api/teams", json={"hackathon_id": hid, "name": "Leads", "track_id": hr}).json()
+    assert second_participant.post("/api/teams/join-by-code", json={"code": team["join_code"]}).status_code in (200, 201)
+
+    member = second_participant.get(f"/api/hackathons/{hid}/my-track").json()
+    assert member["is_leader"] is False and member["leader_name"]
+    r = second_participant.put(f"/api/teams/{team['id']}/track", json={"track_id": invest})
+    assert r.status_code == 403 and "leader" in r.json()["detail"]
+    assert participant_client.get(f"/api/hackathons/{hid}/my-track").json()["is_leader"] is True
+    assert participant_client.put(f"/api/teams/{team['id']}/track", json={"track_id": invest}).json()["track_id"] == invest
+    assert auth_client.put(f"/api/teams/{team['id']}/track", json={"track_id": hr}).status_code == 200  # organisers still can
