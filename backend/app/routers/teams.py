@@ -1,3 +1,4 @@
+import datetime as dt
 import secrets
 import string
 from typing import List
@@ -106,17 +107,26 @@ def create_team(
         if current + 1 > hackathon.max_participants:
             raise HTTPException(status_code=400, detail=f"Hackathon participant limit reached (max {hackathon.max_participants})")
 
+    # Registration picks the track (analytics need every team in one); organisers may leave it empty.
+    track_id = payload.track_id
+    if track_id is not None and not any(t.id == track_id for t in hackathon.tracks):
+        raise HTTPException(status_code=400, detail="That track is not part of this hackathon")
+    if hackathon.tracks and track_id is None and not is_manager(current_user):
+        raise HTTPException(status_code=400, detail="Pick a track for your team")
+
     team = Team(
         hackathon_id=payload.hackathon_id,
         name=payload.name,
         join_code=_generate_join_code(db),
+        track_id=track_id,
+        track_set_at=dt.datetime.utcnow() if track_id else None,
     )
     db.add(team)
     db.flush()
     db.add(TeamMember(team_id=team.id, user_id=current_user.id, role="leader"))
     db.commit()
     db.refresh(team)
-    logger.info("Team created id=%s name=%s hackathon_id=%s by user id=%s", team.id, team.name, payload.hackathon_id, current_user.id)
+    logger.info("Team created id=%s name=%s hackathon_id=%s track_id=%s by user id=%s", team.id, team.name, payload.hackathon_id, track_id, current_user.id)
     return team_out(team, current_user)
 
 

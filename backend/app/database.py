@@ -97,6 +97,7 @@ MIGRATION_SPECS = {
     "teams": [
         ("join_code", "VARCHAR"),
         ("track_id", "INTEGER"),
+        ("track_set_at", "TIMESTAMP"),
     ],
     "submissions": [
         ("github_url", "VARCHAR"),

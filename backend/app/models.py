@@ -451,6 +451,8 @@ class Team(Base):
     name = Column(String, nullable=False)
     join_code = Column(String, nullable=True, unique=True)  # copyable team invite code
     track_id = Column(Integer, ForeignKey("tracks.id"), nullable=True)
+    # When the team last picked or changed its track (track analytics); at registration for new teams.
+    track_set_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=dt.datetime.utcnow)
 
     hackathon = relationship("Hackathon", back_populates="teams")

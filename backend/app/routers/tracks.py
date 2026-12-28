@@ -6,9 +6,12 @@ PUT    /api/hackathons/{id}/tracks/{track_id}      organiser: edit a track
 DELETE /api/hackathons/{id}/tracks/{track_id}      organiser: remove a track nobody uses
 PUT    /api/hackathons/{id}/track-settings         organiser: the deadline for picking
 GET    /api/hackathons/{id}/my-track               participant: their team's track and whether it can change
+GET    /api/hackathons/{id}/track-stats            organiser: track selection analytics
 PUT    /api/teams/{team_id}/track                  team member (until locked) or organiser: set the track
 """
+import datetime as dt
 import logging
+from collections import defaultdict
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -17,7 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_active_user, optional_user, require_permission
 from app.database import get_db
-from app.models import Hackathon, HackathonRound, JudgeAssignment, ProblemStatement, Team, Track, User
+from app.models import Hackathon, HackathonRound, JudgeAssignment, ProblemStatement, Team, TeamMember, Track, User
 from app.routers.common import can_manage_hackathon, can_see_hackathon
 from app.schemas import TeamTrackIn, TrackIn, TrackOut, TrackSettingsIn
 from app.services.tracks import lock_reason, user_team
@@ -177,6 +180,50 @@ def set_team_track(team_id: int, payload: TeamTrackIn, db: Session = Depends(get
             raise HTTPException(status_code=409, detail=f"{reason}, so your track can't change now. Ask the organisers if you need to.")
     old = team.track_id
     team.track_id = payload.track_id
+    team.track_set_at = dt.datetime.utcnow() if payload.track_id else None
     db.commit()
     log.info("Team %s track %s -> %s by user %s%s", team.id, old, team.track_id, user.id, " (organiser)" if manager else "")
     return {"team_id": team.id, "track_id": team.track_id}
+
+
+@router.get("/{hackathon_id}/track-stats")
+def track_stats(hackathon_id: int, days: int = 14, db: Session = Depends(get_db),
+                user: User = Depends(get_current_active_user)):
+    """How teams and participants split across the tracks, and picks per day (organisers only)."""
+    hackathon = _hackathon(db, hackathon_id)
+    if not can_manage_hackathon(user, hackathon):
+        raise HTTPException(status_code=403, detail="Only the hackathon's organisers can see track analytics")
+    days = max(1, min(days, 60))
+    teams = db.query(Team).filter(Team.hackathon_id == hackathon.id).all()
+    members = dict(db.query(TeamMember.team_id, func.count(TeamMember.id))
+                   .join(Team, Team.id == TeamMember.team_id).filter(Team.hackathon_id == hackathon.id)
+                   .group_by(TeamMember.team_id).all())
+    today = dt.datetime.utcnow().date()
+    axis = [(today - dt.timedelta(days=i)).isoformat() for i in range(days - 1, -1, -1)]
+    week_ago = dt.datetime.utcnow() - dt.timedelta(days=7)
+    rows: dict = defaultdict(lambda: {"teams": 0, "participants": 0, "solo": 0, "new_7d": 0, "daily": dict.fromkeys(axis, 0)})
+    for t in teams:
+        r = rows[t.track_id]
+        n = members.get(t.id, 0)
+        r["teams"] += 1
+        r["participants"] += n
+        r["solo"] += n <= 1
+        picked = t.track_set_at or (t.created_at if t.track_id else None)
+        if picked and picked >= week_ago:
+            r["new_7d"] += 1
+        if picked and picked.date().isoformat() in r["daily"]:
+            r["daily"][picked.date().isoformat()] += 1
+    total_teams = len(teams) or 1
+    def out(track_id, name, label):
+        r = rows.get(track_id) or rows[track_id]
+        return {"track_id": track_id, "name": name, "label": label, "teams": r["teams"], "participants": r["participants"],
+                "solo_teams": r["solo"], "new_7d": r["new_7d"], "share": round(100 * r["teams"] / total_teams, 1),
+                "daily": [r["daily"][d] for d in axis]}
+    tracks = sorted(hackathon.tracks, key=lambda t: (t.sort_order or 0, t.id))
+    return {
+        "days": axis,
+        "total_teams": len(teams),
+        "total_participants": sum(members.values()),
+        "tracks": [out(t.id, t.name, t.label) for t in tracks],
+        "no_track": out(None, "No track yet", None),
+    }

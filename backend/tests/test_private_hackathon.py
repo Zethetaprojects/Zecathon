@@ -60,7 +60,8 @@ def test_private_contest_is_invisible_to_everyone_but_admins_and_invited_users(a
     assert invited.get(f"/api/hackathons/public/{hid}").status_code == 200
     assert invited.get(f"/api/hackathons/public/{hid}/rounds").status_code == 200
     assert invited.get(f"/api/hackathons/{hid}/tracks").status_code == 200
-    assert invited.post("/api/teams", json={"hackathon_id": hid, "name": "Testers"}).status_code == 201
+    track_id = invited.get(f"/api/hackathons/{hid}/tracks").json()[0]["id"]
+    assert invited.post("/api/teams", json={"hackathon_id": hid, "name": "Testers", "track_id": track_id}).status_code == 201
 
     # Admins still manage it.
     assert hid in {h["id"] for h in admin_client.get("/api/hackathons").json()}

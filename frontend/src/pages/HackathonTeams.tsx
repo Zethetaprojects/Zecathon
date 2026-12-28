@@ -19,6 +19,7 @@ import WorklensChip from '../components/WorklensChip';
 import BackButton from '../components/BackButton';
 import LoadingScreen from '../components/LoadingScreen';
 import CopyButton from '../components/CopyButton';
+import TrackAnalytics from '../components/TrackAnalytics';
 import Countdown from '../components/Countdown';
 import SubmissionGuidelines from '../components/SubmissionGuidelines';
 import RoundTabs from '../components/RoundTabs';
@@ -102,6 +103,7 @@ export default function HackathonTeams() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [teamName, setTeamName] = useState('');
+  const [newTrack, setNewTrack] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [joinBusy, setJoinBusy] = useState(false);
@@ -282,11 +284,16 @@ export default function HackathonTeams() {
   const createTeam = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!teamName.trim()) return;
+    if (!isManager && tracks.length > 0 && !newTrack) {
+      setError('Pick your track to register.');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
-      await teamsApi.create(hackathonId, teamName.trim());
+      await teamsApi.create(hackathonId, teamName.trim(), newTrack);
       setTeamName('');
+      setNewTrack(null);
       await fetchTeams();
       flash(isManager ? 'Team created.' : 'Team created. Share the invite code with your teammates.');
     } catch (err: any) {
@@ -830,6 +837,8 @@ export default function HackathonTeams() {
           </div>
         </div>
 
+        {isManager && tracks.length > 0 && <TrackAnalytics hackathonId={hackathonId} />}
+
         {rounds.length > 1 && (
           <div className="glass-panel p-4 sm:p-5 mb-6 border border-neon-purple/25">
             <RoundTabs rounds={rounds} active={activeRound} onChange={chooseRound} showUnpublished={!isParticipantView} />
@@ -939,8 +948,22 @@ export default function HackathonTeams() {
                         required
                         className="w-full rounded px-4 py-3 neon-input"
                       />
-                      <button type="submit" disabled={busy || !teamName.trim()} className="w-full rounded neon-btn neon-btn-primary py-3 text-xs disabled:opacity-50">
-                        {busy ? 'Creating...' : 'Create team'}
+                      {tracks.length > 0 && (
+                        <fieldset className="space-y-2">
+                          <legend className="text-xs text-slate-300 mb-2">Your track <span className="text-slate-500">· decides your games, problem statements and interview</span></legend>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {tracks.map((t) => (
+                              <label key={t.id} className={`flex items-center gap-2 rounded border px-3 py-2 text-sm cursor-pointer ${newTrack === t.id ? 'border-neon-yellow bg-neon-yellow/10 text-white' : 'border-white/10 text-slate-300 hover:border-white/30'}`}>
+                                <input type="radio" name="team-track" className="accent-yellow-400" checked={newTrack === t.id} onChange={() => setNewTrack(t.id)} required />
+                                <span className="min-w-0"><b className="block truncate font-medium">{t.name}</b>{t.label && <small className="text-[11px] text-slate-500">{t.label}</small>}</span>
+                              </label>
+                            ))}
+                          </div>
+                          <p className="text-[11px] text-slate-500">Teammates who join with your code are in the same track. You can switch until someone plays the track game or your team submits.</p>
+                        </fieldset>
+                      )}
+                      <button type="submit" disabled={busy || !teamName.trim() || (tracks.length > 0 && !newTrack)} className="w-full rounded neon-btn neon-btn-primary py-3 text-xs disabled:opacity-50">
+                        {busy ? 'Registering...' : tracks.length > 0 ? 'Create team & register' : 'Create team'}
                       </button>
                     </form>
                   </div>
@@ -1205,6 +1228,12 @@ export default function HackathonTeams() {
                     required
                     className="w-full rounded px-4 py-3 neon-input"
                   />
+                  {tracks.length > 0 && (
+                    <select value={newTrack ?? ''} onChange={(e) => setNewTrack(e.target.value ? Number(e.target.value) : null)} className="w-full rounded px-4 py-3 neon-input">
+                      <option value="">No track yet</option>
+                      {tracks.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                    </select>
+                  )}
                   <button type="submit" disabled={busy || !teamName.trim()} className="w-full rounded neon-btn neon-btn-primary py-3 text-xs disabled:opacity-50">
                     {busy ? 'Creating...' : 'Create team'}
                   </button>

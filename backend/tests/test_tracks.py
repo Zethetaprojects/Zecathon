@@ -175,3 +175,28 @@ def test_admins_pin_a_hackathon_to_the_top(db, auth_client, admin_client, partic
     assert [i for i in ids(participant_client, "/api/hackathons/public")][0] == first
     admin_client.put(f"/api/hackathons/{first}/pin", json={"pinned": False})
     assert ids(admin_client) == [second, first]
+
+
+def test_registration_picks_the_track_and_organisers_see_track_stats(db, auth_client, participant_client, second_participant):
+    hid, _, _ = _setup(auth_client)
+    hr, invest = _tracks(auth_client, hid, "HR-Thon", "Invest-Thon")
+    other_hid, _, _ = _setup(auth_client)
+    (foreign,) = _tracks(auth_client, other_hid, "Elsewhere")
+
+    # Participants must pick one of this hackathon's tracks when they register (create their team).
+    assert participant_client.post("/api/teams", json={"hackathon_id": hid, "name": "No Track"}).status_code == 400
+    assert participant_client.post("/api/teams", json={"hackathon_id": hid, "name": "Wrong", "track_id": foreign}).status_code == 400
+    r = participant_client.post("/api/teams", json={"hackathon_id": hid, "name": "HR Team", "track_id": hr})
+    assert r.status_code == 201, r.text
+    assert r.json()["track_id"] == hr
+    # Organisers may still create a team without a track.
+    assert auth_client.post("/api/teams", json={"hackathon_id": hid, "name": "Staff"}).status_code == 201
+    second_participant.post("/api/teams", json={"hackathon_id": hid, "name": "Inv Team", "track_id": invest})
+
+    assert participant_client.get(f"/api/hackathons/{hid}/track-stats").status_code == 403
+    stats = auth_client.get(f"/api/hackathons/{hid}/track-stats?days=7").json()
+    assert stats["total_teams"] == 3 and stats["total_participants"] == 3 and len(stats["days"]) == 7
+    by = {t["name"]: t for t in stats["tracks"]}
+    assert by["HR-Thon"]["teams"] == 1 and by["HR-Thon"]["participants"] == 1 and by["HR-Thon"]["daily"][-1] == 1
+    assert by["Invest-Thon"]["new_7d"] == 1
+    assert stats["no_track"]["teams"] == 1 and stats["no_track"]["daily"] == [0] * 7

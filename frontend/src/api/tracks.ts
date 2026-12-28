@@ -17,7 +17,29 @@ export const JUDGE_AREAS = [
   'HealthTech', 'Software engineering', 'Data & AI', 'Product & design', 'Entrepreneurship',
 ];
 
+export interface TrackStatRow {
+  track_id: number | null;
+  name: string;
+  label: string | null;
+  teams: number;
+  participants: number;
+  solo_teams: number;
+  new_7d: number;
+  share: number;
+  /** Teams that picked this track each day (matches TrackStats.days). */
+  daily: number[];
+}
+export interface TrackStats {
+  days: string[];
+  total_teams: number;
+  total_participants: number;
+  tracks: TrackStatRow[];
+  no_track: TrackStatRow;
+}
+
 export const tracksApi = {
+  /** Organisers: how teams split across the tracks, and picks per day. */
+  stats: (hackathonId: number, days = 14) => api.get<TrackStats>(`/hackathons/${hackathonId}/track-stats?days=${days}`),
   list: (hackathonId: number) => api.get<Track[]>(`/hackathons/${hackathonId}/tracks`),
   add: (hackathonId: number, data: TrackInput) => api.post<Track>(`/hackathons/${hackathonId}/tracks`, data),
   update: (hackathonId: number, trackId: number, data: TrackInput) =>

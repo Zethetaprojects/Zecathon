@@ -3,8 +3,9 @@ import { Team, Submission, Evaluation } from '../types';
 
 export const teamsApi = {
   list: (hackathonId: number) => api.get<Team[]>(`/teams?hackathon_id=${hackathonId}`),
-  create: (hackathonId: number, name: string) =>
-    api.post<Team>('/teams', { hackathon_id: hackathonId, name }),
+  /** Registering for a hackathon: participants pick the team's track here when the hackathon has tracks. */
+  create: (hackathonId: number, name: string, trackId?: number | null) =>
+    api.post<Team>('/teams', { hackathon_id: hackathonId, name, track_id: trackId ?? null }),
   join: (teamId: number) => api.post<Team>(`/teams/${teamId}/join`),
   joinByCode: (code: string) => api.post<Team>('/teams/join-by-code', { code }),
   addMember: (teamId: number, username: string) =>

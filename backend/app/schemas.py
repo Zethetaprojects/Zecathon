@@ -368,6 +368,8 @@ class ProblemStatementOut(ProblemStatementCreate):
 class TeamCreate(BaseModel):
     hackathon_id: int
     name: str
+    # Required for participants when the hackathon has tracks: the track is picked at registration.
+    track_id: Optional[int] = None
 
 
 class TeamMemberAdd(BaseModel):
