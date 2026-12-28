@@ -1085,3 +1085,15 @@ button.db-btn:disabled,button.jx-b:disabled{opacity:.55;cursor:default}
 .pp-so label{display:inline-flex}
 .pp-so label.on{color:#ffd21f}
 @media (max-width:700px){.ph-mrow{grid-template-columns:minmax(0,1fr)}.ph-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Round 0 popup: choose your track */
+.pc-modal{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(3,4,8,.78);backdrop-filter:blur(4px)}
+.pc-modal-box{position:relative;display:flex;flex-direction:column;width:min(760px,100%);max-height:calc(100dvh - 32px);overflow:hidden;padding:28px;border-radius:20px;background:linear-gradient(160deg,#141623,#0b0c14);border:1px solid rgba(52,227,181,.35);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.pc-modal-box h2{margin:4px 0 8px;font-size:22px;color:#fff}
+.pc-modal-k{color:#34e3b5;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.pc-modal-x{position:absolute;top:12px;right:14px;width:34px;height:34px;border-radius:10px;font-size:22px;line-height:1;color:#94a3b8;background:transparent;border:1px solid rgba(255,255,255,.1);cursor:pointer}
+.pc-modal-x:hover{color:#fff}
+.pc-modal-tcs{margin:18px 0 6px;overflow:auto;min-height:0;flex:1 1 auto;padding:2px}
+.pc-modal-tcs .pp-tc{cursor:pointer;text-align:left;color:inherit;font:inherit;width:100%}
+.pc-modal-acts{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+@media (max-width:640px){.pc-modal{align-items:flex-end;padding:0}.pc-modal-box{padding:22px 18px 18px;border-radius:20px 20px 0 0;max-height:92dvh}.pc-modal-box h2{font-size:19px;padding-right:36px}.pc-modal-box .pp-p{font-size:13.5px}.pc-modal-tcs{grid-template-columns:1fr;gap:8px}.pc-modal-tcs .pp-tc{padding:10px 12px}.pc-modal-acts .db-btn.y{flex:1}}

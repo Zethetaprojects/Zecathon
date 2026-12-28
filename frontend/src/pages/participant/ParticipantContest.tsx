@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, Navigate } from 'react-router-dom';
 import { authApi } from '../../api/auth';
 import { gamesApi } from '../../api/games';
@@ -112,6 +113,30 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
   const noTrack = Boolean(myTeam && tracks.length && !track);
   const pickState = myTeam ? trackStage({ hasTracks: tracks.length > 0, picked: Boolean(track), canChange: mine ? mine.can_change : null, deadline: mine?.track_deadline }) : null;
   const pickNow = noTrack && pickState?.tone === 'live';
+  // Round 0 popup: opens by itself for a team that still has to pick (always from the
+  // "choose your track" email link, otherwise once per browser session).
+  const [pickOpen, setPickOpen] = useState(false);
+  const [pickSel, setPickSel] = useState<number | null>(null);
+  useEffect(() => {
+    if (!pickNow) { setPickOpen(false); return; }
+    const key = `zk-track-popup-${hackathon.id}`;
+    if (window.location.hash === '#tracks' || !sessionStorage.getItem(key)) {
+      sessionStorage.setItem(key, '1');
+      setPickOpen(true);
+    }
+  }, [pickNow, hackathon.id]);
+  useEffect(() => {
+    if (!pickOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPickOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pickOpen]);
+  const openPicker = (e?: React.MouseEvent) => {
+    if (!pickNow) return;
+    e?.preventDefault();
+    setPickSel(null);
+    setPickOpen(true);
+  };
   const steps = useMemo(() => contestSteps(hackathon, rounds, track?.judging_at, noTrack ? { deadline: mine?.track_deadline } : null),
     [hackathon, rounds, track?.judging_at, noTrack, mine?.track_deadline]);
   const up = nextStep(steps);
@@ -172,9 +197,9 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
       setBusy('');
     }
   };
-  const pickTrack = async (id: number, name: string) => {
+  const pickTrack = async (id: number, name: string, confirmed = false) => {
     if (!myTeam) return;
-    const ok = await confirm({
+    const ok = confirmed || await confirm({
       title: `Pick ${name}?`,
       message: "Your whole team plays this track's game and works on its problem statements. You can change it until someone in your team plays the track game or you submit, or until the picking deadline.",
       confirmLabel: 'Pick this track',
@@ -184,6 +209,7 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
     setError('');
     try {
       await tracksApi.setTeamTrack(myTeam.id, id);
+      setPickOpen(false);
       onChanged();
     } catch (err) {
       setError(formatError(err, 'Could not pick the track'));
@@ -221,7 +247,7 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
 
   // The one main action for where the team is now.
   const primary = !myTeam ? <Link className="db-btn y" to={`/hackathons/${hackathon.id}/teams`}>Join or create a team <PpIcon name="right" /></Link>
-    : noTrack ? (pickNow ? <a className="db-btn y" href="#tracks">Choose your track <PpIcon name="right" /></a>
+    : noTrack ? (pickNow ? <a className="db-btn y" href="#tracks" onClick={openPicker}>Choose your track <PpIcon name="right" /></a>
       : <Link className="db-btn y" to="/support">Ask the organisers <PpIcon name="right" /></Link>)
       : liveRound ? (
         liveRound.kind === 'game' ? <a className="db-btn y" href={`#round-${liveRound.number}`}>Play Round {liveRound.number} games <PpIcon name="right" /></a>
@@ -407,7 +433,7 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
                 <span className="pc-dot">{pickState.tone === 'done' ? <PpIcon name="check" /> : 0}</span>
                 <div><b>Round 0 · Choose your track</b><small>{track ? track.name : 'One track per team'}</small></div>
                 <span className={`pc-chip t-${pickState.tone}`}>{pickState.label}</span>
-                <button type="button" className="jx-a" onClick={(e) => { e.stopPropagation(); go('rounds', 0); }}>{pickNow ? 'Pick' : 'Open'}</button>
+                <button type="button" className="jx-a" onClick={(e) => { e.stopPropagation(); if (pickNow) openPicker(); else go('rounds', 0); }}>{pickNow ? 'Pick' : 'Open'}</button>
               </li>
             )}
             {states.map(({ r, s }) => {
@@ -628,7 +654,7 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
             </div>
             <h1 className="pp-h1">{track?.name ?? hackathon.name}</h1>
             <p className="pc-by">{track ? host : hackathon.partner_name ? `by ${hackathon.partner_name}` : 'on Zeckathon'}</p>
-            {noTrack && <p className="pc-by"><a className="jx-a" href="#tracks">{pickNow ? `No track yet · choose one of the ${tracks.length} tracks to begin` : 'No track yet · ask the organisers to place your team'}</a></p>}
+            {noTrack && <p className="pc-by"><a className="jx-a" href="#tracks" onClick={openPicker}>{pickNow ? `No track yet · choose one of the ${tracks.length} tracks to begin` : 'No track yet · ask the organisers to place your team'}</a></p>}
           </div>
         </div>
         <ul className="pc-facts">
@@ -675,6 +701,36 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
           </section>
         </aside>
       </div>
+      {pickOpen && pickNow && createPortal(
+        <div className="pc-modal pp" role="dialog" aria-modal="true" aria-labelledby="pc-pick-title" onClick={() => setPickOpen(false)}>
+          <div className="pc-modal-box" onClick={(e) => e.stopPropagation()}>
+            <button type="button" className="pc-modal-x" aria-label="Close" onClick={() => setPickOpen(false)}>×</button>
+            <small className="pc-modal-k">Round 0{mine?.track_deadline ? ` · until ${dayShort(mine.track_deadline)}, ${time(mine.track_deadline)}` : ' · before Round 1'}</small>
+            <h2 id="pc-pick-title">Choose your team's track</h2>
+            <p className="pp-p">Team <b>{myTeam?.name}</b> competes in one track. It decides your track game, your problem statements and your AI interview. Anyone in the team can pick, and you can switch until someone plays the track game or your team submits.</p>
+            <div className="pp-tcs pc-modal-tcs" role="radiogroup" aria-label="Tracks">
+              {tracks.map((t, i) => (
+                <button type="button" role="radio" aria-checked={pickSel === t.id} key={t.id}
+                  className={`pp-tc${pickSel === t.id ? ' mine' : ''}`} style={{ '--c': trackLook(i).c } as React.CSSProperties}
+                  onClick={() => setPickSel(t.id)}>
+                  <span className="pp-ic"><PpIcon name={trackLook(i).icon} /></span>
+                  <span className="pp-tx"><b>{t.name}</b><small>{[t.label, `Track ${String(i + 1).padStart(2, '0')}`].filter(Boolean).join(' · ')}</small></span>
+                  {pickSel === t.id && <span className="pp-dn"><PpIcon name="check" /></span>}
+                </button>
+              ))}
+            </div>
+            {error && <p className="jx-msg bad" role="alert">{error}</p>}
+            <div className="pc-modal-acts">
+              <button type="button" className="db-btn g sm" onClick={() => setPickOpen(false)}>Later</button>
+              <button type="button" className="db-btn y" disabled={pickSel == null || busy === 'track'}
+                onClick={() => pickSel != null && pickTrack(pickSel, tracks.find((t) => t.id === pickSel)?.name ?? '', true)}>
+                {busy === 'track' ? 'Saving…' : pickSel != null ? `Confirm ${tracks.find((t) => t.id === pickSel)?.name}` : 'Pick a track'}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
     </PortalMain>
   );
 }
