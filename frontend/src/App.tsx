@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate, useParams } from 'react-router-dom';
 import PageLayout from './components/PageLayout';
 import LoadingScreen from './components/LoadingScreen';
 import { AuthProvider, useAuth } from './hooks/useAuth';
@@ -107,6 +107,8 @@ function App() {
                 {/* Public: anyone can play as a guest; signed-in players can also save scores. */}
                 <Route path="/play/:slug" element={<PlayGame />} />
                 <Route element={<PrivateRoute />}>
+                  {/* Email link: log in, then land on the contest's track picker. */}
+                  <Route path="/hackathons/:id/choose-track" element={<ChooseTrack />} />
                   <Route path="/dashboard" element={<ForJudges judge={<JudgeDashboard />} participant={<ParticipantDashboard />} other={<Dashboard />} />} />
                   <Route path="/judge/setup" element={<JudgeSetup />} />
                   <Route path="/participant/setup" element={<ParticipantSetup />} />
@@ -157,3 +159,9 @@ function App() {
 }
 
 export default App;
+
+/** /hackathons/<id>/choose-track (behind login) opens the contest page on its track picker. */
+function ChooseTrack() {
+  const { id } = useParams();
+  return <Navigate to={`/hackathons/${id}#tracks`} replace />;
+}
