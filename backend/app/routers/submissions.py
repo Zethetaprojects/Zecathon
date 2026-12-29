@@ -277,7 +277,7 @@ def get_submission(
     # The team sees WorkLens's score and verdict once results are published; the PDF is for
     # staff and employers (on ZeTheta), never the team.
     wl = out.worklens
-    team_wl = (wl.model_copy(update={"report_url": None, "categories": None, "error": None, "zetheta_user_ids": None,
+    team_wl = (wl.model_copy(update={"report_url": None, "categories": None, "review_reasons": None, "error": None, "zetheta_user_ids": None,
                                      "zetheta_error": None, "requested_by": None, "mode": None})
                if wl and published and wl.status == "done" else None)
     out = out.model_copy(update={"worklens": team_wl})

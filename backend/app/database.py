@@ -90,6 +90,7 @@ MIGRATION_SPECS = {
         ("employer_sharing_synced_at", "TIMESTAMP"),
     ],
     "problem_statements": [
+        ("worklens_guide", "JSON"),
         ("rubric", "JSON"),
         ("track_id", "INTEGER"),
         ("round_number", "INTEGER"),
@@ -123,6 +124,9 @@ MIGRATION_SPECS = {
         ("areas", "JSON"),
         ("judging_at", "TIMESTAMP"),
         ("meet_url", "VARCHAR"),
+    ],
+    "worklens_reports": [
+        ("review_reasons", "JSON"),
     ],
     "interview_assessments": [
         ("problem_statement_id", "INTEGER"),

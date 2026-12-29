@@ -364,6 +364,32 @@ class ProblemStatementOut(ProblemStatementCreate):
     model_config = ConfigDict(from_attributes=True)
 
 
+class WorklensCategoryGuide(BaseModel):
+    """What the marker looks for in one rubric category (limits match WorkLens's API)."""
+    full_marks: str = Field(default="", max_length=1500)
+    low_marks: str = Field(default="", max_length=1500)
+    where: str = Field(default="", max_length=500)
+
+
+class WorklensGuidePart(BaseModel):
+    categories: Dict[str, WorklensCategoryGuide] = Field(default_factory=dict)
+    rules: List[str] = Field(default_factory=list, max_length=20)
+
+    @field_validator("rules")
+    @classmethod
+    def _rules(cls, v):
+        v = [r.strip() for r in v if r.strip()]
+        if any(len(r) > 1000 for r in v):
+            raise ValueError("Each limit must be at most 1000 characters")
+        return v
+
+
+class WorklensGuide(BaseModel):
+    """A part that is set makes WorkLens mark that submission type on our rubric."""
+    tech: Optional[WorklensGuidePart] = None
+    non_tech: Optional[WorklensGuidePart] = None
+
+
 # Team schemas
 class TeamCreate(BaseModel):
     hackathon_id: int
@@ -472,6 +498,7 @@ class WorklensOut(BaseModel):
     report_url: Optional[str] = None
     mode: Optional[str] = None
     categories: Optional[Dict[str, Any]] = None
+    review_reasons: Optional[List[str]] = None
     error: Optional[str] = None
     seconds: Optional[float] = None
     requested_by: Optional[str] = None

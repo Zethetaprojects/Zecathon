@@ -5,10 +5,11 @@ from sqlalchemy.orm import Session
 
 from app.auth import get_current_active_user, require_permission
 from app.database import get_db
-from app.models import ProblemStatement, User, UserRole
+from app.models import ProblemStatement, SubmissionType, User, UserRole
 from app.routers.common import can_access_hackathon, can_manage_hackathon, can_see_problem_statements, parse_rubric_form
-from app.schemas import ProblemStatementOut
+from app.schemas import ProblemStatementOut, WorklensGuide
 from app.services.file_storage import save_upload
+from app.services.scoring.constants import get_rubric
 from app.services.tracks import statement_placement, user_team, visible_statements
 
 router = APIRouter()
@@ -89,6 +90,40 @@ async def update_problem_statement(
     db.refresh(ps)
     logger.info("Problem statement id=%s updated by user id=%s", ps.id, current_user.id)
     return ps
+
+
+@router.get("/{problem_statement_id}/worklens-guide", response_model=WorklensGuide)
+def get_worklens_guide(
+    problem_statement_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("manage_problem_statements")),
+):
+    """Marking notes for WorkLens. Organisers only, so they are not part of the statement itself."""
+    ps = db.query(ProblemStatement).filter(ProblemStatement.id == problem_statement_id).first()
+    if not ps:
+        raise HTTPException(status_code=404, detail="Problem statement not found")
+    if not can_manage_hackathon(current_user, ps.hackathon):
+        raise HTTPException(status_code=403, detail="Only the hackathon organiser or an admin can see the marking notes")
+    return ps.worklens_guide or {}
+
+
+@router.put("/{problem_statement_id}/worklens-guide", response_model=WorklensGuide)
+def set_worklens_guide(
+    problem_statement_id: int,
+    payload: WorklensGuide,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("manage_problem_statements")),
+):
+    """Turn marking on our rubric on (a part that is set) or off, before any team has submitted."""
+    ps = _get_manageable_statement(problem_statement_id, current_user, db)
+    for kind, part in (("tech", payload.tech), ("non_tech", payload.non_tech)):
+        unknown = set(part.categories) - set(get_rubric(ps.hackathon, SubmissionType(kind), ps)) if part else set()
+        if unknown:
+            raise HTTPException(status_code=400, detail=f"Not in this statement's rubric: {', '.join(sorted(unknown))}")
+    ps.worklens_guide = payload.model_dump(exclude_none=True) or None
+    db.commit()
+    logger.info("WorkLens guide for problem statement id=%s set by user id=%s", ps.id, current_user.id)
+    return ps.worklens_guide or {}
 
 
 @router.delete("/{problem_statement_id}", status_code=status.HTTP_204_NO_CONTENT)

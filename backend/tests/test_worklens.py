@@ -145,3 +145,102 @@ def test_document_submission_goes_to_document_endpoint(setup, db):
     assert mode == "document" and url.endswith("/api/v2/zetheta/analyze/document")
     assert body["attachments"] == [settings.site_url + "/uploads/abc.pdf", settings.site_url + "/uploads/deck.pptx"]
     assert body["problem_statement_text"].startswith("CV screener")
+
+
+# ---- marking on the statement's own rubric ----------------------------------------------------
+
+RUBRIC = {"Working system": 600, "Proof that it works": 400}
+GUIDE = {"tech": {"categories": {"Working system": {"full_marks": "It ranks CVs", "low_marks": "A plan only", "where": "Main code"}},
+                  "rules": ["No tests limits Proof that it works to 100", "  "]}}
+
+
+@pytest.fixture
+def rubric_setup(setup, db):
+    from app.models import ProblemStatement
+    ps = db.get(ProblemStatement, setup["ps"])
+    ps.rubric, ps.worklens_guide = {"tech": RUBRIC}, GUIDE
+    db.commit()
+    return setup
+
+
+def _answer(categories, **extra):
+    return FakeResponse(200, {"success": True, "report_pdf": "https://s3.test/r.pdf", **extra, "analysis_summary": {
+        "percentage": 70.0, "verdict": "EXCELLENT", "category_scores": categories}})
+
+
+def test_rubric_is_sent_only_when_turned_on(setup, db):
+    from app.models import ProblemStatement
+    sub, ps = db.get(Submission, setup["sid"]), db.get(ProblemStatement, setup["ps"])
+    ps.rubric = {"tech": RUBRIC}
+    db.commit()
+    assert "rubric" not in worklens.build_request(db, sub)[2]  # a custom rubric alone changes nothing
+    ps.worklens_guide = {"non_tech": {"categories": {}, "rules": []}}
+    db.commit()
+    assert "rubric" not in worklens.build_request(db, sub)[2]  # on for the other type only
+    ps.worklens_guide = GUIDE
+    db.commit()
+    assert worklens.build_request(db, sub)[2]["rubric"] == {
+        "categories": [{"name": "Working system", "points": 600, "full_marks": "It ranks CVs", "low_marks": "A plan only",
+                        "where": "Main code"}, {"name": "Proof that it works", "points": 400}],
+        "rules": GUIDE["tech"]["rules"]}
+
+
+def test_rubric_scores_and_review_reasons_are_saved(rubric_setup, db, monkeypatch):
+    cats = {"Working system": {"score": 450, "max_score": 600}, "Proof that it works": {"score": 250, "max_score": 400}}
+    monkeypatch.setattr(worklens.httpx, "post", lambda url, **kw: _answer(cats, review_reasons=["Check the proof"])
+                        if "worklens" in url else FakeResponse(201, {}))
+    report = worklens.run(db, rubric_setup["sid"])
+    assert (report.status, report.score, report.categories, report.review_reasons) == ("done", 70.0, cats, ["Check the proof"])
+
+
+def test_a_worklens_that_ignores_the_rubric_is_an_error(rubric_setup, db, monkeypatch):
+    sent = []
+    old = {"gamification_design": {"score": 100, "max_score": 200}}
+    for cats in (old, None, {"Working system": {"score": 1, "max_score": 500}, "Proof that it works": {"score": 1, "max_score": 500}}):
+        monkeypatch.setattr(worklens.httpx, "post", lambda url, **kw: sent.append(url) or _answer(cats))
+        report = worklens.run(db, rubric_setup["sid"])
+        assert report.status == "error" and "rubric" in report.error and report.score is None
+    assert len(sent) == 3  # never copied to ZeTheta
+
+
+def test_document_with_the_brief_only_in_a_pdf(rubric_setup, db):
+    from app.models import ProblemStatement, SubmissionType
+    sub, ps = db.get(Submission, rubric_setup["sid"]), db.get(ProblemStatement, rubric_setup["ps"])
+    sub.type, sub.submission_url = SubmissionType.non_tech, "/uploads/a.pdf"
+    ps.rubric, ps.worklens_guide = {"non_tech": RUBRIC}, {"non_tech": {"categories": {}, "rules": []}}
+    db.commit()
+    mode, _, body = worklens.build_request(db, sub)
+    assert mode == "document" and body["problem_statement_text"].startswith("CV screener") and body["rubric"]
+    ps.description, ps.file_path = None, "/uploads/brief.pdf"
+    db.commit()
+    body = worklens.build_request(db, sub)[2]
+    assert "problem_statement_text" not in body and body["tasks"][0]["url"].endswith("/uploads/brief.pdf")
+
+
+def test_guide_endpoint_is_for_organisers_and_locks(setup, auth_client, participant_client, db):
+    h = auth_client.post("/api/hackathons", json={"name": "Guide Hack", "description": "x"}).json()["id"]
+    ps = auth_client.post(f"/api/hackathons/{h}/problem-statements",
+                          data={"title": "S", "description": "d", "rubric": '{"tech": {"Working system": 1000}}'}).json()["id"]
+    url = f"/api/problem-statements/{ps}/worklens-guide"
+    guide = {"tech": {"categories": {"Working system": {"full_marks": "secret note"}}, "rules": ["a limit", " "]}}
+    assert participant_client.put(url, json=guide).status_code == 403
+    assert auth_client.put(url, json=guide).json()["tech"]["rules"] == ["a limit"]
+    assert participant_client.get(url).status_code == 403
+    assert auth_client.get(url).json()["tech"]["categories"]["Working system"]["full_marks"] == "secret note"
+    for path in (f"/api/problem-statements/{ps}", f"/api/hackathons/{h}"):
+        for client in (auth_client, participant_client):
+            assert "secret note" not in client.get(path).text
+    bad = auth_client.put(url, json={"tech": {"categories": {"Nope": {}}}})
+    assert bad.status_code == 400 and "Nope" in bad.text
+    assert auth_client.put(url, json={}).json() == {"tech": None, "non_tech": None}
+    # the first statement already has a submission
+    assert auth_client.put(f"/api/problem-statements/{setup['ps']}/worklens-guide", json={}).status_code == 409
+
+
+def test_team_never_sees_review_reasons(setup, participant_client, db, monkeypatch):
+    from app.routers import submissions
+    db.add(WorklensReport(submission_id=setup["sid"], status="done", score=70.0, review_reasons=["possible steering text"]))
+    db.commit()
+    monkeypatch.setattr(submissions, "results_published", lambda rnd: True)
+    r = participant_client.get(f"/api/submissions/{setup['sid']}")
+    assert r.json()["worklens"]["score"] == 70.0 and "steering" not in r.text

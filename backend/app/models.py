@@ -434,6 +434,10 @@ class ProblemStatement(Base):
     # Optional scoring rubric for this statement only ({"tech": {...}, "non_tech": {...}});
     # falls back to the hackathon rubric, then the platform default.
     rubric = Column(JSON, nullable=True)
+    # Set = ZeTheta WorkLens marks submissions on this statement's rubric instead of its own
+    # categories: {"tech": {"categories": {name: {"full_marks", "low_marks", "where"}}, "rules": []}, "non_tech": {...}}.
+    # Organisers only; never part of the participant API.
+    worklens_guide = Column(JSON, nullable=True)
     # Tracks: only teams in this track see it (None = every team); tied to one round (None = any
     # round), in which case participants see it only once that round opens.
     track_id = Column(Integer, ForeignKey("tracks.id"), nullable=True)
@@ -538,6 +542,7 @@ class WorklensReport(Base):
     report_url = Column(String, nullable=True)  # the PDF (staff and employers only)
     mode = Column(String, nullable=True)  # tech-repo or document
     categories = Column(JSON, nullable=True)
+    review_reasons = Column(JSON, nullable=True)  # what WorkLens asks a person to check
     error = Column(Text, nullable=True)
     seconds = Column(Float, nullable=True)
     requested_by = Column(String, nullable=True)  # username, or "auto"

@@ -27,6 +27,8 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import Hackathon, ProblemStatement, Submission, SubmissionType, Team, TeamMember, Track, User, WorklensReport
 
+from app.services.scoring.constants import get_rubric
+
 log = logging.getLogger(__name__)
 
 STALE = dt.timedelta(minutes=20)  # a "running" report older than this was cut off (restart)
@@ -82,9 +84,34 @@ def statement_pdf_url(ps: ProblemStatement, hackathon: Hackathon) -> str:
         pdf.ln(3)
         pdf.set_font("Helvetica", size=11)
         pdf.multi_cell(0, 6, _latin1(ps.description or ""))
-        pdf.output(path + ".tmp")
-        os.replace(path + ".tmp", path)
+        # Its own temporary name: two submissions to one statement can be scored at the same time.
+        tmp = f"{path}.{os.getpid()}-{threading.get_ident()}.tmp"
+        pdf.output(tmp)
+        os.replace(tmp, path)
     return _absolute(f"/uploads/{name}")
+
+
+def rubric_for(ps: ProblemStatement, hackathon: Hackathon, sub_type: SubmissionType) -> Optional[dict]:
+    """The rubric WorkLens should mark on, or None to let it use its own categories."""
+    part = (ps.worklens_guide or {}).get("tech" if sub_type == SubmissionType.tech else "non_tech")
+    if part is None:
+        return None
+    notes = part.get("categories") or {}
+    return {
+        "categories": [{"name": name, "points": points, **(notes.get(name) or {})}
+                       for name, points in get_rubric(hackathon, sub_type, ps).items()],
+        "rules": part.get("rules") or [],
+    }
+
+
+def _check_rubric_used(rubric: dict, summary: dict) -> None:
+    """An older WorkLens ignores the rubric and answers with its own categories. Never store that."""
+    got = {k: v.get("max_score") for k, v in (summary.get("category_scores") or {}).items() if isinstance(v, dict)}
+    # WorkLens tidies spaces in names
+    want = {" ".join(c["name"].split()): c["points"] for c in rubric["categories"]}
+    if got != want:
+        raise RuntimeError("WorkLens did not mark on this statement's rubric, so its score was not saved. "
+                           "The WorkLens server needs the rubric update.")
 
 
 def build_request(db: Session, sub: Submission) -> tuple[str, str, dict] | tuple[None, str, None]:
@@ -104,6 +131,9 @@ def build_request(db: Session, sub: Submission) -> tuple[str, str, dict] | tuple
         "cv": "",
         "storage_mode": "s3",
     }
+    rubric = rubric_for(ps, hackathon, sub.type)
+    if rubric:
+        base["rubric"] = rubric
     root = settings.worklens_url.rstrip("/")
     files = [u for u in (sub.submission_url, sub.ppt_url) if u and u.startswith("/uploads/") and u.lower().endswith(DOC_SUFFIXES)]
     repo = sub.submission_url if "github.com/" in (sub.submission_url or "") else sub.github_url
@@ -116,10 +146,14 @@ def build_request(db: Session, sub: Submission) -> tuple[str, str, dict] | tuple
             **base, "repo_url": repo, "repo_name": name, "repo_base_name": name.split("/")[-1], "tasks": tasks,
         }
     if files:
-        return "document", f"{root}/api/v2/zetheta/analyze/document", {
-            **base, "attachments": [_absolute(u) for u in files],
-            "problem_statement_text": f"{ps.title}\n\n{ps.description or ''}",
-        }
+        body = {**base, "attachments": [_absolute(u) for u in files]}
+        if rubric and not (ps.description or "").strip() and ps.file_path:
+            # The brief is only in the attached PDF: send that, not just the title.
+            body["tasks"] = [{"type": "file", "name": "problem-statement.pdf",
+                              "url": statement_pdf_url(ps, hackathon), "ext": "application/pdf"}]
+        else:
+            body["problem_statement_text"] = f"{ps.title}\n\n{ps.description or ''}"
+        return "document", f"{root}/api/v2/zetheta/analyze/document", body
     return None, "Nothing WorkLens can read was submitted (no GitHub repository or document).", None
 
 
@@ -160,11 +194,14 @@ def run(db: Session, submission_id: int) -> WorklensReport:
             detail = data.get("detail") or r.text[:300]
             raise RuntimeError(f"WorkLens answered {r.status_code}: {str(detail)[:300]}")
         summary = data.get("analysis_summary") or {}
+        if body.get("rubric"):
+            _check_rubric_used(body["rubric"], summary)
         report.score = float(summary.get("percentage") or 0)
         report.verdict = str(summary.get("verdict") or "") or None
         report.report_url = data.get("report_pdf") or data.get("report_uri")
         report.categories = {k: {"score": v.get("score"), "max_score": v.get("max_score")}
                              for k, v in (summary.get("category_scores") or {}).items() if isinstance(v, dict)}
+        report.review_reasons = [str(r)[:500] for r in data.get("review_reasons") or []][:10] or None
         report.status = "done"
         report.zetheta_user_ids, report.zetheta_error = [], None
     except Exception as exc:  # noqa: BLE001 - recorded on the report
