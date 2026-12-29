@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { hackathonsApi } from '../api/hackathons';
 import { teamsApi, submissionsApi } from '../api/teams';
+import { trackContestRegistration } from '../utils/metaPixel';
 import { roundsApi } from '../api/rounds';
 import { tracksApi } from '../api/tracks';
 import { Hackathon, HackathonRound, Team, TeamMember, ProblemStatement, Submission, Evaluation, isFallbackScore } from '../types';
@@ -299,6 +300,7 @@ export default function HackathonTeams() {
     setError('');
     try {
       await teamsApi.create(hackathonId, teamName.trim(), newTrack);
+      if (!isManager) trackContestRegistration(hackathonId, hackathon?.name, 'create');
       setTeamName('');
       setNewTrack(null);
       await fetchTeams();
@@ -316,7 +318,8 @@ export default function HackathonTeams() {
     setJoinBusy(true);
     setError('');
     try {
-      await teamsApi.joinByCode(joinCodeInput.trim());
+      const { data: joined } = await teamsApi.joinByCode(joinCodeInput.trim());
+      trackContestRegistration(joined.hackathon_id ?? hackathonId, hackathon?.name, 'join');
       setJoinCodeInput('');
       await fetchTeams();
       flash('You joined the team.');

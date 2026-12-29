@@ -5,6 +5,7 @@ import { useAuth } from '../hooks/useAuth';
 import { formatError } from '../utils/formatError';
 import PageLayout from '../components/PageLayout';
 import LoadingScreen from '../components/LoadingScreen';
+import { trackSignup } from '../utils/metaPixel';
 
 /** Only same-site paths, never `//host` or a full URL. */
 function safeNext(value: string | null): string {
@@ -40,6 +41,7 @@ export default function ZethetaDone() {
         localStorage.setItem('token', data.access_token);
         const me = await authApi.me();
         await login(data.access_token, me.data);
+        trackSignup(me.data.id, me.data.created_at);
         navigate(next, { replace: true });
       } catch (err) {
         localStorage.removeItem('token');

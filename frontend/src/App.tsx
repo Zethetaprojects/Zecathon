@@ -25,6 +25,7 @@ import ZethetaDone from './pages/ZethetaDone';
 import TermsGate from './components/TermsGate';
 import NotFound from './pages/NotFound';
 import RouteHead from './seo/RouteHead';
+import PixelPageViews from './components/PixelPageViews';
 
 // Signed-in screens load on demand, so the home page and other public pages
 // download only the code they need.
@@ -88,6 +89,7 @@ function App() {
             <ConfirmProvider>
               <TabAttention />
               <RouteHead />
+              <PixelPageViews />
               <TermsGate />
               <Suspense fallback={pageFallback}>
               <Routes>
