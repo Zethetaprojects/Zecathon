@@ -67,6 +67,7 @@ MIGRATION_SPECS = {
         ("track_deadline", "TIMESTAMP"),
         ("judging_at", "TIMESTAMP"),
         ("judging_meet_url", "VARCHAR"),
+        ("judge_brief", "JSON"),
         ("pinned_at", "TIMESTAMP"),
         ("prize_pool", "VARCHAR"),
         ("prizes", "JSON"),
@@ -124,6 +125,10 @@ MIGRATION_SPECS = {
         ("areas", "JSON"),
         ("judging_at", "TIMESTAMP"),
         ("meet_url", "VARCHAR"),
+        ("judge_rubric", "JSON"),
+    ],
+    "judge_scores": [
+        ("marks", "JSON"),
     ],
     "worklens_reports": [
         ("review_reasons", "JSON"),
