@@ -126,6 +126,73 @@
 .jd-note{margin:10px 0 0;font-size:13.5px;color:var(--jd-dim)}
 .jd-pv{margin:0 0 18px;padding:12px 16px;border-radius:12px;background:rgba(255,210,31,.08);border:1px solid rgba(255,210,31,.3);color:#ffe9a0;font-size:14.5px}
 
+/* team page, laid out like an employer's candidate page */
+.jt-prof{display:grid;grid-template-columns:auto minmax(0,1fr) 300px;gap:26px;align-items:start;margin-bottom:22px}
+.jt-av{width:76px;height:76px;border-radius:50%;background:#0c3b4a;color:var(--jd-cy);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:24px;letter-spacing:.02em;flex:none;border:1.5px solid rgba(107,227,236,.4)}
+.jt-av.s{width:42px;height:42px;font-size:14px}
+.jt-kick{margin:0;color:var(--jd-cy);font-size:13.5px;font-weight:600}
+.jt-who h1{margin:6px 0 0;font-size:clamp(26px,3.4vw,34px);font-weight:800;letter-spacing:-.015em;line-height:1.15}
+.jt-meta{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px 22px;color:var(--jd-mute);font-size:14.5px}
+.jt-meta li{display:flex;align-items:center;gap:8px}
+.jt-meta i{width:6px;height:6px;border-radius:50%;background:var(--jd-cy);flex:none}
+.jt-links{display:flex;flex-wrap:wrap;gap:20px;margin-top:16px;font-size:15px}
+.jt-side{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.jt-label{margin:0;font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--jd-dim)}
+.jt-big{margin:6px 0 0;font-size:40px;line-height:1;font-weight:800;color:var(--jd-cy);letter-spacing:-.02em}
+.jt-pill{display:inline-block;margin:8px 0 0;padding:7px 12px;border-radius:10px;border:1px solid var(--jd-line);font-size:14px;color:var(--jd-mute);white-space:nowrap}
+.jt-pill.ok{border-color:rgba(95,211,165,.45);color:#9ff0cf;background:rgba(95,211,165,.08);font-weight:700}
+.jt-go{display:block;margin-top:10px;font-size:13.5px}
+.jt-sec{margin-bottom:22px;padding:22px 28px}
+.jt-members{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.jt-members li{display:flex;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--jd-line);border-radius:14px}
+.jt-members b{display:flex;align-items:center;gap:8px;font-size:15.5px;font-weight:600}
+.jt-members em{font-style:normal;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:rgba(107,227,236,.12);color:var(--jd-cy)}
+.jt-members small{display:block;margin-top:3px;color:var(--jd-mute);font-size:13px}
+.jt-chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.jt-chips span{display:inline-flex;align-items:center;gap:10px;padding:8px 8px 8px 14px;border-radius:12px;border:1px solid var(--jd-line);font-size:14px;color:var(--jd-mute);max-width:100%}
+.jt-chips span.on{border-color:var(--jd-cy);color:var(--jd-ink);background:rgba(107,227,236,.07)}
+.jt-chips b{padding:3px 9px;border-radius:8px;background:#0c1030;color:#fff;font-size:12.5px}
+.jt-chips span.on b{background:var(--jd-cy);color:#0c1030}
+.jt-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;margin:4px 4px 18px;color:var(--jd-mute);font-size:14.5px}
+.jt-line b{color:var(--jd-ink);font-size:16px}
+.jt-work{margin-bottom:22px;padding:22px 24px}
+.jt-work-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.jt-work-h h2{font-size:21px}
+.jt-panes{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.jt-pane{display:flex;flex-direction:column;min-width:0;height:76vh;min-height:520px;border:1px solid var(--jd-line);border-radius:16px;overflow:hidden;background:rgba(0,0,0,.18)}
+.jt-tabs{display:flex;gap:6px;padding:8px;border-bottom:1px solid var(--jd-line);overflow-x:auto;flex:none}
+.jt-tabs button{padding:8px 13px;border-radius:10px;border:0;background:none;color:var(--jd-mute);font:inherit;font-size:13.5px;cursor:pointer;white-space:nowrap}
+.jt-tabs button.on{background:rgba(107,227,236,.12);color:var(--jd-cy);font-weight:600}
+.jt-pane-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;border-bottom:1px solid var(--jd-line);flex:none;font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--jd-dim)}
+.jt-acts{display:flex;gap:16px;letter-spacing:0;text-transform:none;font-size:13.5px;font-weight:600}
+.jt-acts a{color:var(--jd-cy);text-decoration:none}
+.jt-pane-body{flex:1;overflow:auto;min-height:0;display:flex;flex-direction:column}
+.jt-pad{padding:18px 20px;margin:0}
+.jt-doc{flex:1;width:100%;min-height:0;border:0;background:#fff}
+.jt-file{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 16px 0;padding:12px 14px;border:1px solid var(--jd-line);border-radius:12px;font-size:14px;word-break:break-all}
+.jt-repo .jt-label{margin:18px 16px 0}
+.jt-readme{margin:8px 16px 16px;padding:14px;border-radius:12px;background:rgba(0,0,0,.3);color:#d8dbf3;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word}
+.jt-text{margin:10px 0 0;color:#d8dbf3;font-size:15px;line-height:1.6;white-space:pre-wrap}
+.jt-work.full{position:fixed;inset:0;z-index:1000;margin:0;border-radius:0;background:var(--jd-bg);overflow:auto}
+.jt-work.full .jt-pane{height:calc(100vh - 110px)}
+.jt-score{scroll-margin-top:100px}
+.jt-crits{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:0 32px}
+.jt-crits .jd-crit:first-of-type{border-top:1px solid var(--jd-line);padding-top:18px}
+.jt-save{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:14px;margin-top:14px}
+@media (max-width:1000px){
+  .jt-prof{grid-template-columns:auto minmax(0,1fr)}
+  .jt-side{grid-column:1/-1}
+  .jt-panes{grid-template-columns:1fr}
+  .jt-pane{height:70vh}
+}
+@media (max-width:600px){
+  .jt-prof{grid-template-columns:1fr;gap:16px}
+  .jt-av{width:60px;height:60px;font-size:20px}
+  .jt-av.s{width:40px;height:40px;font-size:13px}
+  .jt-sec,.jt-work{padding:18px 16px}
+  .jt-crits{grid-template-columns:1fr}
+}
+
 /* rubric */
 .jd-rub{width:100%;border-collapse:collapse;font-size:15px}
 .jd-rub th{text-align:left;font-weight:600;color:var(--jd-dim);font-size:13px;padding:0 10px 10px}

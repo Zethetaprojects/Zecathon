@@ -153,6 +153,15 @@ def test_assigned_tracks_only_teams_open_on_judging_day_and_rubric_scoring(db, a
     assert r.status_code == 400 and "at most 6" in r.json()["detail"]
     assert auth_client.put(f"/api/hackathons/{hid}/judging", json={"finalists": [t1, t3] + more[:4]}).status_code == 200
 
+    # The team page: work handed in, the problem statement, and the report and statement as PDFs.
+    team = judge_client.get(f"/api/judges/me/hackathons/{hid}/teams/{t1}").json()
+    assert team["problem_statement"]["id"] == ps and [w["judged"] for w in team["work"]] == [True]
+    assert "mobile" not in team["team"]["members"][0] and "email" not in team["team"]["members"][0]
+    for name in ("report", "statement"):
+        r = judge_client.get(f"/api/judges/me/hackathons/{hid}/teams/{t1}/{name}.pdf")
+        assert r.status_code == 200 and r.content[:4] == b"%PDF" and r.headers["content-disposition"].startswith("inline")
+    assert judge_client.get(f"/api/judges/me/hackathons/{hid}/teams/{t2}/report.pdf").status_code == 404  # other track
+
 
 def test_reports_scope_marks_export_and_certificate(db, auth_client, judge_client, participant_client, second_participant):
     hid, ps, (t1, t2) = _setup(auth_client, participant_client, second_participant)

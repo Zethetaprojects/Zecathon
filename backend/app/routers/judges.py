@@ -426,8 +426,13 @@ def my_team(hackathon_id: int, team_id: int, db: Session = Depends(get_db), user
     members = []
     for m in sorted(team.members, key=lambda m: (m.role != "leader", m.id)):
         p = profiles.get(m.user_id)
+        # No email or phone: judges see who the team is, not how to reach them.
         members.append({"name": (p.full_name if p else None) or m.user.display_name or m.user.username,
-                        "college": p.college if p else None, "leader": m.role == "leader"})
+                        "college": p.college if p else None, "leader": m.role == "leader",
+                        "course": p.course if p else None, "grad_year": p.grad_year if p else None,
+                        "city": p.city if p else None})
+    ps = sub.problem_statement if sub else None
+    work = sorted(team.submissions or [], key=lambda x: (x.round_number or 0, x.created_at or dt.datetime.min, x.id))
     return {
         "hackathon": {"id": h.id, "name": h.name},
         "track": {"id": track.id, "name": track.name} if track else None,
@@ -435,8 +440,13 @@ def my_team(hackathon_id: int, team_id: int, db: Session = Depends(get_db), user
         "submission": {
             "id": sub.id, "type": sub.type.value if hasattr(sub.type, "value") else sub.type,
             "submission_url": sub.submission_url, "github_url": sub.github_url, "ppt_url": sub.ppt_url,
-            "round_number": sub.round_number,
+            "round_number": sub.round_number, "submitted_at": _utc(sub.created_at),
         } if sub else None,
+        "problem_statement": {"id": ps.id, "title": ps.title, "description": ps.description} if ps else None,
+        "work": [{"id": x.id, "round_number": x.round_number, "type": x.type.value if hasattr(x.type, "value") else x.type,
+                  "title": x.problem_statement.title if x.problem_statement else None,
+                  "ai_score": x.evaluation.total_score if x.evaluation else None,
+                  "submitted_at": _utc(x.created_at), "judged": bool(sub and x.id == sub.id)} for x in work],
         "report": {
             "ai_score": ev.total_score, "verdict": ev.verdict, "categories": cats,
             "strengths": ev.key_strengths or [], "improvements": ev.areas_for_improvement or [],
@@ -446,6 +456,39 @@ def my_team(hackathon_id: int, team_id: int, db: Session = Depends(get_db), user
         "rubric": _rubric_out(db, h, track),
         "mine": {"score": mark.score, "marks": mark.marks or {}, "comment": mark.comment} if mark else None,
     }
+
+
+def _pdf(data: bytes, name: str) -> Response:
+    safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in name)[:60].strip("_").lower() or "file"
+    return Response(content=data, media_type="application/pdf",
+                    headers={"Content-Disposition": f'inline; filename="{safe}.pdf"', "Cache-Control": "private, no-store"})
+
+
+@router.get("/me/hackathons/{hackathon_id}/teams/{team_id}/report.pdf")
+def team_report_pdf(hackathon_id: int, team_id: int, db: Session = Depends(get_db), user: User = Depends(_panel_user)):
+    """The AI evaluation report of the team's judged submission, as the PDF organisers download."""
+    from app.routers.reports import _build_submission_report
+    from app.services.pdf_generator import generate_pdf
+
+    h, _, team = _my_team(db, user, hackathon_id, team_id)
+    sub = judging.judged_submission(team)
+    if not sub or not sub.evaluation:
+        raise HTTPException(status_code=404, detail="The AI report is not ready for this team")
+    return _pdf(generate_pdf(_build_submission_report(sub, team, sub.problem_statement, h)), f"{team.name}-report")
+
+
+@router.get("/me/hackathons/{hackathon_id}/teams/{team_id}/statement.pdf")
+def team_statement_pdf(hackathon_id: int, team_id: int, db: Session = Depends(get_db), user: User = Depends(_panel_user)):
+    """The problem statement the team answered."""
+    from app.services.pdf_generator import generate_problem_statement_pdf
+
+    h, _, team = _my_team(db, user, hackathon_id, team_id)
+    sub = judging.judged_submission(team)
+    ps = sub.problem_statement if sub else None
+    if not ps:
+        raise HTTPException(status_code=404, detail="No problem statement for this team")
+    return _pdf(generate_problem_statement_pdf({"title": ps.title, "description": ps.description, "file_path": ps.file_path,
+                                                "hackathon_name": h.name}), ps.title)
 
 
 class TeamScoreIn(BaseModel):

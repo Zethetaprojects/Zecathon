@@ -109,11 +109,21 @@ export interface JudgeTeams {
   teams: JudgeTeamRow[];
 }
 
+export interface JudgeTeamMember {
+  name: string; college: string | null; leader: boolean;
+  course?: string | null; grad_year?: number | null; city?: string | null;
+}
+
 export interface JudgeTeam {
   hackathon: { id: number; name: string };
   track: { id: number; name: string } | null;
-  team: { id: number; name: string; members: { name: string; college: string | null; leader: boolean }[] };
-  submission: { id: number; type: string; submission_url: string; github_url: string | null; ppt_url: string | null; round_number: number } | null;
+  team: { id: number; name: string; members: JudgeTeamMember[] };
+  submission: {
+    id: number; type: string; submission_url: string; github_url: string | null; ppt_url: string | null; round_number: number;
+    submitted_at?: string | null;
+  } | null;
+  problem_statement?: { id: number; title: string; description: string | null } | null;
+  work?: { id: number; round_number: number; type: string; title: string | null; ai_score: number | null; submitted_at: string | null; judged: boolean }[];
   report: {
     ai_score: number; verdict: string | null; categories: { name: string; score: number; max: number }[];
     strengths: string[]; improvements: string[]; flags: string[]; questions: string[]; summary: string | null;
@@ -243,6 +253,9 @@ export const judgesApi = {
   teams: (hackathonId: number, trackId?: number | null) =>
     api.get<JudgeTeams>(`/judges/me/hackathons/${hackathonId}/teams`, { params: trackId ? { track_id: trackId } : {} }),
   team: (hackathonId: number, teamId: number) => api.get<JudgeTeam>(`/judges/me/hackathons/${hackathonId}/teams/${teamId}`),
+  /** The team's AI report or problem statement as a PDF (shown inline on the team page). */
+  teamPdf: (hackathonId: number, teamId: number, which: 'report' | 'statement') =>
+    api.get<Blob>(`/judges/me/hackathons/${hackathonId}/teams/${teamId}/${which}.pdf`, { responseType: 'blob' }),
   score: (hackathonId: number, teamId: number, marks: Record<string, number>, comment: string) =>
     api.put<{ score: number; marks: Record<string, number>; comment: string | null }>(
       `/judges/me/hackathons/${hackathonId}/teams/${teamId}/score`, { marks, comment }),
