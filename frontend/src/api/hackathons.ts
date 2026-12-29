@@ -1,5 +1,5 @@
 import api from './client';
-import { Hackathon, ProblemStatement, PublicStats, Rubric } from '../types';
+import { Hackathon, ProblemStatement, PublicStats, Rubric, WorklensGuide } from '../types';
 
 export const hackathonsApi = {
   list: () => api.get<Hackathon[]>('/hackathons'),
@@ -37,4 +37,8 @@ export const problemStatementsApi = {
       headers: { 'Content-Type': 'multipart/form-data' },
     }),
   delete: (id: number) => api.delete(`/problem-statements/${id}`),
+  /** Organisers: notes that make WorkLens mark on this statement's rubric. */
+  worklensGuide: (id: number) => api.get<WorklensGuide>(`/problem-statements/${id}/worklens-guide`),
+  saveWorklensGuide: (id: number, guide: WorklensGuide) =>
+    api.put<WorklensGuide>(`/problem-statements/${id}/worklens-guide`, guide),
 };

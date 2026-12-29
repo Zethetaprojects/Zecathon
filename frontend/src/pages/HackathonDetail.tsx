@@ -35,6 +35,7 @@ import SubmissionGuidelines from '../components/SubmissionGuidelines';
 import { HackathonGamesNotice } from '../components/HackathonGameScores';
 import PartnerBadge from '../components/PartnerBadge';
 import CopyButton from '../components/CopyButton';
+import WorklensGuideEditor from '../components/WorklensGuideEditor';
 import RubricPair, { RubricPairState, rubricPairFrom, rubricPairToRubric } from '../components/RubricPair';
 
 const statusStyles = {
@@ -248,6 +249,14 @@ function ProblemStatementCard({
               Give this statement its own categories, e.g. its "measured by" criteria. Leave unticked to use the hackathon rubric.
             </p>
             <RubricPair value={rubricState} onChange={setRubricState} fallback={hackathonRubric} fallbackLabel="Hackathon rubric" />
+          </details>
+          <details className="rounded-lg border border-white/10 p-3">
+            <summary className="cursor-pointer text-xs text-neon-cyan">WorkLens marking notes (optional, organisers only)</summary>
+            <p className="text-[11px] text-slate-400 my-3">
+              Make WorkLens mark on this statement's rubric instead of its own categories. Save any rubric changes first.
+              Participants never see these notes.
+            </p>
+            <WorklensGuideEditor ps={ps} hackathonRubric={hackathonRubric} />
           </details>
           <div className="flex gap-3">
             <button type="submit" disabled={busy} className="px-5 py-2 rounded neon-btn neon-btn-primary text-xs disabled:opacity-50">

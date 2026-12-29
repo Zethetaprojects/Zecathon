@@ -128,6 +128,17 @@ export interface MyTrack {
   leader_name?: string | null;
 }
 
+/** Marking notes sent to WorkLens (organisers only); a part that is set turns our rubric on there. */
+export interface WorklensGuidePart {
+  categories: Record<string, { full_marks?: string; low_marks?: string; where?: string }>;
+  rules: string[];
+}
+
+export interface WorklensGuide {
+  tech?: WorklensGuidePart | null;
+  non_tech?: WorklensGuidePart | null;
+}
+
 export interface ProblemStatement {
   id: number;
   hackathon_id: number;
@@ -173,6 +184,8 @@ export interface Worklens {
   verdict?: string | null;
   report_url?: string | null;
   mode?: string | null;
+  /** Staff only: what WorkLens asks a person to check. */
+  review_reasons?: string[] | null;
   error?: string | null;
   seconds?: number | null;
   requested_by?: string | null;

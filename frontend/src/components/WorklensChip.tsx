@@ -48,6 +48,11 @@ export default function WorklensChip({
           WorkLens {Math.round(wl.score ?? 0)}%{wl.verdict ? ` · ${wl.verdict}` : ''} ↗
         </a>
       )}
+      {wl?.status === 'done' && !!wl.review_reasons?.length && (
+        <span title={wl.review_reasons.join('\n')} className={`${chip} border-amber-400/40 text-amber-300`}>
+          Check by hand
+        </span>
+      )}
       {running && <span className={`${chip} border-white/15 text-slate-400`}>WorkLens scoring…</span>}
       {wl?.status === 'error' && (
         <span title={wl.error ?? ''} className={`${chip} border-neon-pink/40 text-neon-pink`}>
