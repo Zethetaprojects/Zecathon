@@ -5,7 +5,7 @@ const BAR = '#ffd21f';
 const MUTED = '#64748b';
 
 /** Organisers: how teams split across the tracks (picked at registration) and picks per day. */
-export default function TrackAnalytics({ hackathonId }: { hackathonId: number }) {
+export default function TrackAnalytics({ hackathonId, emptyText }: { hackathonId: number; emptyText?: string }) {
   const [stats, setStats] = useState<TrackStats | null>(null);
   const [days, setDays] = useState(14);
 
@@ -13,7 +13,8 @@ export default function TrackAnalytics({ hackathonId }: { hackathonId: number })
     tracksApi.stats(hackathonId, days).then((r) => setStats(r.data)).catch(() => setStats(null));
   }, [hackathonId, days]);
 
-  if (!stats || stats.tracks.length === 0) return null;
+  if (!stats) return null;
+  if (stats.tracks.length === 0) return emptyText ? <p className="glass-panel p-4 mb-6 text-sm text-slate-400">{emptyText}</p> : null;
   const rows: TrackStatRow[] = [...stats.tracks, ...(stats.no_track.teams ? [stats.no_track] : [])];
   const maxTeams = Math.max(1, ...rows.map((r) => r.teams));
   const maxDay = Math.max(1, ...rows.flatMap((r) => r.daily));

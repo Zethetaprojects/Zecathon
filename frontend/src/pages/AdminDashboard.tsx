@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { adminApi, CreateUserPayload, PlatformStats, SignupStats } from '../api/admin';
-import { User, UserRole } from '../types';
+import { Hackathon, User, UserRole } from '../types';
 import { formatError } from '../utils/formatError';
 import { isSuperAdmin } from '../utils/role';
 import { useAuth } from '../hooks/useAuth';
@@ -9,6 +9,8 @@ import PageLayout from '../components/PageLayout';
 import BackButton from '../components/BackButton';
 import LoadingScreen from '../components/LoadingScreen';
 import CopyButton from '../components/CopyButton';
+import TrackAnalytics from '../components/TrackAnalytics';
+import { hackathonsApi } from '../api/hackathons';
 
 const ALL_ROLES: UserRole[] = ['superadmin', 'admin', 'organizer', 'judge', 'participant', 'employer'];
 const ADMIN_ROLES: UserRole[] = ['admin', 'organizer', 'judge', 'participant', 'employer'];
@@ -214,6 +216,8 @@ export default function AdminDashboard() {
         )}
 
         <SignupsPanel />
+
+        <TracksPanel />
 
         {isSuper && stats && (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-4 mb-6">
@@ -463,6 +467,35 @@ function SignupsPanel() {
           )}
         </div>
       )}
+    </section>
+  );
+}
+
+/** Track-wise teams and participants for a contest (default: contest 37). */
+function TracksPanel() {
+  const [contests, setContests] = useState<Hackathon[]>([]);
+  const [id, setId] = useState<number | null>(null);
+  useEffect(() => {
+    hackathonsApi.list().then((r) => {
+      const withTracks = [...r.data].sort((a, b) => b.id - a.id);
+      setContests(withTracks);
+      setId(withTracks.find((h) => h.id === 37)?.id ?? withTracks[0]?.id ?? null);
+    }).catch(() => setContests([]));
+  }, []);
+  if (!contests.length || id == null) return null;
+  return (
+    <section className="mb-6" aria-labelledby="tracks-h">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <h2 id="tracks-h" className="font-pixel text-xs text-neon-cyan">TRACKS</h2>
+        <label className="text-xs text-slate-400 flex items-center gap-2">
+          Contest
+          <select value={id} onChange={(e) => setId(Number(e.target.value))}
+            className="bg-black/40 border border-white/10 rounded px-2 py-1 text-sm text-white">
+            {contests.map((h) => <option key={h.id} value={h.id}>{h.name} (#{h.id})</option>)}
+          </select>
+        </label>
+      </div>
+      <TrackAnalytics key={id} hackathonId={id} emptyText="This contest has no tracks." />
     </section>
   );
 }
