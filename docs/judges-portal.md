@@ -1,7 +1,7 @@
 # Judges' panel
 
 Accounts with the **judge** role get their own panel at the same addresses everyone else uses:
-`/dashboard`, `/hackathons`, `/reports` and `/profile`. Other signed-in pages use the same
+`/dashboard`, `/hackathons`, `/reports` and `/profile`, plus `/judge/…` pages for their teams, rubric and guide. Other signed-in pages use the same
 look (top bar, backdrop and footer included) (`PortalMain` + `styles/portal.css`). Students and employers still see contests as cards;
 staff see them as a list with pin and delete actions.
 
@@ -16,41 +16,35 @@ staff see them as a list with pin and delete actions.
 
 ## Organisers
 
-On a contest's **Rounds** page:
+Judging is **track-based**. Judges can't ask to judge a contest; organisers assign them. On a contest's **Rounds** page, in **Judges**:
 
-- **Tracks:** edit a track to set the expertise areas it needs. Judges whose areas match see it under *Open for you*. A track can also have its own meeting link.
-- **Judges:**
-  - Set the final judging date and the meeting link.
-  - Confirm judges who asked to judge a track.
-  - Add a judge account directly (by username or email), move a judge to another track, or remove them.
+- **Session:** the final judging date and meeting link. A track can have its own (edit the track).
+- **Assign judges:** add a judge account (username or email) to one track. A contest with tracks needs a track for every judge; only a contest without tracks can have whole-contest judges.
+- **Judges' brief:** the onboarding call (time, link, a note), when problem statements are released, and the minutes for review, each pitch and judges' questions. It all shows on the judge's dashboard.
+- **Finalists:** tick the teams judges score, per track. With none ticked, judges get the last round's shortlist, or every team in their track.
+- **Judge rubric:** per track, the parts judges score (each with points, an optional description and bands like `480-600: Done correctly`), adding up to 1000. Without one, a track uses the default: *Live task* (600) and *Questions* (400) (`app/services/judging.py`).
 
 Confirmed judges who left *Show me on the contest page* on are listed on the public contest page.
 
 ## What judges see
 
-- **Dashboard:**
-  - Next session, with *Add to calendar*, the judge guide (`/judges-guide.pdf`) and the meeting link.
-  - A three-item checklist.
-  - Their contests.
-  - Matching open tracks.
-- **Hackathons:**
-  - Upcoming and past contests.
-  - *Matching my expertise* filter.
-  - *I'm interested* on a track (tap again to withdraw).
-- **Reports:**
-  - Only for contests and tracks they are confirmed on.
-  - Each team's AI score (out of 1000), the judge's own mark (0–1000), category breakdown, flags and interview questions.
-  - Export as CSV.
-  - A certificate PDF once the contest has ended.
-- **Profile:**
-  - Profile details and the public card preview.
-  - Certificates.
-  - Change password, pledge, and *Log out of all devices*.
+Top bar: **Dashboard · Hackathons · Judges Guide · Rubric** (name → profile).
+
+- **Dashboard** (`/dashboard`): "You are judging *track*", the number of finalist teams and winners, *Open Judges Guide* and *Open rubric*; the judging day (date, time, meeting link, *Add to calendar*); *Before the day* (onboarding call, guide, rubric, problem statements, Google Meet test, ticked by the judge); the judging timeline from the brief; and the finalists. With no assignment it says the Zeckathon team assigns tracks.
+- **Hackathons** (`/hackathons`): only the contests and tracks they are assigned to, with judging date, finalists and how many they have scored.
+- **Teams** (`/judge/hackathons/:id?track=`): the track's finalists. Teams open at the start of judging day (India time), or when submissions close if no judging date is set. Before that the judge sees the count and *See how judging day will look* (`/judge/preview`, a sample team; nothing is saved).
+- **Team** (`/judge/hackathons/:id/teams/:teamId`): members, submission links, the AI report (score, categories, suggested questions, strengths, flags), and *Your score*: points per rubric part (or tap a band), a total out of 1000 and a note. The mark is saved on the team's latest submission (`JudgeScore.score`, with the parts in `JudgeScore.marks`) and feeds the leaderboard like any judge mark.
+- **Rubric** (`/judge/rubric`): the track's judge rubric with bands, and for reference the categories the teams' files were scored on.
+- **Judges Guide** (`/judge/guide`): the PDF (`/judges-guide.pdf`).
+- **Reports** (`/reports`): results of contests they judged; CSV export; certificate PDF once the contest has ended.
+- **Profile:** details, public card preview, certificates, password, pledge, *Log out of all devices*.
+
+Judges can mark (`PUT /api/submissions/{id}/judge-score`) and resolve reviews only for finalist teams of the tracks they judge.
 
 ## API
 
-- `/api/judges/me…`: the judge's own data (profile, photo, checklist, dashboard, hackathons, interest, reports, certificates).
-- `/api/hackathons/{id}/judges`: organisers (needs edit rights on the contest).
+- `/api/judges/me…`: the judge's own data: profile, photo, checklist, dashboard, hackathons, `hackathons/{id}/teams`, `hackathons/{id}/teams/{team}` (+ `/score`), `rubric`, reports, certificates. `me/interest` answers 403 (judges are assigned).
+- `/api/hackathons/{id}/judges` and `/api/hackathons/{id}/judging` (brief, finalists, `tracks/{track}/rubric`): organisers (needs edit rights on the contest).
 - `POST /api/auth/me/logout-all`: signs out every device (tokens issued before now stop working).
 
 Tests: `backend/tests/test_judges.py`.

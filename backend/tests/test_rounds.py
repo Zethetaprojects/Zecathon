@@ -146,6 +146,7 @@ def test_judge_marks_blend_into_round_leaderboard(auth_client, participant_clien
         "snippets": {}, "total_commits": 5, "unique_commit_dates": ["2026-01-01"], "active_days": 1,
     })
     hid, ps_id, (t1, t2) = _setup(auth_client, participant_client, second_participant)
+    assert auth_client.post(f"/api/hackathons/{hid}/judges", json={"login": "judge1"}).status_code == 201
     s1 = _submit(participant_client, t1, ps_id).json()["id"]
     s2 = _submit(second_participant, t2, ps_id).json()["id"]
     for sid in (s1, s2):
@@ -220,6 +221,7 @@ def test_judge_marks_blend_into_round_leaderboard(auth_client, participant_clien
 
 def test_judge_mark_can_be_withdrawn(auth_client, participant_client, judge_client):
     hid, ps_id, (t1,) = _setup(auth_client, participant_client)
+    auth_client.post(f"/api/hackathons/{hid}/judges", json={"login": "judge1"})
     sid = _submit(participant_client, t1, ps_id).json()["id"]
     assert judge_client.delete(f"/api/submissions/{sid}/judge-score").status_code == 404
     judge_client.put(f"/api/submissions/{sid}/judge-score", json={"score": 500})

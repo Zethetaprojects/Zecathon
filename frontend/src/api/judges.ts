@@ -32,50 +32,45 @@ export interface JudgeProfile {
 export type JudgeProfileInput = Partial<Omit<JudgeProfile, 'username' | 'email' | 'must_change_password' | 'has_password' |
   'photo_path' | 'pledge_signed_at' | 'setup_done_at' | 'checklist' | 'area_choices'>> & { pledge?: boolean; finish?: boolean };
 
-export interface JudgeSession {
+/** One track a judge is assigned to (dashboard, Hackathons tab). */
+export interface JudgeTrackCard {
   hackathon_id: number;
   hackathon_name: string;
   partner_name: string | null;
   track_id: number | null;
   track_name: string | null;
+  start_date: string | null;
+  end_date: string | null;
   judging_at: string | null;
   meet_url: string | null;
+  ended: boolean;
+  /** Finalist teams the judge scores. */
   teams: number;
-  reports_from: string | null;
-  reports_ready: boolean;
-}
-
-export interface JudgeContestRow {
-  hackathon_id: number;
-  hackathon_name: string;
-  track_id: number | null;
-  track_name: string | null;
-  status: 'confirmed' | 'interested' | 'completed';
-  date: string | null;
   scored: number;
+  /** How many teams win (prizes), 3 when not set. */
+  winners: number;
+  reports_open: boolean;
+  reports_from: string | null;
 }
 
-export interface OpenTrack {
-  hackathon_id: number;
-  hackathon_name: string;
-  track_id: number;
-  track_name: string;
-  date: string | null;
-  areas: string[];
+export interface JudgeBrief {
+  onboarding_at: string | null;
+  onboarding_url: string | null;
+  onboarding_note: string | null;
+  statements_at: string | null;
+  review_minutes: number;
+  pitch_minutes: number;
+  qa_minutes: number;
 }
 
 export interface JudgeDashboard {
   name: string;
   setup_done: boolean;
   checklist: Record<string, boolean>;
-  next_session: JudgeSession | null;
-  sessions: JudgeSession[];
-  contests: JudgeContestRow[];
-  open_for_you: OpenTrack[];
-  /** False when nothing matched the judge's expertise and open_for_you lists every open track. */
-  open_matched: boolean;
-  /** The next upcoming contest, for the top card before a session is booked. */
-  next_contest: { hackathon_id: number; name: string; partner_name: string | null; start_date: string | null; end_date: string | null; judging_at: string | null; tracks: number } | null;
+  /** The next track the judge is judging (not ended). */
+  current: JudgeTrackCard | null;
+  brief: JudgeBrief | null;
+  assignments: JudgeTrackCard[];
 }
 
 export interface JudgeContest {
@@ -84,11 +79,63 @@ export interface JudgeContest {
   partner_name: string | null;
   start_date: string | null;
   end_date: string | null;
-  judging_at: string | null;
   ended: boolean;
-  pinned: boolean;
-  status: 'interested' | 'confirmed' | null;
-  tracks: { id: number; name: string; label: string | null; areas: string[]; match: boolean; status: 'interested' | 'confirmed' | null }[];
+  tracks: JudgeTrackCard[];
+}
+
+export interface RubricBand { from: number; to: number; text: string }
+export interface RubricCriterion { name: string; max: number; description?: string | null; bands?: RubricBand[] }
+export interface JudgeRubric { criteria: RubricCriterion[]; total: number; custom: boolean }
+
+export interface JudgeTeamRow {
+  team_id: number;
+  name: string;
+  members: number;
+  submission_id: number | null;
+  ai_score: number | null;
+  my_score: number | null;
+}
+
+export interface JudgeTeams {
+  hackathon: { id: number; name: string; partner_name: string | null };
+  track: { id: number; name: string } | null;
+  tracks: { id: number; name: string }[];
+  judging_at: string | null;
+  meet_url: string | null;
+  winners: number;
+  reports_open: boolean;
+  reports_from: string | null;
+  count: number;
+  teams: JudgeTeamRow[];
+}
+
+export interface JudgeTeam {
+  hackathon: { id: number; name: string };
+  track: { id: number; name: string } | null;
+  team: { id: number; name: string; members: { name: string; college: string | null; leader: boolean }[] };
+  submission: { id: number; type: string; submission_url: string; github_url: string | null; ppt_url: string | null; round_number: number } | null;
+  report: {
+    ai_score: number; verdict: string | null; categories: { name: string; score: number; max: number }[];
+    strengths: string[]; improvements: string[]; flags: string[]; questions: string[]; summary: string | null;
+  } | null;
+  rubric: JudgeRubric;
+  mine: { score: number; marks: Record<string, number>; comment: string | null } | null;
+}
+
+export interface JudgeRubricPage {
+  hackathon: { id: number; name: string } | null;
+  track: { id: number; name: string } | null;
+  tracks: { hackathon_id: number; hackathon_name: string; track_id: number | null; track_name: string | null }[];
+  rubric: JudgeRubric;
+  files: { kind: 'tech' | 'non_tech'; categories: { name: string; max: number }[] } | null;
+}
+
+export interface JudgingSetup {
+  brief: JudgeBrief;
+  finalists: number[];
+  teams: { id: number; name: string; track_id: number | null }[];
+  tracks: { id: number; name: string; rubric: RubricCriterion[] | null }[];
+  default_rubric: RubricCriterion[];
 }
 
 export interface ReportContest {
@@ -193,10 +240,14 @@ export const judgesApi = {
   tick: (key: string, done: boolean) => api.put<Record<string, boolean>>('/judges/me/checklist', { key, done }),
   dashboard: () => api.get<JudgeDashboard>('/judges/me/dashboard'),
   contests: () => api.get<JudgeContest[]>('/judges/me/hackathons'),
-  interest: (hackathonId: number, trackId: number | null) =>
-    api.post('/judges/me/interest', { hackathon_id: hackathonId, track_id: trackId }),
-  withdraw: (hackathonId: number, trackId: number | null) =>
-    api.delete('/judges/me/interest', { params: { hackathon_id: hackathonId, ...(trackId ? { track_id: trackId } : {}) } }),
+  teams: (hackathonId: number, trackId?: number | null) =>
+    api.get<JudgeTeams>(`/judges/me/hackathons/${hackathonId}/teams`, { params: trackId ? { track_id: trackId } : {} }),
+  team: (hackathonId: number, teamId: number) => api.get<JudgeTeam>(`/judges/me/hackathons/${hackathonId}/teams/${teamId}`),
+  score: (hackathonId: number, teamId: number, marks: Record<string, number>, comment: string) =>
+    api.put<{ score: number; marks: Record<string, number>; comment: string | null }>(
+      `/judges/me/hackathons/${hackathonId}/teams/${teamId}/score`, { marks, comment }),
+  rubric: (hackathonId?: number, trackId?: number | null) =>
+    api.get<JudgeRubricPage>('/judges/me/rubric', { params: { ...(hackathonId ? { hackathon_id: hackathonId } : {}), ...(trackId ? { track_id: trackId } : {}) } }),
   reportContests: () => api.get<ReportContest[]>('/judges/me/reports'),
   report: (hackathonId: number) => api.get<JudgeReport>(`/judges/me/reports/${hackathonId}`),
   reportDetail: (hackathonId: number, submissionId: number) =>
@@ -215,4 +266,9 @@ export const judgesApi = {
   change: (hackathonId: number, id: number, data: { status?: string; track_id?: number | null }) =>
     api.put<StaffJudge>(`/hackathons/${hackathonId}/judges/${id}`, data),
   remove: (hackathonId: number, id: number) => api.delete(`/hackathons/${hackathonId}/judges/${id}`),
+  setup: (hackathonId: number) => api.get<JudgingSetup>(`/hackathons/${hackathonId}/judging`),
+  saveSetup: (hackathonId: number, data: Partial<JudgeBrief> & { finalists?: number[] }) =>
+    api.put<JudgingSetup>(`/hackathons/${hackathonId}/judging`, data),
+  saveRubric: (hackathonId: number, trackId: number, criteria: RubricCriterion[] | null) =>
+    api.put<JudgingSetup>(`/hackathons/${hackathonId}/judging/tracks/${trackId}/rubric`, { criteria }),
 };

@@ -59,6 +59,10 @@ const JudgeDashboard = lazy(() => import('./pages/judge/JudgeDashboard'));
 const JudgeHackathons = lazy(() => import('./pages/judge/JudgeHackathons'));
 const JudgeReports = lazy(() => import('./pages/judge/JudgeReports'));
 const JudgeProfile = lazy(() => import('./pages/judge/JudgeProfile'));
+const JudgeTeams = lazy(() => import('./pages/judge/JudgeTeams'));
+const JudgeTeam = lazy(() => import('./pages/judge/JudgeTeam'));
+const JudgeRubric = lazy(() => import('./pages/judge/JudgeRubric'));
+const JudgeGuide = lazy(() => import('./pages/judge/JudgeGuide'));
 const ParticipantSetup = lazy(() => import('./pages/participant/ParticipantSetup'));
 const ParticipantDashboard = lazy(() => import('./pages/participant/ParticipantDashboard'));
 const ParticipantHackathons = lazy(() => import('./pages/participant/ParticipantHackathons'));
@@ -73,6 +77,13 @@ function ForJudges({ judge, participant, other }: { judge: React.ReactNode; part
   if (user?.role === 'judge') return <JudgeGate>{judge}</JudgeGate>;
   if (user?.role === 'participant' && participant) return <ParticipantGate>{participant}</ParticipantGate>;
   return <>{other}</>;
+}
+
+/** Pages only judges have (their teams, scoring, rubric, guide); everyone else goes to the dashboard. */
+function JudgeOnly({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  if (user?.role !== 'judge') return <Navigate to="/dashboard" replace />;
+  return <JudgeGate>{children}</JudgeGate>;
 }
 
 const pageFallback = (
@@ -113,6 +124,11 @@ function App() {
                   <Route path="/hackathons/:id/choose-track" element={<ChooseTrack />} />
                   <Route path="/dashboard" element={<ForJudges judge={<JudgeDashboard />} participant={<ParticipantDashboard />} other={<Dashboard />} />} />
                   <Route path="/judge/setup" element={<JudgeSetup />} />
+                  <Route path="/judge/hackathons/:id" element={<JudgeOnly><JudgeTeams /></JudgeOnly>} />
+                  <Route path="/judge/hackathons/:id/teams/:teamId" element={<JudgeOnly><JudgeTeam /></JudgeOnly>} />
+                  <Route path="/judge/preview" element={<JudgeOnly><JudgeTeam preview /></JudgeOnly>} />
+                  <Route path="/judge/rubric" element={<JudgeOnly><JudgeRubric /></JudgeOnly>} />
+                  <Route path="/judge/guide" element={<JudgeOnly><JudgeGuide /></JudgeOnly>} />
                   <Route path="/participant/setup" element={<ParticipantSetup />} />
                   <Route path="/profile" element={<ForJudges judge={<JudgeProfile />} participant={<ParticipantProfile />} other={<ProfilePage />} />} />
                   <Route path="/change-password" element={<ChangePassword />} />

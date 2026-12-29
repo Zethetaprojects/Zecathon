@@ -551,8 +551,15 @@ def _submission_for_judging(db: Session, submission_id: int, user: User) -> Subm
     if not submission:
         raise HTTPException(status_code=404, detail="Submission not found")
     hackathon = submission.team.hackathon if submission.team else None
-    if not (user.role == UserRole.judge or can_manage_hackathon(user, hackathon)):
+    if can_manage_hackathon(user, hackathon):
+        return submission
+    if user.role != UserRole.judge:
         raise HTTPException(status_code=403, detail="Only judges and the hackathon's organisers can mark submissions")
+    # Judges mark only the finalist teams of the tracks they are assigned to.
+    from app.services.judging import may_score
+
+    if not may_score(db, user, submission):
+        raise HTTPException(status_code=403, detail="You can mark only the finalist teams of the track you judge")
     return submission
 
 

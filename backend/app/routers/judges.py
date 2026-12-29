@@ -24,6 +24,7 @@ from app.models import (
 from app.routers.common import can_manage_hackathon, can_see_hackathon
 from app.schemas import JUDGE_AREAS, _areas
 from app.services.file_storage import save_upload
+from app.services import judging
 from app.services.rounds import published_result_rounds
 
 log = logging.getLogger(__name__)
@@ -33,7 +34,7 @@ staff_router = APIRouter()  # /api/hackathons/{id}/judges
 
 PANEL_ROLES = {UserRole.judge, UserRole.admin, UserRole.superadmin}
 KINDS = {"tech", "non_tech", "both"}
-CHECKLIST_KEYS = {"guide", "meet", "reports"}
+CHECKLIST_KEYS = {"guide", "meet", "reports", "onboarding", "rubric", "statements"}
 PHOTO_TYPES = {".png", ".jpg", ".jpeg", ".webp"}
 MAX_PHOTO = 2 * 1024 * 1024
 
@@ -60,13 +61,6 @@ def _profile(db: Session, user: User) -> JudgeProfile:
 def _ended(h: Hackathon, now: dt.datetime) -> bool:
     end = h.end_date or h.submission_deadline
     return bool(end and end < now)
-
-
-def _session(h: Hackathon, track: Optional[Track]):
-    """When and where a judge's session is: the track's own, else the contest's."""
-    at = (track.judging_at if track else None) or h.judging_at
-    url = (track.meet_url if track else None) or h.judging_meet_url
-    return at, url
 
 
 # ------------------------------------------------------------------ profile
@@ -279,21 +273,6 @@ def tick(payload: ChecklistIn, db: Session = Depends(get_db), user: User = Depen
 
 
 # ------------------------------------------------------------------ contests
-def _finalists(db: Session, h: Hackathon, track: Optional[Track]) -> int:
-    """Teams the judge will meet: the last round's shortlist when it has one, else every team."""
-    last = (
-        db.query(HackathonRound).filter(HackathonRound.hackathon_id == h.id)
-        .order_by(HackathonRound.number.desc()).first()
-    )
-    teams = db.query(Team).filter(Team.hackathon_id == h.id)
-    if track:
-        teams = teams.filter(Team.track_id == track.id)
-    ids = {t.id for t in teams}
-    if last and (last.open_to or "shortlist") == "shortlist" and last.shortlist:
-        return len(ids & {s.team_id for s in last.shortlist})
-    return len(ids)
-
-
 def _mine(db: Session, user: User) -> List[JudgeAssignment]:
     return (
         db.query(JudgeAssignment)
@@ -303,124 +282,232 @@ def _mine(db: Session, user: User) -> List[JudgeAssignment]:
     )
 
 
-def _scored(db: Session, user: User, hackathon_id: int) -> int:
-    return (
-        db.query(JudgeScore)
-        .join(Submission, Submission.id == JudgeScore.submission_id)
-        .join(Team, Team.id == Submission.team_id)
-        .filter(JudgeScore.judge_id == user.id, Team.hackathon_id == hackathon_id)
-        .count()
-    )
+def _judge_tracks(db: Session, user: User):
+    """The judge's confirmed (contest, track) pairs, upcoming first."""
+    now = dt.datetime.utcnow()
+    rows = []
+    for a in judging.confirmed(db, user):
+        h = db.get(Hackathon, a.hackathon_id)
+        if not h:
+            continue
+        track = a.track
+        at, url = judging.session(h, track)
+        rows.append((h, track, at, url, _ended(h, now)))
+    rows.sort(key=lambda r: (r[4], r[2] or r[0].end_date or dt.datetime.max))
+    return rows
 
 
-def _match(track: Track, areas: List[str]) -> bool:
-    return bool(set(track.areas or []) & set(areas))
+def _track_card(db: Session, user: User, h: Hackathon, track: Optional[Track], at, url, ended: bool) -> dict:
+    teams = judging.finalist_teams(db, h, track)
+    subs = [s for s in (judging.judged_submission(t) for t in teams) if s]
+    scored = sum(1 for s in subs if any(j.judge_id == user.id for j in s.judge_scores))
+    opens = judging.reports_from(h, track)
+    return {
+        "hackathon_id": h.id, "hackathon_name": h.name, "partner_name": h.partner_name,
+        "track_id": track.id if track else None, "track_name": track.name if track else None,
+        "start_date": _utc(h.start_date), "end_date": _utc(h.end_date),
+        "judging_at": _utc(at), "meet_url": url, "ended": ended,
+        "teams": len(teams), "scored": scored, "winners": judging.winners_count(h),
+        "reports_open": judging.reports_open(h, track), "reports_from": _utc(opens),
+    }
 
 
 @router.get("/me/dashboard")
 def dashboard(db: Session = Depends(get_db), user: User = Depends(_panel_user)):
-    now = dt.datetime.utcnow()
     row = _profile(db, user)
     db.commit()
-    areas = row.areas or []
-    mine = _mine(db, user)
-    hacks = {h.id: h for h in db.query(Hackathon).filter(Hackathon.id.in_({a.hackathon_id for a in mine} or {0}))}
-
-    sessions = []
-    contests = []
-    for a in mine:
-        h = hacks.get(a.hackathon_id)
-        if not h:
-            continue
-        at, url = _session(h, a.track)
-        ended = _ended(h, now)
-        state = "completed" if a.status == "confirmed" and ended else a.status
-        contests.append({
-            "hackathon_id": h.id, "hackathon_name": h.name, "track_id": a.track_id,
-            "track_name": a.track.name if a.track else None, "status": state,
-            "date": _utc(at or h.start_date), "scored": _scored(db, user, h.id),
-        })
-        if a.status == "confirmed" and not ended:
-            sessions.append({
-                "hackathon_id": h.id, "hackathon_name": h.name, "partner_name": h.partner_name,
-                "track_id": a.track_id, "track_name": a.track.name if a.track else None,
-                "judging_at": _utc(at), "meet_url": url, "teams": _finalists(db, h, a.track),
-                "reports_from": _utc(h.submission_deadline),
-                "reports_ready": bool(h.submission_deadline and h.submission_deadline <= now),
-                "sort": at or h.end_date or dt.datetime.max,
-            })
-    sessions.sort(key=lambda s: s.pop("sort"))
-    order = {"confirmed": 0, "interested": 1, "completed": 2}
-    contests.sort(key=lambda c: (order.get(c["status"], 3), c["date"] or ""))
-
-    taken = {(a.hackathon_id, a.track_id) for a in mine}
-    judging = {a.hackathon_id for a in mine if a.status == "confirmed"}
-    # Tracks matching the judge's expertise; when none match (or no areas yet), every open track.
-    upcoming = sorted((h for h in db.query(Hackathon).options(selectinload(Hackathon.tracks))
-                       if not _ended(h, now) and can_see_hackathon(user, h)),
-                      key=lambda h: (h.pinned_at is None, h.start_date or now))
-    def _open(matching: bool) -> list:
-        found = []
-        for h in upcoming:
-            if h.id in judging:
-                continue
-            for t in h.tracks:
-                if (h.id, t.id) in taken or (matching and not _match(t, areas)):
-                    continue
-                at, _ = _session(h, t)
-                found.append({
-                    "hackathon_id": h.id, "hackathon_name": h.name, "track_id": t.id, "track_name": t.name,
-                    "date": _utc(at or h.start_date), "areas": t.areas or [],
-                })
-        return found
-    open_for_you = _open(True) if areas else []
-    open_matched = bool(open_for_you)
-    if not open_for_you:
-        open_for_you = _open(False)
-    featured = next((h for h in upcoming if h.tracks), upcoming[0] if upcoming else None)
-    next_contest = {
-        "hackathon_id": featured.id, "name": featured.name, "partner_name": featured.partner_name,
-        "start_date": _utc(featured.start_date), "end_date": _utc(featured.end_date), "judging_at": _utc(featured.judging_at),
-        "tracks": len(featured.tracks),
-    } if featured else None
+    cards = [_track_card(db, user, *r) for r in _judge_tracks(db, user)]
+    current = next((c for c in cards if not c["ended"]), None)
+    brief = None
+    if current:
+        h = db.get(Hackathon, current["hackathon_id"])
+        b = judging.brief(h)
+        brief = {k: b[k] for k in ("onboarding_at", "onboarding_url", "onboarding_note", "review_minutes", "pitch_minutes", "qa_minutes")}
+        brief["statements_at"] = b["statements_at"] or _utc(h.start_date)
     return {
         "name": row.full_name or user.display_name or user.username,
         "setup_done": bool(row.setup_done_at),
         "checklist": row.checklist or {},
-        "next_session": sessions[0] if sessions else None,
-        "sessions": sessions,
-        "contests": contests,
-        "open_for_you": open_for_you[:4],
-        "open_matched": open_matched,
-        "next_contest": next_contest,
+        "current": current,
+        "brief": brief,
+        "assignments": cards,
     }
 
 
 @router.get("/me/hackathons")
 def contests(db: Session = Depends(get_db), user: User = Depends(_panel_user)):
-    """Every contest with its tracks, what the judge has asked for, and expertise matches."""
-    now = dt.datetime.utcnow()
-    areas = _profile(db, user).areas or []
+    """Only the contests (and tracks) the judge is assigned to."""
+    out: dict = {}
+    for h, track, at, url, ended in _judge_tracks(db, user):
+        c = out.setdefault(h.id, {"id": h.id, "name": h.name, "partner_name": h.partner_name,
+                                  "start_date": _utc(h.start_date), "end_date": _utc(h.end_date), "ended": ended, "tracks": []})
+        c["tracks"].append(_track_card(db, user, h, track, at, url, ended))
+    return list(out.values())
+
+
+def _my_track(db: Session, user: User, hackathon_id: int, track_id: Optional[int]):
+    """The contest and one of the judge's tracks in it (the first when none is named)."""
+    h = db.get(Hackathon, hackathon_id)
+    rows = judging.confirmed(db, user, hackathon_id) if h else []
+    if not rows:
+        raise HTTPException(status_code=404, detail="You are not judging this contest")
+    whole = any(a.track_id is None for a in rows)
+    mine = [a.track for a in rows if a.track] if not whole else list(h.tracks)
+    if track_id is not None:
+        track = next((t for t in mine if t.id == track_id), None)
+        if track is None:
+            raise HTTPException(status_code=404, detail="You are not judging this track")
+    else:
+        track = mine[0] if mine else None
+    return h, track, mine
+
+
+def _team_row(db: Session, user: User, team: Team) -> dict:
+    sub = judging.judged_submission(team)
+    mark = next((j for j in sub.judge_scores if j.judge_id == user.id), None) if sub else None
+    return {
+        "team_id": team.id, "name": team.name, "members": len(team.members),
+        "submission_id": sub.id if sub else None,
+        "ai_score": sub.evaluation.total_score if sub and sub.evaluation else None,
+        "my_score": mark.score if mark else None,
+    }
+
+
+@router.get("/me/hackathons/{hackathon_id}/teams")
+def my_teams(hackathon_id: int, track_id: Optional[int] = None, db: Session = Depends(get_db),
+             user: User = Depends(_panel_user)):
+    h, track, mine = _my_track(db, user, hackathon_id, track_id)
+    at, url = judging.session(h, track)
+    teams = judging.finalist_teams(db, h, track)
+    is_open = judging.reports_open(h, track)
+    return {
+        "hackathon": {"id": h.id, "name": h.name, "partner_name": h.partner_name},
+        "track": {"id": track.id, "name": track.name} if track else None,
+        "tracks": [{"id": t.id, "name": t.name} for t in mine],
+        "judging_at": _utc(at), "meet_url": url, "winners": judging.winners_count(h),
+        "reports_open": is_open, "reports_from": _utc(judging.reports_from(h, track)),
+        "count": len(teams),
+        "teams": [_team_row(db, user, t) for t in teams] if is_open else [],
+    }
+
+
+def _my_team(db: Session, user: User, hackathon_id: int, team_id: int):
+    team = db.get(Team, team_id)
+    if not team or team.hackathon_id != hackathon_id:
+        raise HTTPException(status_code=404, detail="Team not found")
+    h, track, _ = _my_track(db, user, hackathon_id, team.track_id) if team.track_id else _my_track(db, user, hackathon_id, None)
+    if not any(t.id == team.id for t in judging.finalist_teams(db, h, track)):
+        raise HTTPException(status_code=404, detail="This team is not one of your finalists")
+    if not judging.reports_open(h, track):
+        opens = judging.reports_from(h, track)
+        raise HTTPException(status_code=403, detail=f"Teams open on judging day{opens and ' (' + opens.strftime('%d %b') + ')' or ''}")
+    return h, track, team
+
+
+def _rubric_out(db: Session, h: Hackathon, track: Optional[Track]) -> dict:
+    criteria = judging.judge_rubric(track)
+    return {"criteria": criteria, "total": sum(c["max"] for c in criteria), "custom": criteria is not judging.DEFAULT_JUDGE_RUBRIC}
+
+
+@router.get("/me/hackathons/{hackathon_id}/teams/{team_id}")
+def my_team(hackathon_id: int, team_id: int, db: Session = Depends(get_db), user: User = Depends(_panel_user)):
+    h, track, team = _my_team(db, user, hackathon_id, team_id)
+    sub = judging.judged_submission(team)
+    ev = sub.evaluation if sub else None
+    mark = next((j for j in sub.judge_scores if j.judge_id == user.id), None) if sub else None
+    cats = []
+    if ev:
+        maxes = ev.category_max_points or {}
+        for name, score in (ev.category_scores or {}).items():
+            cats.append({"name": name, "score": score, "max": maxes.get(name) or 0})
+    from app.models import ParticipantProfile
+
+    profiles = {p.user_id: p for p in db.query(ParticipantProfile).filter(ParticipantProfile.user_id.in_({m.user_id for m in team.members} or {0}))}
+    members = []
+    for m in sorted(team.members, key=lambda m: (m.role != "leader", m.id)):
+        p = profiles.get(m.user_id)
+        members.append({"name": (p.full_name if p else None) or m.user.display_name or m.user.username,
+                        "college": p.college if p else None, "leader": m.role == "leader"})
+    return {
+        "hackathon": {"id": h.id, "name": h.name},
+        "track": {"id": track.id, "name": track.name} if track else None,
+        "team": {"id": team.id, "name": team.name, "members": members},
+        "submission": {
+            "id": sub.id, "type": sub.type.value if hasattr(sub.type, "value") else sub.type,
+            "submission_url": sub.submission_url, "github_url": sub.github_url, "ppt_url": sub.ppt_url,
+            "round_number": sub.round_number,
+        } if sub else None,
+        "report": {
+            "ai_score": ev.total_score, "verdict": ev.verdict, "categories": cats,
+            "strengths": ev.key_strengths or [], "improvements": ev.areas_for_improvement or [],
+            "flags": [str(f) for f in (ev.review_flags or [])], "questions": ev.judge_questions or [],
+            "summary": ev.overall_assessment,
+        } if ev else None,
+        "rubric": _rubric_out(db, h, track),
+        "mine": {"score": mark.score, "marks": mark.marks or {}, "comment": mark.comment} if mark else None,
+    }
+
+
+class TeamScoreIn(BaseModel):
+    marks: dict
+    comment: Optional[str] = None
+
+    @field_validator("comment")
+    @classmethod
+    def _comment(cls, v):
+        if v is None:
+            return None
+        v = v.strip()
+        if len(v) > 2000:
+            raise ValueError("Keep your note under 2000 characters")
+        return v or None
+
+
+@router.put("/me/hackathons/{hackathon_id}/teams/{team_id}/score")
+def score_team(hackathon_id: int, team_id: int, payload: TeamScoreIn, db: Session = Depends(get_db),
+               user: User = Depends(_panel_user)):
+    h, track, team = _my_team(db, user, hackathon_id, team_id)
+    sub = judging.judged_submission(team)
+    if not sub:
+        raise HTTPException(status_code=400, detail="This team has not submitted anything to score")
+    criteria = judging.judge_rubric(track)
+    marks = {}
+    for c in criteria:
+        value = payload.marks.get(c["name"])
+        if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= c["max"]:
+            raise HTTPException(status_code=400, detail=f'Give "{c["name"]}" a whole number from 0 to {c["max"]}')
+        marks[c["name"]] = value
+    total = sum(marks.values())
+    mark = db.query(JudgeScore).filter(JudgeScore.submission_id == sub.id, JudgeScore.judge_id == user.id).first()
+    if mark:
+        mark.score, mark.marks, mark.comment = total, marks, payload.comment
+    else:
+        mark = JudgeScore(submission_id=sub.id, judge_id=user.id, score=total, marks=marks, comment=payload.comment)
+        db.add(mark)
     db.commit()
-    status_of = {(a.hackathon_id, a.track_id): a.status for a in _mine(db, user)}
-    out = []
-    for h in db.query(Hackathon).options(selectinload(Hackathon.tracks)).order_by(Hackathon.start_date.desc()):
-        if not can_see_hackathon(user, h):
-            continue
-        tracks = [{
-            "id": t.id, "name": t.name, "label": t.label, "areas": t.areas or [], "match": _match(t, areas),
-            "status": status_of.get((h.id, t.id)),
-        } for t in h.tracks]
-        out.append({
-            "id": h.id, "name": h.name, "partner_name": h.partner_name,
-            "start_date": _utc(h.start_date), "end_date": _utc(h.end_date),
-            "judging_at": _utc(h.judging_at), "ended": _ended(h, now),
-            "pinned": h.pinned_at is not None,
-            "tracks": tracks,
-            "status": status_of.get((h.id, None)),  # whole-contest interest or assignment
-        })
-    out.sort(key=lambda c: (not c["pinned"], c["ended"]))
-    return out
+    log.info("Judge %s scored team %s (submission %s): %s", user.id, team.id, sub.id, total)
+    return {"score": total, "marks": marks, "comment": mark.comment}
+
+
+@router.get("/me/rubric")
+def my_rubric(hackathon_id: Optional[int] = None, track_id: Optional[int] = None, db: Session = Depends(get_db),
+              user: User = Depends(_panel_user)):
+    """The track's judge rubric and, for reference, the rubric the teams' files were scored with."""
+    if hackathon_id is None:
+        rows = _judge_tracks(db, user)
+        if not rows:
+            return {"hackathon": None, "track": None, "tracks": [], "rubric": {"criteria": judging.DEFAULT_JUDGE_RUBRIC, "total": 1000, "custom": False}, "files": None}
+        hackathon_id = rows[0][0].id
+        track_id = rows[0][1].id if rows[0][1] else None
+    h, track, mine = _my_track(db, user, hackathon_id, track_id)
+    return {
+        "hackathon": {"id": h.id, "name": h.name},
+        "track": {"id": track.id, "name": track.name} if track else None,
+        "tracks": [{"hackathon_id": hh.id, "hackathon_name": hh.name, "track_id": t.id if t else None, "track_name": t.name if t else None}
+                   for hh, t, *_ in _judge_tracks(db, user)],
+        "rubric": _rubric_out(db, h, track),
+        "files": judging.file_rubric(db, h, track),
+    }
 
 
 class InterestIn(BaseModel):
@@ -445,27 +532,17 @@ def _check_track(db: Session, hackathon_id: int, track_id: Optional[int]) -> Hac
     return h
 
 
+ASSIGNED_ONLY = "Judges are assigned to tracks by the Zeckathon team. Write to contactus@zetheta.com to judge a contest."
+
+
 @router.post("/me/interest", status_code=status.HTTP_201_CREATED)
-def show_interest(payload: InterestIn, db: Session = Depends(get_db), user: User = Depends(_panel_user)):
-    h = _check_track(db, payload.hackathon_id, payload.track_id)
-    if _ended(h, dt.datetime.utcnow()):
-        raise HTTPException(status_code=400, detail="This contest has ended")
-    row = _assignment(db, h.id, payload.track_id, user.id)
-    if not row:
-        row = JudgeAssignment(hackathon_id=h.id, track_id=payload.track_id, user_id=user.id, status="interested")
-        db.add(row)
-        db.commit()
-        log.info("Judge %s interested in hackathon %s track %s", user.id, h.id, payload.track_id)
-    return {"status": row.status}
+def show_interest(payload: InterestIn, user: User = Depends(_panel_user)):
+    raise HTTPException(status_code=403, detail=ASSIGNED_ONLY)
 
 
 @router.delete("/me/interest", status_code=status.HTTP_204_NO_CONTENT)
-def withdraw_interest(hackathon_id: int, track_id: Optional[int] = None, db: Session = Depends(get_db),
-                      user: User = Depends(_panel_user)):
-    row = _assignment(db, hackathon_id, track_id, user.id)
-    if row and row.status == "interested":
-        db.delete(row)
-        db.commit()
+def withdraw_interest(hackathon_id: int, track_id: Optional[int] = None, user: User = Depends(_panel_user)):
+    raise HTTPException(status_code=403, detail=ASSIGNED_ONLY)
 
 
 # ------------------------------------------------------------------ reports
@@ -764,6 +841,8 @@ def add_judge(hackathon_id: int, payload: AssignIn, db: Session = Depends(get_db
               user: User = Depends(require_permission("edit_hackathon"))):
     h = _managed(db, hackathon_id, user)
     _check_track(db, h.id, payload.track_id)
+    if h.tracks and payload.track_id is None:
+        raise HTTPException(status_code=400, detail="Pick the track this judge will judge")
     login = payload.login.strip()
     judge = db.query(User).filter((User.username == login) | (User.email == login.lower())).first()
     if not judge or not judge.is_active:
@@ -792,6 +871,8 @@ def update_judge(hackathon_id: int, assignment_id: int, payload: AssignmentUpdat
         raise HTTPException(status_code=404, detail="Judge not found on this hackathon")
     if "track_id" in payload.model_fields_set:
         _check_track(db, h.id, payload.track_id)
+        if h.tracks and payload.track_id is None:
+            raise HTTPException(status_code=400, detail="Judges judge one track; pick a track")
         clash = _assignment(db, h.id, payload.track_id, row.user_id)
         if clash and clash.id != row.id:
             raise HTTPException(status_code=400, detail="This judge is already on that track")
@@ -812,6 +893,110 @@ def remove_judge(hackathon_id: int, assignment_id: int, db: Session = Depends(ge
     if row and row.hackathon_id == h.id:
         db.delete(row)
         db.commit()
+
+
+@staff_router.get("/{hackathon_id}/judging")
+def judging_setup(hackathon_id: int, db: Session = Depends(get_db),
+                  user: User = Depends(require_permission("edit_hackathon"))):
+    """Organisers: the judges' brief, finalists and each track's judge rubric."""
+    h = _managed(db, hackathon_id, user)
+    b = judging.brief(h)
+    teams = db.query(Team).filter(Team.hackathon_id == h.id).order_by(Team.name).all()
+    picked = set(b["finalists"] or [])
+    return {
+        "brief": {k: v for k, v in b.items() if k != "finalists"},
+        "finalists": [t.id for t in teams if t.id in picked],
+        "teams": [{"id": t.id, "name": t.name, "track_id": t.track_id} for t in teams],
+        "tracks": [{"id": t.id, "name": t.name, "rubric": t.judge_rubric if judging.valid_rubric(t.judge_rubric) is None else None}
+                   for t in h.tracks],
+        "default_rubric": judging.DEFAULT_JUDGE_RUBRIC,
+    }
+
+
+class BriefIn(BaseModel):
+    onboarding_at: Optional[dt.datetime] = None
+    onboarding_url: Optional[str] = None
+    onboarding_note: Optional[str] = None
+    statements_at: Optional[dt.datetime] = None
+    review_minutes: Optional[int] = None
+    pitch_minutes: Optional[int] = None
+    qa_minutes: Optional[int] = None
+    finalists: Optional[List[int]] = None
+
+    @field_validator("onboarding_url")
+    @classmethod
+    def _url(cls, v):
+        if v is None:
+            return None
+        v = v.strip()
+        if v and not v.startswith("https://"):
+            raise ValueError("The meeting link must start with https://")
+        return v or None
+
+    @field_validator("onboarding_note")
+    @classmethod
+    def _note(cls, v):
+        return (v.strip()[:200] or None) if v is not None else None
+
+    @field_validator("review_minutes", "pitch_minutes", "qa_minutes")
+    @classmethod
+    def _minutes(cls, v):
+        if v is not None and not 0 <= v <= 600:
+            raise ValueError("Minutes must be between 0 and 600")
+        return v
+
+
+def _naive_utc(value: Optional[dt.datetime]) -> Optional[str]:
+    if value is None:
+        return None
+    if value.tzinfo:
+        value = value.astimezone(dt.timezone.utc).replace(tzinfo=None)
+    return value.isoformat() + "Z"
+
+
+@staff_router.put("/{hackathon_id}/judging")
+def save_judging(hackathon_id: int, payload: BriefIn, db: Session = Depends(get_db),
+                 user: User = Depends(require_permission("edit_hackathon"))):
+    h = _managed(db, hackathon_id, user)
+    b = judging.brief(h)
+    for field in payload.model_fields_set:
+        value = getattr(payload, field)
+        if field in ("onboarding_at", "statements_at"):
+            value = _naive_utc(value)
+        elif field == "finalists":
+            ids = {t.id for t in db.query(Team.id).filter(Team.hackathon_id == h.id)}
+            bad = [i for i in (value or []) if i not in ids]
+            if bad:
+                raise HTTPException(status_code=400, detail="Some finalist teams are not in this hackathon")
+            value = sorted(set(value or []))
+        elif value is None and field in ("review_minutes", "pitch_minutes", "qa_minutes"):
+            value = judging.BRIEF_DEFAULTS[field]
+        b[field] = value
+    h.judge_brief = b
+    db.commit()
+    return judging_setup(hackathon_id, db, user)
+
+
+class RubricIn(BaseModel):
+    criteria: Optional[List[dict]] = None  # None = back to the default
+
+
+@staff_router.put("/{hackathon_id}/judging/tracks/{track_id}/rubric")
+def save_track_rubric(hackathon_id: int, track_id: int, payload: RubricIn, db: Session = Depends(get_db),
+                      user: User = Depends(require_permission("edit_hackathon"))):
+    h = _managed(db, hackathon_id, user)
+    track = next((t for t in h.tracks if t.id == track_id), None)
+    if track is None:
+        raise HTTPException(status_code=404, detail="Track not found")
+    if payload.criteria is None:
+        track.judge_rubric = None
+    else:
+        problem = judging.valid_rubric(payload.criteria)
+        if problem:
+            raise HTTPException(status_code=400, detail=problem)
+        track.judge_rubric = judging.clean_rubric(payload.criteria)
+    db.commit()
+    return judging_setup(hackathon_id, db, user)
 
 
 def public_judges(db: Session, hackathon_id: int) -> List[dict]:

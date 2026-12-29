@@ -6,11 +6,11 @@ import { Track } from '../types';
 import { formatError } from '../utils/formatError';
 import { toDatetimeLocalValue } from '../utils/hackathon';
 import DateTimeInput from './DateTimeInput';
+import JudgingSetup from './JudgingSetup';
 
 /**
- * Organisers: the final judging session (date and meeting link) and the judges on this
- * hackathon. Judges ask to judge a track from their panel; organisers confirm them here,
- * or add a judge account directly.
+ * Organisers: the final judging session (date and meeting link), the judges on this hackathon
+ * (each assigned to one track), and the judges' brief, finalists and track rubrics.
  */
 export default function JudgesManager({
   hackathonId,
@@ -87,8 +87,8 @@ export default function JudgesManager({
     <section className="glass-panel p-6 mb-6">
       <h2 className="font-pixel text-sm text-white mb-1">JUDGES</h2>
       <p className="text-xs text-slate-400 mb-4">
-        Judges ask to judge a track from their judges' panel, and you confirm them here. Confirmed judges see the session, their teams'
-        reports and the meeting link on their dashboard.
+        Assign each judge to one track. They see only that track: the session, the meeting link, and from judging day their finalist
+        teams, which they score with the track's judge rubric.
       </p>
       {error && <p className="text-sm text-neon-pink mb-3">{error}</p>}
       {notice && <p className="text-sm text-neon-cyan mb-3">{notice}</p>}
@@ -113,7 +113,7 @@ export default function JudgesManager({
 
       {interested.length > 0 && (
         <>
-          <h3 className="text-xs pixel-caps text-yellow-300 mb-2">Asked to judge ({interested.length})</h3>
+          <h3 className="text-xs pixel-caps text-yellow-300 mb-2">Asked to judge earlier ({interested.length})</h3>
           <ul className="space-y-2 mb-5">
             {interested.map((j) => (
               <li key={j.id} className="p-3 rounded-lg border border-yellow-400/30 flex flex-wrap items-center gap-3">
@@ -139,7 +139,7 @@ export default function JudgesManager({
               {tracks.length > 0 && (
                 <select className="rounded px-2 py-1.5 neon-input text-xs" value={j.track_id ?? ''} aria-label={`Track for ${j.name}`}
                   onChange={(e) => run(() => judgesApi.change(hackathonId, j.id, { track_id: trackId(e.target.value) }), 'Track changed.')}>
-                  <option value="">Whole contest</option>
+                  {j.track_id == null && <option value="">Pick a track</option>}
                   {tracks.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                 </select>
               )}
@@ -169,17 +169,19 @@ export default function JudgesManager({
         <label className="block">
           <span className="block text-[11px] pixel-caps text-slate-400 mb-1">Track</span>
           <select className={input} value={track} onChange={(e) => setTrack(e.target.value)}>
-            <option value="">Whole contest</option>
+            <option value="">{tracks.length ? 'Pick a track' : 'Whole contest'}</option>
             {tracks.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </label>
-        <button type="submit" disabled={busy || !login.trim()} className="px-4 py-2 rounded neon-btn neon-btn-primary text-xs disabled:opacity-50">
+        <button type="submit" disabled={busy || !login.trim() || (tracks.length > 0 && !track)} className="px-4 py-2 rounded neon-btn neon-btn-primary text-xs disabled:opacity-50">
           Add judge
         </button>
         <p className="text-[11px] text-slate-500 sm:col-span-3">
           The account must have the judge role. Create judge accounts in the admin panel; they set up their profile on first login.
         </p>
       </form>
+
+      <JudgingSetup hackathonId={hackathonId} />
     </section>
   );
 }

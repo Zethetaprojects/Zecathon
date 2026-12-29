@@ -202,7 +202,14 @@ export default function Navbar() {
 
   const publicLinks = PUBLIC_LINKS.map((l) => (isHome && l.key === 'how' ? { ...l, to: '/#how', section: true } : l));
 
-  const userLinks: NavItem[] = user
+  const userLinks: NavItem[] = user?.role === 'judge'
+    ? [
+        { key: '/dashboard', label: 'Dashboard', to: '/dashboard' },
+        { key: '/hackathons', label: 'Hackathons', to: '/hackathons' },
+        { key: '/judge/guide', label: 'Judges Guide', to: '/judge/guide' },
+        { key: '/judge/rubric', label: 'Rubric', to: '/judge/rubric' },
+      ]
+    : user
     ? [
         { key: '/dashboard', label: 'Dashboard', to: '/dashboard' },
         { key: '/hackathons', label: 'Hackathons', to: '/hackathons' },
@@ -222,7 +229,7 @@ export default function Navbar() {
   };
 
   const isOn = (item: NavItem) =>
-    user ? pathname === item.to || pathname.startsWith(item.to + '/') : lit === item.key;
+    user ? pathname === item.to || pathname.startsWith(item.to + '/') || (item.to === '/hackathons' && pathname.startsWith('/judge/hackathons')) : lit === item.key;
 
   return (
     <header className={`v2-nav${scrolled ? ' scrolled' : ''}`}>

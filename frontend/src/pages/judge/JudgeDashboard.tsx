@@ -2,200 +2,215 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { JudgeDashboard as Board, judgesApi } from '../../api/judges';
 import { formatError } from '../../utils/formatError';
-import { calendarLink, day, greeting, range, relative, shortDay, time, monthYear } from '../../utils/judgeDates';
-import PortalMain from '../../components/PortalMain';
+import { calendarLink, greeting, range } from '../../utils/judgeDates';
 import LoadingScreen from '../../components/LoadingScreen';
-import Icon from '../../components/Icon';
+import PortalMain from '../../components/PortalMain';
+import { GUIDE_URL, JudgeFrame, MEET_TEST, clock, clockRange, dayMonth, longDay, plural, plusMinutes, weekday } from './frame';
 
-export const GUIDE_URL = '/judges-guide.pdf';
-const MEET_TEST = 'https://meet.google.com/landing';
+export { GUIDE_URL };
 
+/** The older judge pages' frame (reports, profile). */
 export function JudgeMain({ title, sub, children }: { title: React.ReactNode; sub: React.ReactNode; children: React.ReactNode }) {
   return <PortalMain kicker="Judges' panel" title={title} sub={sub}>{children}</PortalMain>;
 }
 
-const STATUS = {
-  confirmed: ['ok', 'Confirmed'],
-  interested: ['wait', 'Interest sent'],
-  completed: ['off', 'Completed'],
-} as const;
+/** morning / afternoon / evening of a session, in India time. */
+function partOfDay(iso: string | null) {
+  if (!iso) return 'day';
+  const h = Number(new Date(iso).toLocaleString('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' }));
+  return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
+}
 
+/** Judges' dashboard: the track they judge, judging day, what to do before it, and their finalists. */
 export default function JudgeDashboard() {
   const [board, setBoard] = useState<Board | null>(null);
   const [error, setError] = useState('');
-  const [sent, setSent] = useState<Record<number, boolean>>({});
 
-  const load = () => judgesApi.dashboard().then((r) => setBoard(r.data)).catch((err) => setError(formatError(err, 'Could not load your dashboard')));
   useEffect(() => {
-    load();
+    judgesApi.dashboard().then((r) => setBoard(r.data)).catch((err) => setError(formatError(err, 'Could not load your dashboard')));
   }, []);
 
   if (!board) {
-    return error ? <JudgeMain title="Dashboard" sub=""><p className="jx-msg bad">{error}</p></JudgeMain> : <LoadingScreen message="Loading your panel…" />;
+    return error ? <JudgeFrame><p className="jd-msg bad">{error}</p></JudgeFrame> : <LoadingScreen message="Loading your panel…" />;
   }
 
   const first = board.name.split(' ')[0];
-  const next = board.next_session;
-  const tick = async (key: string, done: boolean) => {
+  const tick = (key: string, done: boolean) => {
     setBoard({ ...board, checklist: { ...board.checklist, [key]: done } });
     judgesApi.tick(key, done).catch(() => {});
   };
-  const interested = async (hid: number, tid: number) => {
-    setSent((s) => ({ ...s, [tid]: true }));
-    try {
-      await judgesApi.interest(hid, tid);
-    } catch (err) {
-      setSent((s) => ({ ...s, [tid]: false }));
-      setError(formatError(err, 'Could not send your interest'));
-    }
-  };
+  const c = board.current;
+  const others = board.assignments.filter((a) => !a.ended && !(c && a.hackathon_id === c.hackathon_id && a.track_id === c.track_id));
+  const past = board.assignments.filter((a) => a.ended);
 
-  const pending = board.contests.filter((c) => c.status === 'interested');
-  const upcoming = board.next_contest;
-  const todo = next
-    ? [
-        { key: 'guide', title: 'Read the judge guide', text: 'Rubric, scoring and session flow · 5 min', href: GUIDE_URL, cta: 'Open' },
-        { key: 'meet', title: 'Test your Google Meet setup', text: 'Camera, mic and connection', href: MEET_TEST, cta: 'Test' },
-        { key: 'reports', title: `Review your ${next.teams} team${next.teams === 1 ? "'s" : "s'"} report${next.teams === 1 ? '' : 's'}`,
-          text: next.reports_ready ? 'Ready now' : next.reports_from ? `Available from ${day(next.reports_from, false)}` : 'Available after submissions close',
-          href: next.reports_ready ? '/reports' : null, cta: 'Open' },
-      ]
-    : [
-        // Before any session is booked: the same checklist, with picking tracks instead of reports.
-        { key: 'pick', title: 'Say which tracks you would like to judge', text: pending.length ? `Interest sent for ${pending.map((c) => c.track_name || c.hackathon_name).join(', ')}` : 'The Zeckathon team confirms each judge',
-          href: '/hackathons', cta: 'Pick', done: board.contests.length > 0 },
-        { key: 'guide', title: 'Read the judge guide', text: 'Rubric, scoring and session flow · 5 min', href: GUIDE_URL, cta: 'Open' },
-        { key: 'meet', title: 'Test your Google Meet setup', text: 'Camera, mic and connection', href: MEET_TEST, cta: 'Test' },
-      ];
-  const isDone = (t: { key: string; done?: boolean }) => Boolean(t.done ?? board.checklist[t.key]);
-  const left = todo.filter((t) => !isDone(t)).length;
-  const sessionLine = next
-    ? [next.partner_name || next.hackathon_name, next.judging_at ? `${day(next.judging_at)}, ${time(next.judging_at)} (IST)` : 'Date to be confirmed',
-       'Google Meet', `${next.teams} team${next.teams === 1 ? '' : 's'}`].join(' · ')
-    : '';
-  const sub = next
-    ? `${board.sessions.length === 1 ? 'One session' : `${board.sessions.length} sessions`} coming up${left ? `, and ${left === 1 ? 'one thing' : `${left} things`} to do before it` : ''}.`
-    : `No session booked yet${left ? `, and ${left === 1 ? 'one thing' : `${left} things`} to do before your first one` : ''}.`;
+  if (!c) {
+    return (
+      <JudgeFrame>
+        {!board.setup_done && <p className="jd-msg">Finish your judge profile. <Link className="jd-link" to="/judge/setup">Continue setup</Link></p>}
+        <section className="jd-hero">
+          <div className="jd-hero-main">
+            <p className="jd-hi">{greeting()}, {first}.</p>
+            <h1>No contest yet</h1>
+            <p className="jd-lead">The Zeckathon team assigns each judge to a track. Once you are assigned, your contest, judging day and teams appear here.</p>
+            <div className="jd-acts">
+              <Link className="jd-btn p" to="/judge/guide" onClick={() => tick('guide', true)}>Open Judges Guide</Link>
+              <Link className="jd-btn" to="/profile">Your profile</Link>
+            </div>
+          </div>
+          <aside className="jd-when">
+            <p>Want to judge a contest?</p>
+            <b className="d3" style={{ margin: '10px 0' }}>Write to us</b>
+            <p><a href="mailto:contactus@zetheta.com">contactus@zetheta.com</a></p>
+          </aside>
+        </section>
+        {past.length > 0 && (
+          <section className="jd-card">
+            <div className="jd-sh"><h2>Contests you judged</h2><Link className="jd-link" to="/hackathons">All</Link></div>
+            <ul className="jd-rows">
+              {past.map((a) => (
+                <li key={`${a.hackathon_id}-${a.track_id}`}>
+                  <div className="t"><b>{a.track_name || a.hackathon_name}</b><small>{a.hackathon_name} · {range(a.start_date, a.end_date)}</small></div>
+                  <Link className="jd-link" to={`/reports?contest=${a.hackathon_id}`}>Results</Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <p className="jd-help">Questions? Write to <a href="mailto:contactus@zetheta.com">contactus@zetheta.com</a></p>
+      </JudgeFrame>
+    );
+  }
+
+  const name = c.track_name || c.hackathon_name;
+  const b = board.brief;
+  const rubricLink = `/judge/rubric?h=${c.hackathon_id}${c.track_id ? `&t=${c.track_id}` : ''}`;
+  const teamsLink = `/judge/hackathons/${c.hackathon_id}${c.track_id ? `?track=${c.track_id}` : ''}`;
+  const todo = [
+    { key: 'onboarding', title: 'Join the onboarding call',
+      text: b?.onboarding_at ? `${longDay(b.onboarding_at)}, ${clock(b.onboarding_at)}${b.onboarding_note ? `, ${b.onboarding_note}` : ''}` : b?.onboarding_note || 'Date to be announced',
+      href: b?.onboarding_url || null },
+    { key: 'guide', title: 'Read the Judges Guide', text: 'How the day runs and how to judge in 4 steps', href: '/judge/guide' },
+    { key: 'rubric', title: `Read the ${name} rubric`, text: 'What to score, and what earns high and low marks', href: rubricLink },
+    { key: 'statements', title: `Read the ${name} problem statements`,
+      text: b?.statements_at ? `Released on ${dayMonth(b.statements_at)}` : 'Released when the contest starts',
+      href: `/hackathons/${c.hackathon_id}` },
+    { key: 'meet', title: 'Test Google Meet', text: 'Check your camera, mic and connection', href: MEET_TEST },
+  ];
+  const done = todo.filter((t) => board.checklist[t.key]).length;
+  const at = c.judging_at;
+  const review = b?.review_minutes ?? 60;
+  const perTeam = (b?.pitch_minutes ?? 5) + (b?.qa_minutes ?? 10);
 
   return (
-    <JudgeMain title={`${greeting()}, ${first}`} sub={sub}>
-      {error && <p className="jx-msg bad">{error}</p>}
-      {!board.setup_done && (
-        <p className="jx-msg ok">
-          Finish your judge profile so organisers can match you to tracks. <Link className="jx-a" to="/judge/setup">Continue setup</Link>
-        </p>
-      )}
+    <JudgeFrame>
+      {error && <p className="jd-msg bad">{error}</p>}
+      {!board.setup_done && <p className="jd-msg">Finish your judge profile. <Link className="jd-link" to="/judge/setup">Continue setup</Link></p>}
 
-      {next ? (
-        <section className="jx-card jx-next">
-          <div>
-            <p className="jx-k">Next session{next.judging_at ? ` · ${relative(next.judging_at)}` : ''}</p>
-            <h2>{next.track_name || next.hackathon_name}</h2>
-            <p className="jx-m">{sessionLine}</p>
-            {next.meet_url ? (
-              <p className="jx-note"><Icon name="video" />Meeting link: <a className="jx-a" href={next.meet_url} target="_blank" rel="noreferrer">{next.meet_url.replace(/^https:\/\//, '')}</a></p>
-            ) : (
-              <p className="jx-note"><Icon name="clock" />The meeting link and your teams' reports will appear here before the session.</p>
-            )}
+      <section className="jd-hero">
+        <div className="jd-hero-main">
+          <p className="jd-hi">{greeting()}, {first}. You are judging</p>
+          <h1>{name}</h1>
+          <p className="jd-lead">
+            {c.teams ? `${plural(c.teams, 'finalist team')}. The top ${c.winners} win.` : 'Your finalist teams are announced before judging day.'}
+          </p>
+          <div className="jd-acts">
+            <Link className="jd-btn p" to="/judge/guide" onClick={() => tick('guide', true)}>Open Judges Guide</Link>
+            <Link className="jd-btn" to={rubricLink} onClick={() => tick('rubric', true)}>Open {name} rubric</Link>
           </div>
-          <div className="jx-acts">
-            {next.judging_at && (
-              <a className="db-btn y" target="_blank" rel="noreferrer"
-                href={calendarLink(`Zeckathon judging: ${next.track_name || next.hackathon_name}`, next.judging_at,
-                  `${next.hackathon_name}${next.meet_url ? `\nGoogle Meet: ${next.meet_url}` : ''}\nJudge guide: ${window.location.origin}${GUIDE_URL}`)}>
-                <Icon name="calendar" />Add to calendar
-              </a>
-            )}
-            <a className="db-btn g" href={GUIDE_URL} target="_blank" rel="noreferrer" onClick={() => tick('guide', true)}>Judge guide</a>
-          </div>
-        </section>
-      ) : (
-        <section className="jx-card jx-next">
-          <div>
-            <p className="jx-k">{pending.length ? 'Waiting for confirmation' : upcoming ? (upcoming.start_date && new Date(upcoming.start_date) <= new Date() ? 'Contest running now' : `Next contest${upcoming.start_date ? ` · ${relative(upcoming.start_date)}` : ''}`) : 'Judges\' panel'}</p>
-            <h2>{pending.length ? pending[0].track_name || pending[0].hackathon_name : upcoming ? upcoming.name : 'Get ready to judge'}</h2>
-            <p className="jx-m">
-              {pending.length
-                ? [pending[0].hackathon_name, pending[0].date ? shortDay(pending[0].date) : null, 'Interest sent'].filter(Boolean).join(' · ')
-                : upcoming
-                  ? [upcoming.partner_name || 'Zeckathon', range(upcoming.start_date, upcoming.end_date), upcoming.judging_at ? `Judging ${day(upcoming.judging_at, false)}` : null,
-                     upcoming.tracks ? `${upcoming.tracks} track${upcoming.tracks === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ')
-                  : 'New contests appear here as soon as they are announced.'}
-            </p>
-            <p className="jx-note"><Icon name="clock" />{pending.length ? 'The Zeckathon team will confirm you. Your session, meeting link and teams appear here then.' : 'Pick the tracks you would like to judge. Your session, meeting link and teams appear here once you are confirmed.'}</p>
-          </div>
-          <div className="jx-acts">
-            <Link className="db-btn y" to="/hackathons"><Icon name="flag" />{pending.length ? 'My contests' : 'Pick tracks'}</Link>
-            <a className="db-btn g" href={GUIDE_URL} target="_blank" rel="noreferrer" onClick={() => tick('guide', true)}>Judge guide</a>
-          </div>
-        </section>
-      )}
+          {c.track_name && <p className="jd-also">{c.hackathon_name}{others.length ? ' · ' : ''}
+            {others.length > 0 && <>Also judging {others.map((o, i) => (
+              <span key={`${o.hackathon_id}-${o.track_id}`}>{i ? ', ' : ''}<Link to={`/judge/hackathons/${o.hackathon_id}${o.track_id ? `?track=${o.track_id}` : ''}`}>{o.track_name || o.hackathon_name}</Link></span>
+            ))}</>}
+          </p>}
+        </div>
+        <aside className="jd-when">
+          <p>We need you on</p>
+          {at ? (
+            <>
+              <b className="d1">{weekday(at)}</b>
+              <b className="d2">{dayMonth(at)}</b>
+              <b className="d3">{clock(at)} onwards</b>
+              {c.meet_url ? (
+                <p>Live on Google Meet. <a href={c.meet_url} target="_blank" rel="noreferrer">Join the meeting</a></p>
+              ) : (
+                <p>Live on Google Meet. Your joining link will appear here.</p>
+              )}
+              <small>
+                <a target="_blank" rel="noreferrer" href={calendarLink(`Zeckathon judging: ${name}`, at,
+                  `${c.hackathon_name}${c.meet_url ? `\nGoogle Meet: ${c.meet_url}` : ''}\nJudges Guide: ${window.location.origin}${GUIDE_URL}`)}>Add to calendar</a>
+              </small>
+            </>
+          ) : (
+            <>
+              <b className="d2" style={{ marginTop: 10 }}>Date to be</b>
+              <b className="d2">confirmed</b>
+              <p style={{ marginTop: 18 }}>Live on Google Meet. The date and your joining link will appear here.</p>
+            </>
+          )}
+        </aside>
+      </section>
 
-      {(
-        <section className="jx-card jx-t1">
-          <div className="jx-sh"><h3>{next ? `Before ${next.judging_at ? shortDay(next.judging_at, false) : 'the session'}` : 'Before your first session'}</h3><span>{left ? `${left} left` : 'All done'}</span></div>
-          <ul className="jx-todo">
+      <div className="jd-grid">
+        <section className="jd-card">
+          <div className="jd-sh"><h2>Before the day</h2><span>{done} of {todo.length} done</span></div>
+          <ul className="jd-todo">
             {todo.map((t) => {
-              const done = isDone(t);
+              const on = Boolean(board.checklist[t.key]);
+              const external = t.href && !t.href.startsWith('/judge') && !t.href.startsWith('/hackathons');
               return (
                 <li key={t.key}>
-                  <span className={`jx-ck${done ? ' ok' : ''}`} role="checkbox" aria-checked={done} tabIndex={0} aria-label={`Mark "${t.title}" done`}
-                    onClick={() => t.key !== 'pick' && tick(t.key, !done)}
-                    onKeyDown={(e) => { if ((e.key === ' ' || e.key === 'Enter') && t.key !== 'pick') { e.preventDefault(); tick(t.key, !done); } }}></span>
-                  <div><b>{t.title}</b><small>{t.text}</small></div>
-                  {t.href ? (
-                    t.href.startsWith('/') && !t.href.endsWith('.pdf') ? <Link className="jx-b" to={t.href} onClick={() => t.key !== 'pick' && tick(t.key, true)}>{t.cta}</Link>
-                      : <a className="jx-b" href={t.href} target="_blank" rel="noreferrer" onClick={() => tick(t.key, true)}>{t.cta}</a>
-                  ) : (
-                    <span className="jx-lk0"><Icon name="lock" />{next?.reports_from ? day(next.reports_from, false) : 'Soon'}</span>
-                  )}
+                  <button type="button" className={`jd-ck${on ? ' on' : ''}`} role="checkbox" aria-checked={on}
+                    aria-label={`Mark "${t.title}" ${on ? 'not done' : 'done'}`} onClick={() => tick(t.key, !on)} />
+                  <div>
+                    <b>
+                      {t.href ? (external
+                        ? <a href={t.href} target="_blank" rel="noreferrer" onClick={() => tick(t.key, true)}>{t.title}</a>
+                        : <Link to={t.href} onClick={() => tick(t.key, true)}>{t.title}</Link>) : t.title}
+                    </b>
+                    <small>{t.text}</small>
+                  </div>
                 </li>
               );
             })}
           </ul>
         </section>
-      )}
 
-      <div className="jx-2">
-        <section className="jx-card jx-t2">
-          <div className="jx-sh"><h3>My contests</h3><Link className="jx-a" to="/reports">All reports</Link></div>
-          {board.contests.length ? (
-            <ul className="jx-list jx-mine">
-              {board.contests.map((c) => {
-                const [cls, label] = STATUS[c.status];
-                const detail = c.status === 'completed' ? `${monthYear(c.date)} · ${c.scored} scored` : `${c.track_name ? c.hackathon_name : 'Whole contest'}${c.date ? ` · ${shortDay(c.date)}` : ''}`;
-                return (
-                  <li key={`${c.hackathon_id}-${c.track_id}`}>
-                    <div><b>{c.track_name || c.hackathon_name}</b><small>{detail}</small></div>
-                    <span className={`jx-st ${cls}`}><i></i>{label}</span>
-                    {c.status === 'completed' || c.scored ? <Link className="jx-a" to={`/reports?contest=${c.hackathon_id}`}>Results</Link> : <span></span>}
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="jx-empty">No contests yet. Pick one from Open for you or Hackathons.</p>
-          )}
-        </section>
-        <section className="jx-card jx-t3">
-          <div className="jx-sh"><h3>Open for you</h3><Link className="jx-a" to="/hackathons">All contests</Link></div>
-          {board.open_for_you.length ? (
-            <ul className="jx-list">
-              {board.open_for_you.map((o) => (
-                <li key={o.track_id}>
-                  <div><b>{o.track_name}</b><small>{[o.hackathon_name, o.date ? shortDay(o.date, false) : null, o.areas.join(', ')].filter(Boolean).join(' · ')}</small></div>
-                  {sent[o.track_id] ? <span className="jx-st wait"><i></i>Interest sent</span>
-                    : <button type="button" className="jx-b" onClick={() => interested(o.hackathon_id, o.track_id)}>I'm interested</button>}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="jx-empty">No open tracks right now. New contests appear here as soon as they are announced.</p>
-          )}
-          <p className="jx-fine">{board.open_matched ? 'Matched to your expertise.' : 'Open tracks. Add your areas of expertise to see the best matches first.'} The Zeckathon team confirms each judge.</p>
+        <section className="jd-card">
+          <h2>Judge's {partOfDay(at)}</h2>
+          <div className="jd-tl">
+            <div>
+              <em>{at ? clockRange(at, plusMinutes(at, review)) : `First ${review} minutes`}</em>
+              <b>Review</b>
+              <p>Go through each team's reports and submission, and read the suggested questions.</p>
+            </div>
+            <div>
+              <em>{at ? `${clock(plusMinutes(at, review))} onwards` : 'Then'}</em>
+              <b>Pitching round</b>
+              <p>{perTeam} minutes per team: a {b?.pitch_minutes ?? 5}-minute pitch, then {b?.qa_minutes ?? 10} minutes for your questions.</p>
+            </div>
+            <div>
+              <b>Then score each team</b>
+              <p>Give every team one mark out of 1000, using the {name} rubric.</p>
+            </div>
+          </div>
         </section>
       </div>
-      <p className="jx-help">Questions? Write to <a href="mailto:contactus@zetheta.com">contactus@zetheta.com</a></p>
-    </JudgeMain>
+
+      <section className="jd-strip">
+        <div>
+          <h2>{c.teams ? `Your ${plural(c.teams, 'finalist team')}` : 'Your finalist teams'}</h2>
+          <p>
+            {c.reports_open
+              ? c.teams ? `Read their reports and submissions, then score them. ${c.scored} of ${c.teams} scored.` : 'Your finalists will appear here.'
+              : `Their reports, submissions and suggested questions will be here on ${c.reports_from ? dayMonth(c.reports_from) : 'judging day'}.`}
+          </p>
+        </div>
+        {c.reports_open
+          ? <Link className="jd-btn p" to={teamsLink}>Open your teams</Link>
+          : <Link className="jd-link" to="/judge/preview">See how judging day will look</Link>}
+      </section>
+
+      <p className="jd-help">Questions? Write to <a href="mailto:contactus@zetheta.com">contactus@zetheta.com</a></p>
+    </JudgeFrame>
   );
 }

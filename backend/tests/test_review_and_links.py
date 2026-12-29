@@ -44,6 +44,9 @@ def test_resolving_a_review_clears_the_flag_and_stays_internal(auth_client, part
     assert ev["needs_review"] is True
 
     assert participant_client.put(f"/api/submissions/{sid}/review", json={"note": "fine"}).status_code == 403
+    # Judges review only the teams of the contest (track) they are assigned to.
+    assert judge_client.put(f"/api/submissions/{sid}/review", json={"note": "fine"}).status_code == 403
+    assert auth_client.post(f"/api/hackathons/{hid}/judges", json={"login": "judge9"}).status_code == 201
     assert judge_client.put(f"/api/submissions/{sid}/review", json={"note": "  "}).status_code == 422
     r = judge_client.put(f"/api/submissions/{sid}/review", json={"note": "Checked the repo; the low score is fair."})
     assert r.status_code == 200, r.text

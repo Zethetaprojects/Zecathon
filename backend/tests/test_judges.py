@@ -1,7 +1,7 @@
-"""The judges' panel: setup, interest, organisers confirming, dashboard, reports, certificates."""
+"""The judges' panel: setup, track assignments, judging day, rubric scoring, reports, certificates."""
 from datetime import datetime, timedelta
 
-from app.models import Evaluation, Hackathon, User
+from app.models import Evaluation, Hackathon, JudgeScore, Submission, User
 from tests.test_rounds import _iso, _setup, _submit, judge_client, second_participant  # noqa: F401  (fixtures)
 
 
@@ -56,48 +56,86 @@ def test_temporary_password_is_replaced_without_retyping(db, judge_client):
     assert judge_client.put("/api/auth/me/password", json={"new_password": "Third123!x"}).status_code == 400
 
 
-def test_interest_confirm_dashboard_and_open_for_you(db, auth_client, judge_client, participant_client):
-    hid, _, (team,) = _setup(auth_client, participant_client)
+def test_assigned_tracks_only_teams_open_on_judging_day_and_rubric_scoring(db, auth_client, judge_client, participant_client,
+                                                                          second_participant):
+    hid, ps, (t1, t2) = _setup(auth_client, participant_client, second_participant)
     invest, hr = _tracks(auth_client, hid, ("Invest-Thon", ["Investing & markets"]), ("HR-Thon", ["HR & talent"]))
-    judge_client.put("/api/judges/me", json={"areas": ["Investing & markets"]})
+    auth_client.put(f"/api/teams/{t1}/track", json={"track_id": invest})
+    auth_client.put(f"/api/teams/{t2}/track", json={"track_id": hr})
+    s1 = _submit(participant_client, t1, ps).json()["id"]
 
+    # Nothing to see, and judges can't ask to judge.
     board = judge_client.get("/api/judges/me/dashboard").json()
-    assert board["next_session"] is None
-    assert [o["track_name"] for o in board["open_for_you"]] == ["Invest-Thon"]  # matches expertise only
+    assert board["current"] is None and board["assignments"] == []
+    assert judge_client.get("/api/judges/me/hackathons").json() == []
+    assert judge_client.post("/api/judges/me/interest", json={"hackathon_id": hid, "track_id": invest}).status_code == 403
+    assert judge_client.get(f"/api/judges/me/hackathons/{hid}/teams").status_code == 404
 
-    contest = next(c for c in judge_client.get("/api/judges/me/hackathons").json() if c["id"] == hid)
-    assert {t["name"]: t["match"] for t in contest["tracks"]} == {"Invest-Thon": True, "HR-Thon": False}
-
-    assert judge_client.post("/api/judges/me/interest", json={"hackathon_id": hid, "track_id": invest}).status_code == 201
-    contest = next(c for c in judge_client.get("/api/judges/me/hackathons").json() if c["id"] == hid)
-    assert next(t for t in contest["tracks"] if t["id"] == invest)["status"] == "interested"
-    assert judge_client.post("/api/judges/me/interest", json={"hackathon_id": hid, "track_id": 99999}).status_code == 400
-
-    # Organisers see the interest and confirm it; the session shows on the dashboard.
-    listed = auth_client.get(f"/api/hackathons/{hid}/judges").json()
-    assert [(j["username"], j["status"], j["track_name"]) for j in listed] == [("judge1", "interested", "Invest-Thon")]
-    assert participant_client.get(f"/api/hackathons/{hid}/judges").status_code == 403
-    r = auth_client.put(f"/api/hackathons/{hid}/judges/{listed[0]['id']}", json={"status": "confirmed"})
-    assert r.json()["status"] == "confirmed"
+    # Organisers assign a track (a contest with tracks needs one).
+    assert auth_client.post(f"/api/hackathons/{hid}/judges", json={"login": "judge1"}).status_code == 400
+    assert auth_client.post(f"/api/hackathons/{hid}/judges", json={"login": "judge1", "track_id": invest}).status_code == 201
     when = datetime.utcnow() + timedelta(days=3)
-    auth_client.put(f"/api/hackathons/{hid}/tracks/{invest}", json={"name": "Invest-Thon", "label": "Tech",
-                                                                      "meet_url": "https://meet.google.com/abc-defg-hij"})
     auth_client.put(f"/api/hackathons/{hid}/track-settings", json={"judging_at": _iso(when)})
-    auth_client.put(f"/api/teams/{team}/track", json={"track_id": invest})
-    board = judge_client.get("/api/judges/me/dashboard").json()
-    nxt = board["next_session"]
-    assert nxt["track_name"] == "Invest-Thon" and nxt["meet_url"] == "https://meet.google.com/abc-defg-hij"
-    assert nxt["judging_at"].startswith(when.strftime("%Y-%m-%dT%H:%M")) and nxt["teams"] == 1
-    assert board["open_for_you"] == [] and board["contests"][0]["status"] == "confirmed"
-    # A confirmed judge can't withdraw by themselves.
-    judge_client.delete(f"/api/judges/me/interest?hackathon_id={hid}&track_id={invest}")
-    assert auth_client.get(f"/api/hackathons/{hid}/judges").json()[0]["status"] == "confirmed"
+    r = auth_client.put(f"/api/hackathons/{hid}/judging", json={"onboarding_note": "Dashboard demo", "onboarding_url": "https://meet.google.com/x",
+                                                                 "pitch_minutes": 6})
+    assert r.status_code == 200 and r.json()["brief"]["pitch_minutes"] == 6
+    assert auth_client.put(f"/api/hackathons/{hid}/judging", json={"onboarding_url": "http://x"}).status_code == 422
+    assert participant_client.get(f"/api/hackathons/{hid}/judging").status_code == 403
 
-    # Track meeting links must be https.
-    r = auth_client.put(f"/api/hackathons/{hid}/tracks/{invest}", json={"name": "Invest-Thon", "meet_url": "javascript:x"})
-    assert r.status_code == 422
-    # Only judge accounts can be added.
-    assert auth_client.post(f"/api/hackathons/{hid}/judges", json={"login": "participant"}).status_code == 400
+    board = judge_client.get("/api/judges/me/dashboard").json()
+    cur = board["current"]
+    assert (cur["track_name"], cur["teams"], cur["reports_open"], cur["winners"]) == ("Invest-Thon", 1, False, 3)
+    assert board["brief"]["onboarding_note"] == "Dashboard demo" and board["brief"]["pitch_minutes"] == 6
+    assert [c["id"] for c in judge_client.get("/api/judges/me/hackathons").json()] == [hid]
+
+    # Before judging day: the count, no teams.
+    listed = judge_client.get(f"/api/judges/me/hackathons/{hid}/teams").json()
+    assert listed["count"] == 1 and listed["teams"] == [] and listed["reports_open"] is False
+    assert judge_client.get(f"/api/judges/me/hackathons/{hid}/teams?track_id={hr}").status_code == 404
+    assert judge_client.get(f"/api/judges/me/hackathons/{hid}/teams/{t1}").status_code == 403
+    assert judge_client.put(f"/api/submissions/{s1}/judge-score", json={"score": 500}).status_code == 200  # old route: finalist, own track
+
+    # Judging day.
+    auth_client.put(f"/api/hackathons/{hid}/track-settings", json={"judging_at": _iso(datetime.utcnow() + timedelta(minutes=1))})
+    listed = judge_client.get(f"/api/judges/me/hackathons/{hid}/teams").json()
+    assert [t["name"] for t in listed["teams"]] == ["Team 1"] and listed["teams"][0]["my_score"] == 500
+    assert judge_client.get(f"/api/judges/me/hackathons/{hid}/teams/{t2}").status_code == 404  # other track
+    s2 = db.query(Submission).filter(Submission.team_id == t2).first()
+    assert s2 is None or judge_client.put(f"/api/submissions/{s2.id}/judge-score", json={"score": 5}).status_code == 403
+
+    team = judge_client.get(f"/api/judges/me/hackathons/{hid}/teams/{t1}").json()
+    assert [c["name"] for c in team["rubric"]["criteria"]] == ["Live task", "Questions"] and team["rubric"]["custom"] is False
+    assert team["team"]["members"][0]["leader"] is True and team["mine"]["score"] == 500
+
+    url = f"/api/judges/me/hackathons/{hid}/teams/{t1}/score"
+    assert judge_client.put(url, json={"marks": {"Live task": 601, "Questions": 10}}).status_code == 400
+    assert judge_client.put(url, json={"marks": {"Live task": 500}}).status_code == 400
+    r = judge_client.put(url, json={"marks": {"Live task": 520, "Questions": 310}, "comment": "Clear answers"})
+    assert r.status_code == 200 and r.json()["score"] == 830
+    assert db.query(JudgeScore).filter(JudgeScore.submission_id == s1).one().marks == {"Live task": 520, "Questions": 310}
+
+    # A track rubric of its own (must add up to 1000), then back to the default.
+    rurl = f"/api/hackathons/{hid}/judging/tracks/{invest}/rubric"
+    assert auth_client.put(rurl, json={"criteria": [{"name": "Pitch", "max": 500}]}).status_code == 400
+    r = auth_client.put(rurl, json={"criteria": [{"name": "Pitch", "max": 400, "bands": [{"from": 300, "to": 400, "text": "Great"}]},
+                                                 {"name": "Risk answers", "max": 600}]})
+    assert r.status_code == 200
+    rub = judge_client.get(f"/api/judges/me/rubric?hackathon_id={hid}&track_id={invest}").json()
+    assert [c["name"] for c in rub["rubric"]["criteria"]] == ["Pitch", "Risk answers"] and rub["rubric"]["custom"] is True
+    assert rub["files"]["kind"] == "tech" and rub["files"]["categories"]
+    assert judge_client.get("/api/judges/me/rubric").json()["track"]["name"] == "Invest-Thon"
+    assert judge_client.put(url, json={"marks": {"Pitch": 300, "Risk answers": 450}}).json()["score"] == 750
+    auth_client.put(rurl, json={"criteria": None})
+    assert judge_client.get(f"/api/judges/me/rubric?hackathon_id={hid}").json()["rubric"]["custom"] is False
+
+    # Finalists picked by organisers: a team left out disappears from the judge's list.
+    t3 = auth_client.post("/api/teams", json={"hackathon_id": hid, "name": "Team 3"}).json()["id"]
+    auth_client.put(f"/api/teams/{t3}/track", json={"track_id": invest})
+    assert len(judge_client.get(f"/api/judges/me/hackathons/{hid}/teams").json()["teams"]) == 2
+    auth_client.put(f"/api/hackathons/{hid}/judging", json={"finalists": [t1]})
+    assert [t["name"] for t in judge_client.get(f"/api/judges/me/hackathons/{hid}/teams").json()["teams"]] == ["Team 1"]
+    assert judge_client.get(f"/api/judges/me/hackathons/{hid}/teams/{t3}").status_code == 404
+    assert auth_client.put(f"/api/hackathons/{hid}/judging", json={"finalists": [999999]}).status_code == 400
 
 
 def test_reports_scope_marks_export_and_certificate(db, auth_client, judge_client, participant_client, second_participant):
@@ -138,7 +176,7 @@ def test_reports_scope_marks_export_and_certificate(db, auth_client, judge_clien
     assert [c["hackathon_id"] for c in judge_client.get("/api/judges/me/certificates").json()] == [hid]
     pdf = judge_client.get(f"/api/judges/me/certificates/{hid}.pdf")
     assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"
-    assert judge_client.get("/api/judges/me/dashboard").json()["contests"][0]["status"] == "completed"
+    assert judge_client.get("/api/judges/me/dashboard").json()["assignments"][0]["ended"] is True
 
 
 def test_log_out_of_all_devices(db, judge_client):

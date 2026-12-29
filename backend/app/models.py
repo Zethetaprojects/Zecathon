@@ -221,6 +221,9 @@ class Hackathon(Base):
     # Final judging session (judges' dashboard); a track may set its own.
     judging_at = Column(DateTime, nullable=True)
     judging_meet_url = Column(String, nullable=True)
+    # The judges' brief (app/services/judging.py BRIEF_FIELDS): onboarding call, when statements are
+    # released, the judging afternoon's timings, and the finalist team ids judges score.
+    judge_brief = Column(JSON, nullable=True)
     # Pinned to the top of the hackathon lists (staff); the latest pin comes first. NULL = not pinned.
     pinned_at = Column(DateTime, nullable=True)
     # Shown to participants (contest page, hackathon list): e.g. "₹30 Lakhs" and the
@@ -265,6 +268,9 @@ class Track(Base):
     # This track's judging session; empty means the hackathon's own.
     judging_at = Column(DateTime, nullable=True)
     meet_url = Column(String, nullable=True)
+    # What judges score in this track: [{"name", "max", "description", "bands": [{"from", "to", "text"}]}],
+    # adding up to 1000. Empty = the platform default (app/services/judging.py DEFAULT_JUDGE_RUBRIC).
+    judge_rubric = Column(JSON, nullable=True)
 
     hackathon = relationship("Hackathon", back_populates="tracks")
 
@@ -589,6 +595,8 @@ class JudgeScore(Base):
     judge_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     score = Column(Integer, nullable=False)
     comment = Column(Text, nullable=True)
+    # Marks per judge-rubric criterion ({"Live task": 520, "Questions": 310}) when scored from the judges' panel.
+    marks = Column(JSON, nullable=True)
     created_at = Column(DateTime, default=dt.datetime.utcnow)
     updated_at = Column(DateTime, default=dt.datetime.utcnow, onupdate=dt.datetime.utcnow)
 
