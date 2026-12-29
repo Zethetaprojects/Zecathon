@@ -969,6 +969,12 @@ def save_judging(hackathon_id: int, payload: BriefIn, db: Session = Depends(get_
             if bad:
                 raise HTTPException(status_code=400, detail="Some finalist teams are not in this hackathon")
             value = sorted(set(value or []))
+            per_track: dict = {}
+            for tid, track_id in db.query(Team.id, Team.track_id).filter(Team.id.in_(value)):
+                per_track[track_id] = per_track.get(track_id, 0) + 1
+            if any(n > judging.FINALISTS_PER_TRACK for n in per_track.values()):
+                raise HTTPException(status_code=400,
+                                    detail=f"Pick at most {judging.FINALISTS_PER_TRACK} finalists a track: judges see only the top {judging.FINALISTS_PER_TRACK}")
         elif value is None and field in ("review_minutes", "pitch_minutes", "qa_minutes"):
             value = judging.BRIEF_DEFAULTS[field]
         b[field] = value

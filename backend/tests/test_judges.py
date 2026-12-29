@@ -137,6 +137,22 @@ def test_assigned_tracks_only_teams_open_on_judging_day_and_rubric_scoring(db, a
     assert judge_client.get(f"/api/judges/me/hackathons/{hid}/teams/{t3}").status_code == 404
     assert auth_client.put(f"/api/hackathons/{hid}/judging", json={"finalists": [999999]}).status_code == 400
 
+    # Judges see only the top six of a track; organisers can pick at most six.
+    more = []
+    for i in range(4, 11):
+        tid = auth_client.post("/api/teams", json={"hackathon_id": hid, "name": f"A Team {i}"}).json()["id"]
+        auth_client.put(f"/api/teams/{tid}/track", json={"track_id": invest})
+        more.append(tid)
+    db.add(Evaluation(submission_id=s1, total_score=700, percentage=70, verdict="GOOD", raw_score=700, multiplier=1.0,
+                      authenticity_band="HIGH_HUMAN_INPUT", category_scores={}, category_max_points={}))
+    db.commit()
+    auth_client.put(f"/api/hackathons/{hid}/judging", json={"finalists": []})
+    shown = [t["name"] for t in judge_client.get(f"/api/judges/me/hackathons/{hid}/teams").json()["teams"]]
+    assert len(shown) == 6 and "Team 1" in shown  # the scored team ranks first, ahead of names that sort earlier
+    r = auth_client.put(f"/api/hackathons/{hid}/judging", json={"finalists": [t1, t3] + more[:5]})
+    assert r.status_code == 400 and "at most 6" in r.json()["detail"]
+    assert auth_client.put(f"/api/hackathons/{hid}/judging", json={"finalists": [t1, t3] + more[:4]}).status_code == 200
+
 
 def test_reports_scope_marks_export_and_certificate(db, auth_client, judge_client, participant_client, second_participant):
     hid, ps, (t1, t2) = _setup(auth_client, participant_client, second_participant)

@@ -4,6 +4,9 @@ import { formatError } from '../utils/formatError';
 import { toDatetimeLocalValue } from '../utils/hackathon';
 import DateTimeInput from './DateTimeInput';
 
+// Judges see only the top six teams of each track (backend: judging.FINALISTS_PER_TRACK).
+const TOP = 6;
+
 type Row = { name: string; max: string; description: string; bands: string };
 
 const toRows = (criteria: RubricCriterion[]): Row[] =>
@@ -116,7 +119,7 @@ export default function JudgingSetup({ hackathonId }: { hackathonId: number }) {
 
       <h3 className="text-xs pixel-caps text-neon-cyan mb-1">Finalists ({finalists.size})</h3>
       <p className="text-[11px] text-slate-500 mb-3">
-        The teams judges score. Tick none and judges get the last round's shortlist, or every team in their track. Judges see the teams from judging day.
+        Judges see only the top {TOP} teams of their track. Tick up to {TOP} a track; tick none and judges get the top {TOP} of the last round's shortlist, or of the whole track, by the latest round's scores. Judges see the teams from judging day.
       </p>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
         {groups.map((g) => {
@@ -124,11 +127,11 @@ export default function JudgingSetup({ hackathonId }: { hackathonId: number }) {
           const picked = teams.filter((t) => finalists.has(t.id)).length;
           return (
             <div key={g.id ?? 'all'} className="p-3 rounded-lg border border-white/10">
-              <p className="text-sm text-white mb-2">{g.name} <span className="text-[11px] text-slate-500">{picked} of {teams.length} picked</span></p>
+              <p className="text-sm text-white mb-2">{g.name} <span className="text-[11px] text-slate-500">{picked} of {TOP} picked</span></p>
               <div className="max-h-48 overflow-y-auto space-y-1 pr-1">
                 {teams.length ? teams.map((t) => (
                   <label key={t.id} className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
-                    <input type="checkbox" checked={finalists.has(t.id)} onChange={(e) => {
+                    <input type="checkbox" checked={finalists.has(t.id)} disabled={!finalists.has(t.id) && picked >= TOP} onChange={(e) => {
                       const next = new Set(finalists);
                       if (e.target.checked) next.add(t.id);
                       else next.delete(t.id);

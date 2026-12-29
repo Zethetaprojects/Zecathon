@@ -21,7 +21,7 @@ Judging is **track-based**. Judges can't ask to judge a contest; organisers assi
 - **Session:** the final judging date and meeting link. A track can have its own (edit the track).
 - **Assign judges:** add a judge account (username or email) to one track. A contest with tracks needs a track for every judge; only a contest without tracks can have whole-contest judges.
 - **Judges' brief:** the onboarding call (time, link, a note), when problem statements are released, and the minutes for review, each pitch and judges' questions. It all shows on the judge's dashboard.
-- **Finalists:** tick the teams judges score, per track. With none ticked, judges get the last round's shortlist, or every team in their track.
+- **Finalists — top 6 a track:** judges only ever see six teams per track. Tick up to six per track; with none ticked, judges get the top six of the last round's shortlist, or of the whole track, ranked by the latest round with scores (unscored teams last, then by name).
 - **Judge rubric:** per track, the parts judges score (each with points, an optional description and bands like `480-600: Done correctly`), adding up to 1000. Without one, a track uses the default: *Live task* (600) and *Questions* (400) (`app/services/judging.py`).
 
 Confirmed judges who left *Show me on the contest page* on are listed on the public contest page.
@@ -32,7 +32,7 @@ Top bar: **Dashboard · Hackathons · Judges Guide · Rubric** (name → profile
 
 - **Dashboard** (`/dashboard`): "You are judging *track*", the number of finalist teams and winners, *Open Judges Guide* and *Open rubric*; the judging day (date, time, meeting link, *Add to calendar*); *Before the day* (onboarding call, guide, rubric, problem statements, Google Meet test, ticked by the judge); the judging timeline from the brief; and the finalists. With no assignment it says the Zeckathon team assigns tracks.
 - **Hackathons** (`/hackathons`): only the contests and tracks they are assigned to, with judging date, finalists and how many they have scored.
-- **Teams** (`/judge/hackathons/:id?track=`): the track's finalists. Teams open at the start of judging day (India time), or when submissions close if no judging date is set. Before that the judge sees the count and *See how judging day will look* (`/judge/preview`, a sample team; nothing is saved).
+- **Teams** (`/judge/hackathons/:id?track=`): the track's finalists (at most six). Teams open at the start of judging day (India time), or when submissions close if no judging date is set. Before that the judge sees the count and *See how judging day will look* (`/judge/preview`, a sample team; nothing is saved).
 - **Team** (`/judge/hackathons/:id/teams/:teamId`): members, submission links, the AI report (score, categories, suggested questions, strengths, flags), and *Your score*: points per rubric part (or tap a band), a total out of 1000 and a note. The mark is saved on the team's latest submission (`JudgeScore.score`, with the parts in `JudgeScore.marks`) and feeds the leaderboard like any judge mark.
 - **Rubric** (`/judge/rubric`): the track's judge rubric with bands, and for reference the categories the teams' files were scored on.
 - **Judges Guide** (`/judge/guide`): the PDF (`/judges-guide.pdf`).

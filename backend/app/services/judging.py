@@ -51,7 +51,7 @@ BRIEF_DEFAULTS = {
     "review_minutes": 60,       # reading reports before the pitches
     "pitch_minutes": 5,         # each team's pitch
     "qa_minutes": 10,           # judges' questions per team
-    "finalists": [],            # team ids judges score; empty = last round's shortlist, else every team
+    "finalists": [],            # team ids judges score (max 6 a track); empty = top 6 of the shortlist, else of the track
 }
 
 
@@ -159,22 +159,49 @@ def reports_open(h: Hackathon, track: Optional[Track], now: Optional[dt.datetime
     return start is None or (now or dt.datetime.utcnow()) >= start
 
 
+FINALISTS_PER_TRACK = 6  # judges see only the top six teams of their track
+
+
+def _ranked(db: Session, h: Hackathon, teams: List[Team]) -> List[Team]:
+    """Teams best first, by the latest round with scores for any of them; unscored teams last."""
+    from app.routers.leaderboard import _build_leaderboard
+
+    ids = {t.id for t in teams}
+    score: dict = {}
+    rounds = (db.query(HackathonRound.number).filter(HackathonRound.hackathon_id == h.id)
+              .order_by(HackathonRound.number.desc()).all())
+    for (n,) in rounds or [(None,)]:  # no round rows: the contest's default leaderboard
+        try:
+            entries = _build_leaderboard(db, h.id, n)
+        except Exception:  # a round that can't be ranked doesn't block judging
+            continue
+        for e in entries:
+            if e.team_id in ids and e.team_id not in score:
+                score[e.team_id] = e.total_score or 0
+        if score:
+            break
+    return sorted(teams, key=lambda t: (t.id not in score, -score.get(t.id, 0), t.name or ""))
+
+
 def finalist_teams(db: Session, h: Hackathon, track: Optional[Track]) -> List[Team]:
-    """The teams judges score: the organisers' finalists, else the last round's shortlist,
-    else every team (in the track)."""
+    """The teams judges score, at most the top six of the track: the organisers' finalists,
+    else the last round's shortlist, else every team, ranked by the latest scored round."""
     q = db.query(Team).filter(Team.hackathon_id == h.id)
     if track is not None:
         q = q.filter(Team.track_id == track.id)
     teams = q.order_by(Team.name).all()
     picked = {int(i) for i in (brief(h)["finalists"] or []) if str(i).isdigit()}
     if picked:
-        return [t for t in teams if t.id in picked]
-    last = (db.query(HackathonRound).filter(HackathonRound.hackathon_id == h.id)
-            .order_by(HackathonRound.number.desc()).first())
-    if last and (last.open_to or "shortlist") == "shortlist" and last.shortlist:
-        ids = {s.team_id for s in last.shortlist}
-        return [t for t in teams if t.id in ids]
-    return teams
+        teams = [t for t in teams if t.id in picked]
+    else:
+        last = (db.query(HackathonRound).filter(HackathonRound.hackathon_id == h.id)
+                .order_by(HackathonRound.number.desc()).first())
+        if last and (last.open_to or "shortlist") == "shortlist" and last.shortlist:
+            ids = {s.team_id for s in last.shortlist}
+            teams = [t for t in teams if t.id in ids]
+    if len(teams) <= FINALISTS_PER_TRACK:
+        return teams
+    return _ranked(db, h, teams)[:FINALISTS_PER_TRACK]
 
 
 def judged_submission(team: Team) -> Optional[Submission]:
