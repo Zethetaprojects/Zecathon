@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { JudgeDashboard as Board, JudgeTeams, judgesApi } from '../../api/judges';
+import { JudgeDashboard as Board, judgesApi } from '../../api/judges';
 import { formatError } from '../../utils/formatError';
 import { calendarLink, greeting, range } from '../../utils/judgeDates';
 import LoadingScreen from '../../components/LoadingScreen';
 import PortalMain from '../../components/PortalMain';
 import { GUIDE_URL, JudgeFrame, MEET_TEST, clock, clockRange, dayMonth, longDay, plural, plusMinutes, weekday } from './frame';
-import { HackathonCard, TeamCard } from './cards';
 
 export { GUIDE_URL };
 
@@ -26,15 +25,10 @@ function partOfDay(iso: string | null) {
 export default function JudgeDashboard() {
   const [board, setBoard] = useState<Board | null>(null);
   const [error, setError] = useState('');
-  const [teams, setTeams] = useState<JudgeTeams | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    judgesApi.dashboard().then((r) => {
-      setBoard(r.data);
-      const c = r.data.current;
-      if (c?.reports_open) judgesApi.teams(c.hackathon_id, c.track_id).then((t) => setTeams(t.data)).catch(() => {});
-    }).catch((err) => setError(formatError(err, 'Could not load your dashboard')));
+    judgesApi.dashboard().then((r) => setBoard(r.data)).catch((err) => setError(formatError(err, 'Could not load your dashboard')));
   }, []);
 
   // The timeline follows the clock.
@@ -137,7 +131,7 @@ export default function JudgeDashboard() {
           <p className="jd-hi">{greeting()}, {first}. You are judging</p>
           <h1>{name}</h1>
           <p className="jd-lead">
-            {c.teams ? `${plural(c.teams, 'finalist team')}. The top ${c.winners} win.` : 'Your finalist teams are announced before judging day.'}
+            {c.teams ? `${plural(c.teams, 'finalist team')}. The top ${c.winners} win.${c.reports_open ? ` ${c.scored} of ${c.teams} scored.` : ''}` : 'Your finalist teams are announced before judging day.'}
           </p>
           <div className="jd-acts">
             <Link className="jd-btn p" to={teamsLink}>Go to scoring</Link>
@@ -214,33 +208,6 @@ export default function JudgeDashboard() {
           </div>
         </section>
       </div>
-
-      <section className="jd-sec">
-        <div className="jd-sh">
-          <h2 className="jd-h2">{c.teams ? `Your ${plural(c.teams, 'finalist team')}` : 'Your finalist teams'}</h2>
-          {c.reports_open && c.teams > 0 && <span>{c.scored} of {c.teams} scored</span>}
-        </div>
-        {c.reports_open && teams?.teams.length ? (
-          <div className="jc-grid">
-            {teams.teams.map((t) => <TeamCard key={t.team_id} t={t} to={`/judge/hackathons/${c.hackathon_id}/teams/${t.team_id}${c.track_id ? `?track=${c.track_id}` : ''}`} />)}
-          </div>
-        ) : (
-          <div className="jd-strip">
-            <p style={{ margin: 0 }}>
-              {c.reports_open ? 'Your finalists will appear here.'
-                : `Their reports, submissions and suggested questions will be here on ${c.reports_from ? dayMonth(c.reports_from) : 'judging day'}.`}
-            </p>
-            {!c.reports_open && <Link className="jd-link" to="/judge/preview">See how judging day will look</Link>}
-          </div>
-        )}
-      </section>
-
-      <section className="jd-sec">
-        <div className="jd-sh"><h2 className="jd-h2">Your hackathons</h2><Link className="jd-link" to="/hackathons">All</Link></div>
-        <div className="jc-grid">
-          {board.assignments.filter((a) => !a.ended).map((a) => <HackathonCard key={`${a.hackathon_id}-${a.track_id}`} t={a} />)}
-        </div>
-      </section>
 
       <p className="jd-help">Questions? Write to <a href="mailto:contactus@zetheta.com">contactus@zetheta.com</a></p>
     </JudgeFrame>
