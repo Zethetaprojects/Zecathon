@@ -36,6 +36,14 @@ def setup_db():
     Base.metadata.drop_all(bind=engine)
 
 
+@pytest.fixture(autouse=True)
+def _games_open(monkeypatch):
+    """Games are open in tests unless a test closes them (test_games_gate.py)."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "games_open_at", "2000-01-01T00:00:00+00:00")
+
+
 # Rate-limit attempts are stored in the database, so the per-test transaction
 # rollback in the `db` fixture resets them between tests.
 @pytest.fixture

@@ -16,12 +16,12 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from app.auth import get_current_active_user, is_platform_admin
+from app.auth import get_current_active_user, is_platform_admin, optional_user
 from app.database import get_db
 from app.models import Game, GameAttempt, Hackathon, Team, TeamMember, User, UserRole
 from app.routers.common import can_access_hackathon, can_manage_hackathon
 from app.services import games as svc
-from app.services import zetheta_oidc
+from app.services import games_gate, zetheta_oidc
 from app.services.game_events import numeric_options
 
 router = APIRouter()
@@ -156,6 +156,9 @@ class PlayerGamesOut(BaseModel):
     user_id: int
     username: str
     zetheta_linked: bool
+    # Games are off for this player until opens_at (testers excepted): no play links.
+    locked: bool = False
+    opens_at: Optional[str] = None
     games: List[GameSummary]
     history: List[AttemptOut]
 
@@ -226,7 +229,7 @@ def _attempt_out(a: GameAttempt, client_map: dict[str, Game], competition: Optio
     )
 
 
-def _player_games(db: Session, user: User) -> PlayerGamesOut:
+def _player_games(db: Session, user: User, viewer: Optional[User] = None) -> PlayerGamesOut:
     games = db.query(Game).filter(Game.is_active.is_(True)).order_by(Game.sort_order, Game.id).all()
     client_map = svc.games_by_client(db)
     ids = svc.player_ids(user)
@@ -235,16 +238,19 @@ def _player_games(db: Session, user: User) -> PlayerGamesOut:
     names = {h.id: h.name for h in db.query(Hackathon).filter(Hackathon.id.in_(hids))} if hids else {}
     best = svc.best_by_game(attempts, client_map)
     counts = svc.attempt_counts(attempts, client_map)
+    locked = not games_gate.may_play(viewer or user)
     summaries = []
     for g in games:
         top = svc.for_player(best, ids, g.slug)
         summaries.append(GameSummary(
-            slug=g.slug, name=g.name, skills=g.skills, play_url=g.play_url, available=bool(g.play_url),
+            slug=g.slug, name=g.name, skills=g.skills, play_url=None if locked else g.play_url,
+            available=bool(g.play_url) and not locked,
             attempts=sum(counts.get((i, g.slug), 0) for i in ids),
             best=_attempt_out(top, client_map, _competition(db, top, names)) if top else None,
         ))
     return PlayerGamesOut(
         user_id=user.id, username=user.username, zetheta_linked=bool(user.zetheta_sub),
+        locked=locked, opens_at=games_gate.opens_at().isoformat() + "Z" if locked else None,
         games=summaries, history=[_attempt_out(a, client_map, _competition(db, a, names)) for a in attempts[:200]],
     )
 
@@ -252,9 +258,19 @@ def _player_games(db: Session, user: User) -> PlayerGamesOut:
 # ---------- catalogue and the player's own scores ----------
 
 @router.get("", response_model=List[GameOut])
-def list_games(db: Session = Depends(get_db)):
+def list_games(db: Session = Depends(get_db), user: Optional[User] = Depends(optional_user)):
     games = db.query(Game).filter(Game.is_active.is_(True)).order_by(Game.sort_order, Game.id).all()
-    return [GameOut.of(g) for g in games]
+    out = [GameOut.of(g) for g in games]
+    if not games_gate.may_play(user):
+        # Names and scoring stay (contest pages use them); no way to play before the event.
+        out = [o.model_copy(update={"play_url": None, "guest_url": None, "available": False}) for o in out]
+    return out
+
+
+@router.get("/access")
+def games_access(user: Optional[User] = Depends(optional_user)):
+    """Whether this visitor may play games now, and when they open for everyone."""
+    return {"open": games_gate.may_play(user), "opens_at": games_gate.opens_at().isoformat() + "Z"}
 
 
 @router.get("/me", response_model=PlayerGamesOut)
@@ -263,11 +279,11 @@ def my_games(db: Session = Depends(get_db), user: User = Depends(get_current_act
 
 
 @router.get("/users/{user_id}", response_model=PlayerGamesOut)
-def user_games(user_id: int, db: Session = Depends(get_db), _: User = Depends(_require_staff)):
+def user_games(user_id: int, db: Session = Depends(get_db), staff: User = Depends(_require_staff)):
     user = db.get(User, user_id)
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
-    return _player_games(db, user)
+    return _player_games(db, user, viewer=staff)
 
 
 # ---------- staff tools ----------

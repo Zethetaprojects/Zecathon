@@ -176,7 +176,7 @@ export default function ParticipantProfile() {
             )}
           </section>
 
-          {games && (
+          {games && !games.locked && (
             <section className="jx-card">
               <div className="jx-sh"><h3>Assessment games</h3><span>Your best attempt counts</span></div>
               {!user.zetheta_linked && <p className="jx-msg ok">Games use your ZeTheta login. Connect your ZeTheta account (under Account) so your game scores show up here.</p>}

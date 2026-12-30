@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     disable_api_docs: bool = False
     # Comma-separated list of allowed CORS origins, or "*".
     cors_origins: str = "*"
+    # Games are off until the event starts, except for testers (services/games_gate.py).
+    games_open_at: str = "2027-01-15T00:00:00+05:30"
+    games_testers: str = ""  # extra usernames, emails or user ids, comma-separated
+    games_test_hackathons: str = "46,49"  # test contests whose players may play now
 
     # Public address of this site (scheme + host, no trailing slash). Used to build the
     # ZeTheta redirect URI and to send users back to the app after signing in.

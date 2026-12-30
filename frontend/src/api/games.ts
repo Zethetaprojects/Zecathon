@@ -11,6 +11,8 @@ export interface HackathonGameSettings {
 export const gamesApi = {
   list: () => api.get<Game[]>('/games'),
   mine: () => api.get<PlayerGames>('/games/me'),
+  /** Whether this visitor may play now (games open for everyone on the event's first day). */
+  access: () => api.get<{ open: boolean; opens_at: string }>('/games/access'),
   // Staff only
   forUser: (userId: number) => api.get<PlayerGames>(`/games/users/${userId}`),
   adminList: () => api.get<GameAdmin[]>('/games/admin/games'),

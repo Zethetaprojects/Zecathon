@@ -21,6 +21,12 @@ export default function PlayGame() {
   const [game, setGame] = useState<Game | null | undefined>(undefined);
   const [error, setError] = useState('');
   const [linking, setLinking] = useState(false);
+  const [access, setAccess] = useState<{ open: boolean; opens_at: string } | null>(null);
+
+  useEffect(() => {
+    if (loading) return;
+    gamesApi.access().then((r) => setAccess(r.data)).catch(() => setAccess({ open: true, opens_at: '' }));
+  }, [loading, user?.id]);
 
   useEffect(() => {
     gamesApi.list()
@@ -44,7 +50,7 @@ export default function PlayGame() {
     }
   };
 
-  if ((game === undefined && !error) || loading) return <LoadingScreen message="Loading game…" />;
+  if ((game === undefined && !error) || loading || !access) return <LoadingScreen message="Loading game…" />;
   if (game?.available && user?.zetheta_linked) return <LoadingScreen message={`Opening ${game.name}…`} />;
 
   return (
@@ -56,6 +62,15 @@ export default function PlayGame() {
           <>
             <h1 className="font-pixel text-lg text-white mb-3">Game not found</h1>
             <p className="text-sm text-slate-400 mb-6">That game doesn't exist or has been retired.</p>
+          </>
+        ) : !access.open ? (
+          <>
+            <h1 className="font-pixel text-lg text-white mb-3">{game.name}</h1>
+            {game.skills && <p className="text-xs text-slate-500 mb-3">{game.skills}</p>}
+            <p className="text-sm text-slate-300 mb-6">
+              The games open on {new Date(access.opens_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })}, when the contest starts.
+            </p>
+            <Link to="/hackathons" className="neon-btn neon-btn-primary px-5 py-2">See the contests</Link>
           </>
         ) : !game.available ? (
           <>

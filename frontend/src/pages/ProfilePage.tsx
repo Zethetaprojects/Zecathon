@@ -90,16 +90,18 @@ export default function ProfilePage() {
 
       <CvCard />
 
+      {!games.locked && (
       <section className="jx-card">
-        <div className="jx-sh">
-          <h3>Assessment games</h3>
-          <span>Your best attempt counts. Only you and Zeckathon staff see these scores.</span>
-        </div>
-        {!user.zetheta_linked && (
-          <p className="jx-msg ok">Games use your ZeTheta login. Connect your ZeTheta account so your game scores show up here.</p>
-        )}
-        <PlayerGamesView data={games} canPlay />
-      </section>
+          <div className="jx-sh">
+            <h3>Assessment games</h3>
+            <span>Your best attempt counts. Only you and Zeckathon staff see these scores.</span>
+          </div>
+          {!user.zetheta_linked && (
+            <p className="jx-msg ok">Games use your ZeTheta login. Connect your ZeTheta account so your game scores show up here.</p>
+          )}
+          <PlayerGamesView data={games} canPlay />
+        </section>
+      )}
     </PortalMain>
   );
 }

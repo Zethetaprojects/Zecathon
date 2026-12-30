@@ -527,6 +527,9 @@ export interface PlayerGames {
   user_id: number;
   username: string;
   zetheta_linked: boolean;
+  /** Games are off for this player until opens_at (testers excepted). */
+  locked?: boolean;
+  opens_at?: string | null;
   games: GameSummary[];
   history: GameAttempt[];
 }

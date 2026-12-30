@@ -24,7 +24,7 @@ from app.database import get_db
 from app.models import Game, GameAttempt, GameLaunch, Hackathon, PartnerLaunch, PartnerResult, Team, TeamMember, User
 from app.services import game_launch as svc
 from app.services.game_events import GameEventError, ensure_event, facet_percent
-from app.services import partner_games, zetheta_export
+from app.services import games_gate, partner_games, zetheta_export
 from app.services.games import launch_client_id, parse_time
 from app.services.rounds import game_status, game_window, get_round, round_name
 from app.services.tracks import all_round_slugs, takes_part, team_slugs
@@ -54,6 +54,9 @@ def launch_game(payload: LaunchIn, db: Session = Depends(get_db), user: User = D
     if not row or not row.is_game or payload.game not in all_round_slugs(row):
         raise HTTPException(status_code=404, detail="That game is not part of this round")
     label = round_name(row.number, row)
+    if not games_gate.may_play(user, hackathon.id):
+        opens = games_gate.opens_at() + dt.timedelta(hours=5, minutes=30)
+        raise HTTPException(status_code=403, detail=f"Games open on {opens.day} {opens:%B %Y}")
     status = game_status(hackathon, row.number, row)
     if status == "upcoming":
         raise HTTPException(status_code=403, detail=f"{label} has not opened yet")
