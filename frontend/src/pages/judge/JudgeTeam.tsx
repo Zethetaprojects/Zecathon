@@ -10,9 +10,9 @@ const SAMPLE: Data = {
   hackathon: { id: 0, name: 'Zeckathon' },
   track: { id: 0, name: 'Sample track' },
   team: { id: 0, name: 'Team Ledgerline', members: [
-    { name: 'Aarav S.', college: 'Sample Institute of Technology', leader: true, course: 'B.Tech CSE', grad_year: 2027, city: 'Pune' },
-    { name: 'Meera K.', college: 'Sample Institute of Technology', leader: false, course: 'B.Tech ECE', grad_year: 2027, city: 'Pune' },
-    { name: 'Kabir D.', college: 'Sample College of Commerce', leader: false, course: 'B.Com', grad_year: 2026, city: 'Mumbai' },
+    { user_id: 1, name: 'Aarav S.', college: 'Sample Institute of Technology', leader: true, course: 'B.Tech CSE', grad_year: 2027, city: 'Pune' },
+    { user_id: 2, name: 'Meera K.', college: 'Sample Institute of Technology', leader: false, course: 'B.Tech ECE', grad_year: 2027, city: 'Pune' },
+    { user_id: 3, name: 'Kabir D.', college: 'Sample College of Commerce', leader: false, course: 'B.Com', grad_year: 2026, city: 'Mumbai' },
   ] },
   submission: { id: 0, type: 'tech', submission_url: 'https://github.com/example/ledgerline', github_url: 'https://github.com/example/ledgerline', ppt_url: null, round_number: 2 },
   problem_statement: { id: 0, title: 'Invoice discounting for small suppliers', description: 'Build a system that decides which supplier invoices a bank should discount early, and explains each decision.' },
@@ -34,6 +34,15 @@ const SAMPLE: Data = {
     questions: ['Pick any decision. Why did the system make it?', 'Which cases does your system refuse to decide?', 'What would break first with ten times the data?'],
     summary: 'A connected, working system with honest limits. The proof of accuracy is thin.',
   },
+  games: [{ number: 1, name: 'Round 1', score: 76, members: [
+    { user_id: 1, score: 81, played: true, games: [{ name: 'Market Maker', percent: 81 }] },
+    { user_id: 2, score: 74, played: true, games: [{ name: 'Market Maker', percent: 74 }] },
+    { user_id: 3, score: 72, played: true, games: [{ name: 'Market Maker', percent: 72 }] },
+  ] }],
+  interviews: [
+    { user_id: 1, round_number: 4, title: 'AI interview', status: 'completed', scoring_status: 'scored', total: 41, max_total: 50, flags: 0, completed_at: null },
+    { user_id: 2, round_number: 4, title: 'AI interview', status: 'completed', scoring_status: 'scored', total: 36, max_total: 50, flags: 1, completed_at: null },
+  ],
   rubric: { criteria: [], total: 1000, custom: false },
   mine: null,
 };
@@ -48,7 +57,8 @@ const repoOf = (url?: string | null) => {
   return m ? { owner: m[1], repo: m[2], url: `https://github.com/${m[1]}/${m[2]}` } : null;
 };
 
-type Tab = 'submission' | 'statement' | 'notes';
+type Tab = 'statement' | 'submission' | 'questions';
+type ReportTab = 'evaluation' | 'interview' | 'games';
 
 /** The team's own work: an uploaded PDF inline, a file to download, or a GitHub repo with its README. */
 function SubmissionPane({ s }: { s: NonNullable<Data['submission']> }) {
@@ -111,6 +121,67 @@ function ReportData({ rep }: { rep: NonNullable<Data['report']> }) {
   );
 }
 
+const nameOf = (data: Data, userId: number) => data.team.members.find((m) => m.user_id === userId)?.name || 'A member';
+
+/** Each member's AI interview: status and marks. */
+function InterviewReport({ data }: { data: Data }) {
+  const rows = data.interviews || [];
+  if (!rows.length) return <p className="jd-empty jt-pad">No AI interview for this team yet.</p>;
+  return (
+    <div className="jt-pane-body jt-pad">
+      <table className="jt-table">
+        <thead><tr><th scope="col">Member</th><th scope="col">Round</th><th scope="col">Status</th><th scope="col">Marks</th><th scope="col">Flags</th></tr></thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i}>
+              <th scope="row">{nameOf(data, r.user_id)}</th>
+              <td>{r.round_number}</td>
+              <td>{r.status === 'completed' ? (r.scoring_status && r.scoring_status !== 'scored' ? 'Being marked' : 'Done') : r.status.replace(/_/g, ' ')}</td>
+              <td>{r.total != null && r.max_total ? <b>{r.total} / {r.max_total}</b> : '–'}</td>
+              <td>{r.flags ?? '–'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** The team's game rounds: team score and each member's percent per game. */
+function GamesReport({ data }: { data: Data }) {
+  const rounds = data.games || [];
+  if (!rounds.length) return <p className="jd-empty jt-pad">This contest has no game rounds.</p>;
+  return (
+    <div className="jt-pane-body jt-pad">
+      {rounds.map((g) => {
+        const gameNames = [...new Set(g.members.flatMap((m) => m.games.map((x) => x.name)))];
+        return (
+          <div key={g.number} className="jt-round">
+            <div className="jt-round-h"><b>{g.name}</b><span>Team score {g.score != null ? <b>{Math.round(g.score)}%</b> : 'not played'}</span></div>
+            {g.members.length > 0 ? (
+              <table className="jt-table">
+                <thead><tr><th scope="col">Member</th>{gameNames.map((n) => <th scope="col" key={n}>{n}</th>)}<th scope="col">Score</th></tr></thead>
+                <tbody>
+                  {g.members.map((m) => (
+                    <tr key={m.user_id}>
+                      <th scope="row">{nameOf(data, m.user_id)}</th>
+                      {gameNames.map((n) => {
+                        const pc = m.games.find((x) => x.name === n)?.percent;
+                        return <td key={n}>{pc != null ? `${Math.round(pc)}%` : 'Not played'}</td>;
+                      })}
+                      <td><b>{m.played ? `${Math.round(m.score)}%` : '–'}</b></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : <p className="jd-note">No one in this team played this round.</p>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /** One finalist team, laid out like an employer's candidate page: who they are, what they handed in,
  *  their work beside the AI report, and the judge's marks by the track rubric. */
 export default function JudgeTeam({ preview = false }: { preview?: boolean }) {
@@ -123,7 +194,8 @@ export default function JudgeTeam({ preview = false }: { preview?: boolean }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState('');
-  const [tab, setTab] = useState<Tab>('submission');
+  const [tab, setTab] = useState<Tab>('statement');
+  const [repTab, setRepTab] = useState<ReportTab>('evaluation');
   const [full, setFull] = useState(false);
   const [pdfs, setPdfs] = useState<{ report?: string | null; statement?: string | null }>({});
 
@@ -200,8 +272,6 @@ export default function JudgeTeam({ preview = false }: { preview?: boolean }) {
   const s = data.submission;
   const rep = data.report;
   const members = data.team.members;
-  const work = data.work || [];
-  const judged = work.find((w) => w.judged);
   const repo = s ? repoOf(s.github_url) || repoOf(s.submission_url) : null;
   const questions = rep?.questions || [];
   const reportName = `${data.team.name.replace(/[^\w-]+/g, '_')}-report.pdf`;
@@ -223,12 +293,12 @@ export default function JudgeTeam({ preview = false }: { preview?: boolean }) {
           </ul>
           <div className="jt-links">
             {repo && <a className="jd-link" href={repo.url} target="_blank" rel="noreferrer">Open GitHub ↗</a>}
-            {pdfs.report && <a className="jd-link" href={pdfs.report} download={reportName}>Download AI report</a>}
+            {pdfs.report && <a className="jd-link" href={pdfs.report} download={reportName}>Download Zetheta evaluation report</a>}
           </div>
         </div>
         <div className="jt-side">
           <div>
-            <p className="jt-label">AI score</p>
+            <p className="jt-label">Zetheta score</p>
             <p className="jt-big">{pct(rep?.ai_score) ?? '—'}</p>
             {rep && <p className="jd-note" style={{ marginTop: 2 }}>{rep.ai_score} / 1000{rep.verdict ? ` · ${rep.verdict.toLowerCase()}` : ''}</p>}
           </div>
@@ -251,32 +321,63 @@ export default function JudgeTeam({ preview = false }: { preview?: boolean }) {
             <li key={m.name}>
               <span className="jt-av s">{initials(m.name)}</span>
               <div>
-                <b>{m.name}{m.leader && <em>Leader</em>}</b>
-                <small>{[m.college, [m.course, m.grad_year].filter(Boolean).join(' '), m.city].filter(Boolean).join(' · ') || 'No profile details'}</small>
+                <b>{m.name}</b>
+                {m.leader && <em>Team leader</em>}
+                {m.college && <small>{m.college}</small>}
+                {(m.course || m.grad_year) && <small>{[m.course, m.grad_year].filter(Boolean).join(', ')}</small>}
+                {m.city && <small>{m.city}</small>}
+                {!m.college && !m.course && !m.city && <small>No profile details</small>}
               </div>
             </li>
           ))}
         </ul>
       </section>
 
-      {judged?.title && <p className="jt-line"><b>{judged.title}</b></p>}
+      {data.problem_statement && (
+        <section className="jt-ps">
+          <p className="jt-label">Problem statement</p>
+          <h2>{data.problem_statement.title}</h2>
+          {data.problem_statement.description && <p>{data.problem_statement.description}</p>}
+          <button type="button" className="jd-link" onClick={() => { setTab('statement'); document.getElementById('work')?.scrollIntoView({ behavior: 'smooth' }); }}>
+            Read the full statement ↓
+          </button>
+        </section>
+      )}
 
       {/* Their work beside the AI report */}
-      <section className={`jd-card jt-work${full ? ' full' : ''}`}>
+      <section id="work" className={`jd-card jt-work${full ? ' full' : ''}`}>
         <div className="jt-work-h">
           <h2>Work and report</h2>
           <button type="button" className="jd-btn s" onClick={() => setFull(!full)}>{full ? 'Close full screen' : '⤢ Full screen'}</button>
         </div>
         <div className="jt-panes">
           <div className="jt-pane">
-            <div className="jt-tabs" role="tablist">
-              <button type="button" role="tab" aria-selected={tab === 'submission'} className={tab === 'submission' ? 'on' : ''} onClick={() => setTab('submission')}>Submission</button>
-              <button type="button" role="tab" aria-selected={tab === 'statement'} className={tab === 'statement' ? 'on' : ''} onClick={() => setTab('statement')}>Problem statement</button>
-              <button type="button" role="tab" aria-selected={tab === 'notes'} className={tab === 'notes' ? 'on' : ''} onClick={() => setTab('notes')}>
-                Questions to ask{questions.length ? ` (${questions.length})` : ''}
-              </button>
+            <div className="jt-tabs" role="tablist" aria-label="Reports">
+              {([['evaluation', 'Evaluation report'], ['interview', 'Interview report'], ['games', 'Games report']] as [ReportTab, string][]).map(([k, label]) => (
+                <button key={k} type="button" role="tab" aria-selected={repTab === k} className={repTab === k ? 'on' : ''} onClick={() => setRepTab(k)}>{label}</button>
+              ))}
+              {repTab === 'evaluation' && pdfs.report && (
+                <span className="jt-acts">
+                  <a href={pdfs.report} target="_blank" rel="noreferrer">Open ↗</a>
+                  <a href={pdfs.report} download={reportName}>Download</a>
+                </span>
+              )}
             </div>
-            {tab === 'submission' && (s ? <SubmissionPane s={s} /> : <p className="jd-empty jt-pad">This team has not submitted anything.</p>)}
+            {repTab === 'evaluation' && (pdfs.report
+              ? <iframe className="jt-doc" src={pdfs.report} title="Zetheta evaluation report" />
+              : rep
+                ? (preview || pdfs.report === null ? <ReportData rep={rep} /> : <p className="jd-note jt-pad">Loading the report…</p>)
+                : <p className="jd-empty jt-pad">The Zetheta evaluation report is not ready for this team.</p>)}
+            {repTab === 'interview' && <InterviewReport data={data} />}
+            {repTab === 'games' && <GamesReport data={data} />}
+          </div>
+
+          <div className="jt-pane">
+            <div className="jt-tabs" role="tablist" aria-label="Their work">
+              {([['statement', 'Problem statement'], ['submission', 'Submission'], ['questions', `Suggested questions${questions.length ? ` (${questions.length})` : ''}`]] as [Tab, string][]).map(([k, label]) => (
+                <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>
+              ))}
+            </div>
             {tab === 'statement' && (
               data.problem_statement ? (
                 pdfs.statement
@@ -287,7 +388,8 @@ export default function JudgeTeam({ preview = false }: { preview?: boolean }) {
                     </div>
               ) : <p className="jd-empty jt-pad">No problem statement for this team.</p>
             )}
-            {tab === 'notes' && (
+            {tab === 'submission' && (s ? <SubmissionPane s={s} /> : <p className="jd-empty jt-pad">This team has not submitted anything.</p>)}
+            {tab === 'questions' && (
               <div className="jt-pane-body jt-pad">
                 {rep ? (
                   <>
@@ -296,26 +398,9 @@ export default function JudgeTeam({ preview = false }: { preview?: boolean }) {
                     {rep.strengths.length > 0 && (<><p className="jd-h3">Strengths</p><ul className="jd-ul">{rep.strengths.map((q) => <li key={q}>{q}</li>)}</ul></>)}
                     {rep.improvements.length > 0 && (<><p className="jd-h3">To improve</p><ul className="jd-ul">{rep.improvements.map((q) => <li key={q}>{q}</li>)}</ul></>)}
                   </>
-                ) : <p className="jd-empty">The AI report is not ready for this team.</p>}
+                ) : <p className="jd-empty">The suggested questions come with the Zetheta evaluation report, which is not ready for this team.</p>}
               </div>
             )}
-          </div>
-
-          <div className="jt-pane">
-            <div className="jt-pane-h">
-              <span>Evaluation report</span>
-              {pdfs.report && (
-                <span className="jt-acts">
-                  <a href={pdfs.report} target="_blank" rel="noreferrer">Open ↗</a>
-                  <a href={pdfs.report} download={reportName}>Download</a>
-                </span>
-              )}
-            </div>
-            {pdfs.report
-              ? <iframe className="jt-doc" src={pdfs.report} title="Evaluation report" />
-              : rep
-                ? (preview || pdfs.report === null ? <ReportData rep={rep} /> : <p className="jd-note jt-pad">Loading the report…</p>)
-                : <p className="jd-empty jt-pad">The AI report is not ready for this team.</p>}
           </div>
         </div>
       </section>

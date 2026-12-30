@@ -427,7 +427,7 @@ def my_team(hackathon_id: int, team_id: int, db: Session = Depends(get_db), user
     for m in sorted(team.members, key=lambda m: (m.role != "leader", m.id)):
         p = profiles.get(m.user_id)
         # No email or phone: judges see who the team is, not how to reach them.
-        members.append({"name": (p.full_name if p else None) or m.user.display_name or m.user.username,
+        members.append({"user_id": m.user_id, "name": (p.full_name if p else None) or m.user.display_name or m.user.username,
                         "college": p.college if p else None, "leader": m.role == "leader",
                         "course": p.course if p else None, "grad_year": p.grad_year if p else None,
                         "city": p.city if p else None})
@@ -453,6 +453,8 @@ def my_team(hackathon_id: int, team_id: int, db: Session = Depends(get_db), user
             "flags": [str(f) for f in (ev.review_flags or [])], "questions": ev.judge_questions or [],
             "summary": ev.overall_assessment,
         } if ev else None,
+        "games": judging.team_games(db, h, team),
+        "interviews": judging.team_interviews(db, h, team),
         "rubric": _rubric_out(db, h, track),
         "mine": {"score": mark.score, "marks": mark.marks or {}, "comment": mark.comment} if mark else None,
     }

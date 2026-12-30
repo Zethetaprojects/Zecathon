@@ -157,6 +157,7 @@ def test_assigned_tracks_only_teams_open_on_judging_day_and_rubric_scoring(db, a
     team = judge_client.get(f"/api/judges/me/hackathons/{hid}/teams/{t1}").json()
     assert team["problem_statement"]["id"] == ps and [w["judged"] for w in team["work"]] == [True]
     assert "mobile" not in team["team"]["members"][0] and "email" not in team["team"]["members"][0]
+    assert team["games"] == [] and team["interviews"] == []  # no game or interview rounds in this contest
     for name in ("report", "statement"):
         r = judge_client.get(f"/api/judges/me/hackathons/{hid}/teams/{t1}/{name}.pdf")
         assert r.status_code == 200 and r.content[:4] == b"%PDF" and r.headers["content-disposition"].startswith("inline")

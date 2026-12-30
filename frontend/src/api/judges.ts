@@ -110,6 +110,7 @@ export interface JudgeTeams {
 }
 
 export interface JudgeTeamMember {
+  user_id?: number;
   name: string; college: string | null; leader: boolean;
   course?: string | null; grad_year?: number | null; city?: string | null;
 }
@@ -128,6 +129,10 @@ export interface JudgeTeam {
     ai_score: number; verdict: string | null; categories: { name: string; score: number; max: number }[];
     strengths: string[]; improvements: string[]; flags: string[]; questions: string[]; summary: string | null;
   } | null;
+  games?: { number: number; name: string; score: number | null;
+    members: { user_id: number; score: number; played: boolean; games: { name: string; percent: number | null }[] }[] }[];
+  interviews?: { user_id: number; round_number: number; title: string; status: string; scoring_status: string | null;
+    total: number | null; max_total: number | null; flags: number | null; completed_at: string | null }[];
   rubric: JudgeRubric;
   mine: { score: number; marks: Record<string, number>; comment: string | null } | null;
 }

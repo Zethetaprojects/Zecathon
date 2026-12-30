@@ -232,3 +232,43 @@ def may_score(db: Session, user: User, submission: Submission) -> bool:
     h = team.hackathon
     track = next((t for t in h.tracks if t.id == team.track_id), None)
     return any(t.id == team.id for t in finalist_teams(db, h, track))
+
+
+def team_games(db: Session, h: Hackathon, team: Team) -> List[dict]:
+    """The team's game rounds: the team score and each member's percent per game (0-100)."""
+    from app.models import Game
+    from app.services.rounds import game_round_scores, is_game_round, round_name
+
+    names = dict(db.query(Game.slug, Game.name))
+    out = []
+    for row in (db.query(HackathonRound).filter(HackathonRound.hackathon_id == h.id)
+                .order_by(HackathonRound.number).all()):
+        if not is_game_round(row):
+            continue
+        try:
+            entry = next((t for t in game_round_scores(db, h, row.number, row) if t["team_id"] == team.id), None)
+        except Exception:  # one round that can't be scored doesn't hide the others
+            entry = None
+        members = []
+        for m in (entry or {}).get("members", []):
+            members.append({"user_id": m["user_id"], "score": m["score"], "played": m["played"],
+                            "games": [{"name": names.get(slug, slug), "percent": pc} for slug, pc in (m["best_percent"] or {}).items()]})
+        out.append({"number": row.number, "name": round_name(row.number, row),
+                    "score": entry["score"] if entry and entry["members_played"] else None, "members": members})
+    return out
+
+
+def team_interviews(db: Session, h: Hackathon, team: Team) -> List[dict]:
+    """Each member's AI interview (ZIOS) in the contest: status and marks."""
+    from app.models import InterviewAssessment, InterviewInvite
+
+    users = {m.user_id for m in team.members}
+    rows = (db.query(InterviewInvite, InterviewAssessment)
+            .join(InterviewAssessment, InterviewAssessment.id == InterviewInvite.assessment_id)
+            .filter(InterviewAssessment.hackathon_id == h.id)
+            .filter((InterviewInvite.team_id == team.id) | (InterviewInvite.user_id.in_(users or {0})))
+            .order_by(InterviewAssessment.round_number, InterviewInvite.id).all())
+    return [{"user_id": inv.user_id, "round_number": a.round_number, "title": a.title, "status": inv.status,
+             "scoring_status": inv.scoring_status, "total": inv.total, "max_total": inv.max_total,
+             "flags": inv.flag_count, "completed_at": utc_iso(inv.completed_at)}
+            for inv, a in rows if inv.user_id in users]

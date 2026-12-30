@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { JudgeDashboard as Board, judgesApi } from '../../api/judges';
+import { JudgeDashboard as Board, JudgeTeams, judgesApi } from '../../api/judges';
 import { formatError } from '../../utils/formatError';
 import { calendarLink, greeting, range } from '../../utils/judgeDates';
 import LoadingScreen from '../../components/LoadingScreen';
 import PortalMain from '../../components/PortalMain';
 import { GUIDE_URL, JudgeFrame, MEET_TEST, clock, clockRange, dayMonth, longDay, plural, plusMinutes, weekday } from './frame';
+import { HackathonCard, TeamCard } from './cards';
 
 export { GUIDE_URL };
 
@@ -25,9 +26,21 @@ function partOfDay(iso: string | null) {
 export default function JudgeDashboard() {
   const [board, setBoard] = useState<Board | null>(null);
   const [error, setError] = useState('');
+  const [teams, setTeams] = useState<JudgeTeams | null>(null);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    judgesApi.dashboard().then((r) => setBoard(r.data)).catch((err) => setError(formatError(err, 'Could not load your dashboard')));
+    judgesApi.dashboard().then((r) => {
+      setBoard(r.data);
+      const c = r.data.current;
+      if (c?.reports_open) judgesApi.teams(c.hackathon_id, c.track_id).then((t) => setTeams(t.data)).catch(() => {});
+    }).catch((err) => setError(formatError(err, 'Could not load your dashboard')));
+  }, []);
+
+  // The timeline follows the clock.
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30000);
+    return () => window.clearInterval(id);
   }, []);
 
   if (!board) {
@@ -100,6 +113,19 @@ export default function JudgeDashboard() {
   const at = c.judging_at;
   const review = b?.review_minutes ?? 60;
   const perTeam = (b?.pitch_minutes ?? 5) + (b?.qa_minutes ?? 10);
+  const t0 = at ? new Date(at).getTime() : null;
+  const t1 = t0 != null ? t0 + review * 60000 : null;
+  const t2 = t1 != null ? t1 + perTeam * Math.max(c.teams, 1) * 60000 : null;
+  const stateOf = (from: number | null, to: number | null): 'done' | 'live' | 'next' =>
+    from == null ? 'next' : now < from ? 'next' : to != null && now >= to ? 'done' : 'live';
+  const steps = [
+    { title: 'Review', when: at ? clockRange(at, plusMinutes(at, review)) : `First ${review} minutes`, state: stateOf(t0, t1),
+      text: "Go through each team's reports and submission, and read the suggested questions." },
+    { title: 'Pitching round', when: at ? `${clock(plusMinutes(at, review))} onwards` : 'Then', state: stateOf(t1, t2),
+      text: `${perTeam} minutes per team: a ${b?.pitch_minutes ?? 5}-minute pitch, then ${b?.qa_minutes ?? 10} minutes for your questions.` },
+    { title: 'Score each team', when: '', state: c.teams && c.scored >= c.teams ? 'done' as const : stateOf(t2, null),
+      text: `Give every team one mark out of 1000, using the ${name} rubric.` },
+  ];
 
   return (
     <JudgeFrame>
@@ -114,14 +140,11 @@ export default function JudgeDashboard() {
             {c.teams ? `${plural(c.teams, 'finalist team')}. The top ${c.winners} win.` : 'Your finalist teams are announced before judging day.'}
           </p>
           <div className="jd-acts">
-            <Link className="jd-btn p" to="/judge/guide" onClick={() => tick('guide', true)}>Open Judges Guide</Link>
-            <Link className="jd-btn" to={rubricLink} onClick={() => tick('rubric', true)}>Open {name} rubric</Link>
+            <Link className="jd-btn p" to={teamsLink}>Go to scoring</Link>
           </div>
-          {c.track_name && <p className="jd-also">{c.hackathon_name}{others.length ? ' · ' : ''}
-            {others.length > 0 && <>Also judging {others.map((o, i) => (
-              <span key={`${o.hackathon_id}-${o.track_id}`}>{i ? ', ' : ''}<Link to={`/judge/hackathons/${o.hackathon_id}${o.track_id ? `?track=${o.track_id}` : ''}`}>{o.track_name || o.hackathon_name}</Link></span>
-            ))}</>}
-          </p>}
+          {others.length > 0 && <p className="jd-also">Also judging {others.map((o, i) => (
+            <span key={`${o.hackathon_id}-${o.track_id}`}>{i ? ', ' : ''}<Link to={`/judge/hackathons/${o.hackathon_id}${o.track_id ? `?track=${o.track_id}` : ''}`}>{o.track_name || o.hackathon_name}</Link></span>
+          ))}</p>}
         </div>
         <aside className="jd-when">
           <p>We need you on</p>
@@ -131,7 +154,10 @@ export default function JudgeDashboard() {
               <b className="d2">{dayMonth(at)}</b>
               <b className="d3">{clock(at)} onwards</b>
               {c.meet_url ? (
-                <p>Live on Google Meet. <a href={c.meet_url} target="_blank" rel="noreferrer">Join the meeting</a></p>
+                <>
+                  <a className="jd-meet" href={c.meet_url} target="_blank" rel="noreferrer">Join Google Meet</a>
+                  <p className="jd-meet-url">{c.meet_url.replace(/^https?:\/\//, '')}</p>
+                </>
               ) : (
                 <p>Live on Google Meet. Your joining link will appear here.</p>
               )}
@@ -176,38 +202,44 @@ export default function JudgeDashboard() {
         </section>
 
         <section className="jd-card">
-          <h2>Judge's {partOfDay(at)}</h2>
+          <div className="jd-sh"><h2>Judge's {partOfDay(at)}</h2>{steps.some((x) => x.state === 'live') && <span className="jd-live"><i></i>Live</span>}</div>
           <div className="jd-tl">
-            <div>
-              <em>{at ? clockRange(at, plusMinutes(at, review)) : `First ${review} minutes`}</em>
-              <b>Review</b>
-              <p>Go through each team's reports and submission, and read the suggested questions.</p>
-            </div>
-            <div>
-              <em>{at ? `${clock(plusMinutes(at, review))} onwards` : 'Then'}</em>
-              <b>Pitching round</b>
-              <p>{perTeam} minutes per team: a {b?.pitch_minutes ?? 5}-minute pitch, then {b?.qa_minutes ?? 10} minutes for your questions.</p>
-            </div>
-            <div>
-              <b>Then score each team</b>
-              <p>Give every team one mark out of 1000, using the {name} rubric.</p>
-            </div>
+            {steps.map((x) => (
+              <div key={x.title} className={x.state}>
+                {x.when && <em>{x.when}</em>}
+                <b>{x.title}{x.state === 'live' && <span className="jd-now">Now</span>}{x.state === 'done' && <span className="jd-past">Done</span>}</b>
+                <p>{x.text}</p>
+              </div>
+            ))}
           </div>
         </section>
       </div>
 
-      <section className="jd-strip">
-        <div>
-          <h2>{c.teams ? `Your ${plural(c.teams, 'finalist team')}` : 'Your finalist teams'}</h2>
-          <p>
-            {c.reports_open
-              ? c.teams ? `Read their reports and submissions, then score them. ${c.scored} of ${c.teams} scored.` : 'Your finalists will appear here.'
-              : `Their reports, submissions and suggested questions will be here on ${c.reports_from ? dayMonth(c.reports_from) : 'judging day'}.`}
-          </p>
+      <section className="jd-sec">
+        <div className="jd-sh">
+          <h2 className="jd-h2">{c.teams ? `Your ${plural(c.teams, 'finalist team')}` : 'Your finalist teams'}</h2>
+          {c.reports_open && c.teams > 0 && <span>{c.scored} of {c.teams} scored</span>}
         </div>
-        {c.reports_open
-          ? <Link className="jd-btn p" to={teamsLink}>Open your teams</Link>
-          : <Link className="jd-link" to="/judge/preview">See how judging day will look</Link>}
+        {c.reports_open && teams?.teams.length ? (
+          <div className="jc-grid">
+            {teams.teams.map((t) => <TeamCard key={t.team_id} t={t} to={`/judge/hackathons/${c.hackathon_id}/teams/${t.team_id}${c.track_id ? `?track=${c.track_id}` : ''}`} />)}
+          </div>
+        ) : (
+          <div className="jd-strip">
+            <p style={{ margin: 0 }}>
+              {c.reports_open ? 'Your finalists will appear here.'
+                : `Their reports, submissions and suggested questions will be here on ${c.reports_from ? dayMonth(c.reports_from) : 'judging day'}.`}
+            </p>
+            {!c.reports_open && <Link className="jd-link" to="/judge/preview">See how judging day will look</Link>}
+          </div>
+        )}
+      </section>
+
+      <section className="jd-sec">
+        <div className="jd-sh"><h2 className="jd-h2">Your hackathons</h2><Link className="jd-link" to="/hackathons">All</Link></div>
+        <div className="jc-grid">
+          {board.assignments.filter((a) => !a.ended).map((a) => <HackathonCard key={`${a.hackathon_id}-${a.track_id}`} t={a} />)}
+        </div>
       </section>
 
       <p className="jd-help">Questions? Write to <a href="mailto:contactus@zetheta.com">contactus@zetheta.com</a></p>

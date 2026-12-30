@@ -4,6 +4,7 @@ import { JudgeTeams as Data, judgesApi } from '../../api/judges';
 import { formatError } from '../../utils/formatError';
 import LoadingScreen from '../../components/LoadingScreen';
 import { JudgeFrame, JudgeHead, clock, dayMonth, longDay, plural } from './frame';
+import { TeamCard } from './cards';
 
 /** One contest: the judge's finalist teams in a track, and how many they have scored. */
 export default function JudgeTeams() {
@@ -56,22 +57,9 @@ export default function JudgeTeams() {
           </div>
           <div className="jd-bar" aria-hidden="true"><i style={{ width: `${data.teams.length ? (100 * scored) / data.teams.length : 0}%` }}></i></div>
           {data.teams.length ? (
-            <ul className="jd-rows" style={{ marginTop: 10 }}>
-              {data.teams.map((t) => (
-                <li key={t.team_id}>
-                  <div className="t">
-                    <b>{t.name}</b>
-                    <small>{plural(t.members, 'member')}{t.ai_score != null ? ` · AI report ${t.ai_score}/1000` : ''}{t.submission_id ? '' : ' · No submission'}</small>
-                  </div>
-                  {t.my_score != null
-                    ? <span className="jd-score">{t.my_score}<small> / 1000</small></span>
-                    : <span className="jd-score no">Not scored</span>}
-                  <Link className={`jd-btn s${t.my_score == null ? ' p' : ''}`} to={`/judge/hackathons/${hackathonId}/teams/${t.team_id}${tq}`}>
-                    {t.my_score == null ? 'Score' : 'Review'}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <div className="jc-grid" style={{ marginTop: 20 }}>
+              {data.teams.map((t) => <TeamCard key={t.team_id} t={t} to={`/judge/hackathons/${hackathonId}/teams/${t.team_id}${tq}`} />)}
+            </div>
           ) : <p className="jd-empty" style={{ marginTop: 14 }}>Your finalists will appear here.</p>}
         </section>
       )}
