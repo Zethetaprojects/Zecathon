@@ -199,7 +199,11 @@
 .jt-ps h2{margin:8px 0 0;font-size:clamp(21px,2.6vw,27px);font-weight:800;letter-spacing:-.01em;color:#fff}
 .jt-ps p{margin:10px 0 0;color:#d8dbf3;font-size:15.5px;line-height:1.6;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .jt-ps button{margin-top:12px;background:none;border:0;padding:0;font:inherit;font-size:14.5px;cursor:pointer}
-.jt-tabs .jt-acts{margin-left:auto;align-self:center;padding-right:8px}
+.jt-docbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px 9px 16px;border-bottom:1px solid var(--jd-line);flex:none}
+.jt-docbar span{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--jd-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.jt-docbar div{display:flex;gap:8px;flex:none}
+.jt-docbtn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:9px;border:1px solid rgba(107,227,236,.45);color:var(--jd-cy)!important;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap;line-height:1.2}
+.jt-docbtn:hover{background:rgba(107,227,236,.1)}
 .jt-table{width:100%;border-collapse:collapse;font-size:14px}
 .jt-table th,.jt-table td{text-align:left;padding:10px 8px;border-top:1px solid var(--jd-line);vertical-align:top}
 .jt-table thead th{border-top:0;color:var(--jd-dim);font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}

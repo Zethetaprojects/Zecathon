@@ -121,6 +121,19 @@ function ReportData({ rep }: { rep: NonNullable<Data['report']> }) {
   );
 }
 
+/** The bar above a PDF: what it is, and Open / Download. */
+function DocBar({ label, href, file }: { label: string; href: string; file: string }) {
+  return (
+    <div className="jt-docbar">
+      <span>{label}</span>
+      <div>
+        <a className="jt-docbtn" href={href} target="_blank" rel="noreferrer">Open ↗</a>
+        <a className="jt-docbtn" href={href} download={file}>Download</a>
+      </div>
+    </div>
+  );
+}
+
 const nameOf = (data: Data, userId: number) => data.team.members.find((m) => m.user_id === userId)?.name || 'A member';
 
 /** Each member's AI interview: status and marks. */
@@ -356,15 +369,9 @@ export default function JudgeTeam({ preview = false }: { preview?: boolean }) {
               {([['evaluation', 'Evaluation report'], ['interview', 'Interview report'], ['games', 'Games report']] as [ReportTab, string][]).map(([k, label]) => (
                 <button key={k} type="button" role="tab" aria-selected={repTab === k} className={repTab === k ? 'on' : ''} onClick={() => setRepTab(k)}>{label}</button>
               ))}
-              {repTab === 'evaluation' && pdfs.report && (
-                <span className="jt-acts">
-                  <a href={pdfs.report} target="_blank" rel="noreferrer">Open ↗</a>
-                  <a href={pdfs.report} download={reportName}>Download</a>
-                </span>
-              )}
             </div>
             {repTab === 'evaluation' && (pdfs.report
-              ? <iframe className="jt-doc" src={pdfs.report} title="Zetheta evaluation report" />
+              ? <><DocBar label="Zetheta evaluation report" href={pdfs.report} file={reportName} /><iframe className="jt-doc" src={pdfs.report} title="Zetheta evaluation report" /></>
               : rep
                 ? (preview || pdfs.report === null ? <ReportData rep={rep} /> : <p className="jd-note jt-pad">Loading the report…</p>)
                 : <p className="jd-empty jt-pad">The Zetheta evaluation report is not ready for this team.</p>)}
@@ -381,7 +388,7 @@ export default function JudgeTeam({ preview = false }: { preview?: boolean }) {
             {tab === 'statement' && (
               data.problem_statement ? (
                 pdfs.statement
-                  ? <iframe className="jt-doc" src={pdfs.statement} title="Problem statement" />
+                  ? <><DocBar label="Problem statement" href={pdfs.statement} file="problem-statement.pdf" /><iframe className="jt-doc" src={pdfs.statement} title="Problem statement" /></>
                   : <div className="jt-pane-body jt-pad">
                       <p className="jt-label">{data.problem_statement.title}</p>
                       <p className="jt-text">{data.problem_statement.description || 'No description.'}</p>
