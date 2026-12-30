@@ -501,3 +501,20 @@ label[for],
 .stagger-children > *:nth-child(4) { transition-delay: 240ms; }
 .stagger-children > *:nth-child(5) { transition-delay: 320ms; }
 .stagger-children > *:nth-child(6) { transition-delay: 400ms; }
+
+/* Browser autofill: keep the dark field and light text (Chrome otherwise paints it light blue). */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+select:-webkit-autofill {
+  -webkit-text-fill-color: #eef0ff;
+  caret-color: #eef0ff;
+  -webkit-box-shadow: 0 0 0 1000px transparent inset;
+  box-shadow: 0 0 0 1000px transparent inset;
+  transition: background-color 600000s ease-in-out 0s, color 600000s ease-in-out 0s;
+}
+input:autofill { background-color: transparent; }
+@media print {
+  input:-webkit-autofill { -webkit-text-fill-color: #000; }
+}
