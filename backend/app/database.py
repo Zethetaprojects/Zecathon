@@ -90,6 +90,10 @@ MIGRATION_SPECS = {
         ("employer_sharing_ip", "VARCHAR"),
         ("employer_sharing_version", "VARCHAR"),
         ("employer_sharing_synced_at", "TIMESTAMP"),
+        ("consent_version", "VARCHAR"),
+        ("consent_at", "TIMESTAMP"),
+        ("consent_marketing", "BOOLEAN"),
+        ("consent_cookies", "BOOLEAN"),
     ],
     "problem_statements": [
         ("worklens_guide", "JSON"),

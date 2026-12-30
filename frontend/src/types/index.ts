@@ -15,6 +15,11 @@ export interface User {
   /** An admin set a temporary password: the person must choose their own first. */
   must_change_password?: boolean;
   accepted_terms_at?: string | null;
+  consent_version?: string | null;
+  consent_at?: string | null;
+  consent_marketing?: boolean | null;
+  consent_cookies?: boolean | null;
+  consent_needed?: boolean;
   has_cv?: boolean;
   cv_filename?: string | null;
   cv_uploaded_at?: string | null;

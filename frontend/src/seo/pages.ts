@@ -98,13 +98,13 @@ export const PUBLIC_PAGES: PageSeo[] = [
   {
     path: '/terms',
     file: 'terms.html',
-    title: 'Terms of Service | Zeckathon by Zetheta',
+    title: 'Terms and Conditions | Zeckathon by Zetheta',
     description:
-      'The Terms of Service for Zeckathon: eligibility, accounts, contest rules, submissions and IP, AI-assisted judging, prizes, code of conduct and governing law.',
-    summary: 'Terms of Service for the platform and its contests.',
+      'Zeckathon Terms and Conditions: eligibility at 18+, accounts, contest rules, ownership of submissions and IP, AI-assisted judging, prizes, conduct and disputes.',
+    summary: 'Terms and Conditions for the platform and its contests.',
     changefreq: 'yearly',
     priority: 0.3,
-    sources: ['src/pages/TermsPage.tsx'],
+    sources: ['src/pages/TermsPage.tsx', 'src/content/legal.json'],
   },
   {
     path: '/privacy',
@@ -115,7 +115,40 @@ export const PUBLIC_PAGES: PageSeo[] = [
     summary: 'How personal data is collected, used, shared and protected.',
     changefreq: 'yearly',
     priority: 0.3,
-    sources: ['src/pages/PrivacyPage.tsx'],
+    sources: ['src/pages/PrivacyPage.tsx', 'src/content/legal.json'],
+  },
+  {
+    path: '/consent',
+    file: 'consent.html',
+    title: 'Consent for Personal Data | Zeckathon by Zetheta',
+    description:
+      'Zeckathon data consent form: what personal data is collected, who it is shared with, how long it is kept, your rights, and the consents you give or withhold.',
+    summary: 'The data consent form participants agree to.',
+    changefreq: 'yearly',
+    priority: 0.3,
+    sources: ['src/pages/ConsentPage.tsx', 'src/content/legal.json', 'src/content/consentItems.ts'],
+  },
+  {
+    path: '/refund-policy',
+    file: 'refund-policy.html',
+    title: 'Refund Policy | Zeckathon by Zetheta',
+    description:
+      'Zeckathon Refund Policy: when contest fees are refunded in full, when they are not, how to claim within 15 days, and what applies to third-party organisers.',
+    summary: 'When contest fees are refunded and how to claim.',
+    changefreq: 'yearly',
+    priority: 0.3,
+    sources: ['src/pages/RefundPolicyPage.tsx', 'src/content/legal.json'],
+  },
+  {
+    path: '/payment-terms',
+    file: 'payment-terms.html',
+    title: 'Payment Terms | Zeckathon by Zetheta',
+    description:
+      'Zeckathon Payment Terms: contest fees, payment gateways, taxes, failed and duplicate payments, and how Zetheta pays prizes to winners and their teams.',
+    summary: 'Fees, gateways, taxes and prize payments.',
+    changefreq: 'yearly',
+    priority: 0.3,
+    sources: ['src/pages/PaymentTermsPage.tsx', 'src/content/legal.json'],
   },
 ];
 

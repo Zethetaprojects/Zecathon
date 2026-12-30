@@ -25,8 +25,8 @@ from app.auth import (
     verify_password,
 )
 from app.database import get_db
-from app.models import User, UserRole, effective_role_permissions
-from app.services import user_merge, zetheta_consent
+from app.models import ConsentRecord, User, UserRole, effective_role_permissions
+from app.services import consent, user_merge, zetheta_consent
 from app.schemas import (
     AdminPasswordUpdate,
     AdminUserCreate,
@@ -102,6 +102,45 @@ def accept_terms(
         current_user.accepted_terms_at = datetime.utcnow()
         db.commit()
         db.refresh(current_user)
+    return current_user
+
+
+class ConsentIn(BaseModel):
+    version: str
+    # Every item key the person ticked (required and optional).
+    accepted: list[str]
+
+
+@router.post("/me/consent", response_model=UserOut)
+def give_consent(
+    body: ConsentIn,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Record the data consent form. Every required item must be ticked; marketing and
+    cookies are optional and can be changed later by sending the form again."""
+    if body.version != consent.CURRENT_VERSION:
+        raise HTTPException(status_code=409, detail="The consent form has changed. Please reload the page and read it again.")
+    ticked = set(body.accepted)
+    missing = [k for k in consent.REQUIRED_KEYS if k not in ticked]
+    if missing:
+        raise HTTPException(status_code=400, detail="Please tick every required item to continue.")
+    items = {k: True for k in consent.REQUIRED_KEYS}
+    items.update({k: k in ticked for k in consent.OPTIONAL_KEYS})
+    now = datetime.utcnow()
+    db.add(ConsentRecord(
+        user_id=current_user.id, version=body.version, items=items,
+        ip=_client_ip(request), user_agent=(request.headers.get("user-agent") or "")[:400] or None,
+    ))
+    current_user.consent_version = body.version
+    current_user.consent_at = now
+    current_user.consent_marketing = items["marketing"]
+    current_user.consent_cookies = items["cookies"]
+    if not current_user.accepted_terms_at:
+        current_user.accepted_terms_at = now
+    db.commit()
+    db.refresh(current_user)
     return current_user
 
 

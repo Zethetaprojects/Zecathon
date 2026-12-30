@@ -17,6 +17,9 @@ import RubricsPage from './pages/RubricsPage';
 import SupportPage from './pages/SupportPage';
 import TermsPage from './pages/TermsPage';
 import PrivacyPage from './pages/PrivacyPage';
+import ConsentPage from './pages/ConsentPage';
+import RefundPolicyPage from './pages/RefundPolicyPage';
+import PaymentTermsPage from './pages/PaymentTermsPage';
 import PrivateRoute from './components/PrivateRoute';
 import PermissionRoute from './components/PermissionRoute';
 import SuperAdminRoute from './components/SuperAdminRoute';
@@ -116,6 +119,9 @@ function App() {
                 <Route path="/support" element={<SupportPage />} />
                 <Route path="/terms" element={<TermsPage />} />
                 <Route path="/privacy" element={<PrivacyPage />} />
+                <Route path="/consent" element={<ConsentPage />} />
+                <Route path="/refund-policy" element={<RefundPolicyPage />} />
+                <Route path="/payment-terms" element={<PaymentTermsPage />} />
                 <Route path="/auth/zetheta/done" element={<ZethetaDone />} />
                 {/* Public: anyone can play as a guest; signed-in players can also save scores. */}
                 <Route path="/play/:slug" element={<PlayGame />} />

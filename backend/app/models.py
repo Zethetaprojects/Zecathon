@@ -144,6 +144,11 @@ class User(Base):
     must_change_password = Column(Boolean, nullable=True, default=False)
     display_name = Column(String, nullable=True)
     accepted_terms_at = Column(DateTime, nullable=True)
+    # The data consent form (app/services/consent.py): version ticked, when, and the two optional answers.
+    consent_version = Column(String, nullable=True)
+    consent_at = Column(DateTime, nullable=True)
+    consent_marketing = Column(Boolean, nullable=True)
+    consent_cookies = Column(Boolean, nullable=True)
     # Employers on ZeTheta may see this participant and their hackathon reports (asked on Zeckathon with
     # ZeTheta's wording; None = not answered yet). Recorded on ZeTheta when linked (synced_at).
     employer_sharing = Column(Boolean, nullable=True)
@@ -175,6 +180,11 @@ class User(Base):
     @property
     def has_password(self) -> bool:
         return bool(self.hashed_password) and not self.hashed_password.startswith("!")
+
+    @property
+    def consent_needed(self) -> bool:
+        from app.services import consent
+        return consent.needs_form(self)
 
 
 class GlobalSettings(Base):
@@ -945,3 +955,15 @@ class ParticipantImportRow(Base):
     sent_at = Column(DateTime, nullable=True)
     import_ = relationship("ParticipantImport", back_populates="rows")
 
+
+class ConsentRecord(Base):
+    """One submission of the data consent form: what was ticked, under which version, from where."""
+    __tablename__ = "consent_records"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    version = Column(String, nullable=False)
+    items = Column(JSON, nullable=False)  # {key: true/false} for every required and optional item
+    ip = Column(String, nullable=True)
+    user_agent = Column(String, nullable=True)
+    created_at = Column(DateTime, default=dt.datetime.utcnow)

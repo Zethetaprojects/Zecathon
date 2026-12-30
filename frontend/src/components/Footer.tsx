@@ -129,7 +129,9 @@ export default function Footer({ portal = false }: { portal?: boolean }) {
             &copy; 2026 Zetheta Algorithms Private Limited. All rights reserved.
           </span>
           <span>
-            <Link to="/privacy">Privacy Policy</Link> &nbsp;&middot;&nbsp; <Link to="/terms">Terms of Service</Link>
+            <Link to="/terms">Terms</Link> &nbsp;&middot;&nbsp; <Link to="/privacy">Privacy</Link> &nbsp;&middot;&nbsp;{' '}
+            <Link to="/consent">Data Consent</Link> &nbsp;&middot;&nbsp; <Link to="/refund-policy">Refunds</Link> &nbsp;&middot;&nbsp;{' '}
+            <Link to="/payment-terms">Payment Terms</Link>
           </span>
         </div>
       </div>

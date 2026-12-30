@@ -137,6 +137,12 @@ class UserOut(BaseModel):
     has_password: bool = True
     must_change_password: bool = False
     accepted_terms_at: Optional[datetime] = None
+    consent_version: Optional[str] = None
+    consent_at: Optional[datetime] = None
+    consent_marketing: Optional[bool] = None
+    consent_cookies: Optional[bool] = None
+    # True when this account must still fill in the current data consent form.
+    consent_needed: bool = False
     employer_sharing: Optional[bool] = None
     employer_sharing_at: Optional[datetime] = None
     has_cv: bool = False
