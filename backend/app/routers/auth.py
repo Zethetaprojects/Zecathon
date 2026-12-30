@@ -112,9 +112,10 @@ class EmployerSharingIn(BaseModel):
 @router.get("/me/employer-sharing")
 def get_employer_sharing(current_user: User = Depends(get_current_active_user)):
     """The question about employers on ZeTheta (ZeTheta's wording) and the user's answer."""
+    questions = zetheta_consent.current_questions()
     return {
-        "version": zetheta_consent.VERSION,
-        "questions": zetheta_consent.QUESTIONS,
+        "version": zetheta_consent.version_tag(questions),
+        "questions": [{"key": q["key"], "label": q["label"]} for q in questions],
         "answer": current_user.employer_sharing,
         "answered_at": current_user.employer_sharing_at,
         "zetheta_linked": bool(current_user.zetheta_sub),
@@ -137,7 +138,8 @@ def set_employer_sharing(
     current_user.employer_sharing = body.share
     current_user.employer_sharing_at = datetime.utcnow()
     current_user.employer_sharing_ip = _client_ip(request)
-    current_user.employer_sharing_version = zetheta_consent.VERSION
+    # The wording on screen when they answered (as ZeTheta asks it now).
+    current_user.employer_sharing_version = zetheta_consent.version_tag(zetheta_consent.current_questions())
     db.commit()
     db.refresh(current_user)
     background.add_task(zetheta_consent.push_in_background, current_user.id)
