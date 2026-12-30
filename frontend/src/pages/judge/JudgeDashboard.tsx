@@ -133,14 +133,6 @@ export default function JudgeDashboard() {
           <p className="jd-lead">
             {c.teams ? `${plural(c.teams, 'finalist team')}. The top ${c.winners} win.${c.reports_open ? ` ${c.scored} of ${c.teams} scored.` : ''}` : 'Your finalist teams are announced before judging day.'}
           </p>
-          {c.teams > 0 && (
-            <ul className="jd-stats">
-              <li><small>Finalist teams</small><b>{c.teams}</b></li>
-              <li><small>Scored by you</small><b>{c.scored} <em>/ {c.teams}</em></b><span className="jd-bar"><i style={{ width: `${(100 * c.scored) / c.teams}%` }}></i></span></li>
-              <li><small>Winners</small><b>Top {c.winners}</b></li>
-              <li><small>Contest</small><b className="t">{c.hackathon_name}</b></li>
-            </ul>
-          )}
           <div className="jd-acts">
             <Link className="jd-btn p" to={teamsLink}>Go to scoring</Link>
           </div>

@@ -388,3 +388,21 @@ a.jc:hover{border-color:rgba(255,210,31,.6);transform:translateY(-2px)}
 .jg-partners b{display:block;font-size:14px;color:#fff}
 .jg-partners span{display:block;font-size:12.5px;color:var(--jd-mute)}
 @media (max-width:900px){.jg-two,.jg-steps,.jg-reports,.jg-run{grid-template-columns:1fr}.jg-steps>li:first-child{grid-column:auto}}
+
+/* Dashboard hero, v2: left side centred (no empty gap under the button); the date panel is yellow
+   with mixed type sizes, and the Meet box is a dark card on it. */
+.jd-hero-main{display:flex;flex-direction:column;justify-content:center}
+.jd-hero .jd-acts{margin-top:28px}
+.jd-when{background:linear-gradient(150deg,#ffe680 0%,#ffd21f 55%,#ffc21f 100%)!important;border-left:0!important;color:#05060b!important;padding:40px 40px}
+.jd-when p{color:#3a3000!important;font-size:13px!important;font-weight:700!important;letter-spacing:.12em;text-transform:uppercase}
+.jd-when b{color:#05060b!important}
+.jd-when .d1{font-size:22px!important;font-weight:600!important;margin-top:14px!important;line-height:1.2!important}
+.jd-when .d2{font-size:50px!important;font-weight:900!important;line-height:1.02!important;letter-spacing:-.02em!important}
+.jd-when .d3{font-size:20px!important;font-weight:700!important;color:#3a3000!important;margin:8px 0 22px!important}
+.jd-when a{color:#05060b}
+.jd-mt{margin-top:0;background:rgba(5,6,11,.92);border-color:rgba(5,6,11,.9);box-shadow:0 18px 40px -20px rgba(5,6,11,.6)}
+.jd-mt-h b{color:#fff!important;letter-spacing:0!important;text-transform:none!important}
+.jd-mt-h small{text-transform:none;letter-spacing:0}
+.jd-mt .jd-btn{color:#eef0ff}
+.jd-mt .jd-btn.p{color:#05060b}
+.jd-mt-test{color:#ffd21f!important}
