@@ -705,22 +705,22 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
       </header>
 
       {(!myTeam || noTrack) && (
-        <section className={`pc-cta${!myTeam ? ' team' : ' track'}`} aria-label={!myTeam ? 'Get started' : 'Choose your track'}>
-          <div className="pc-cta-main">
-            <small className="pc-cta-k">{!myTeam ? 'Step 1 of 3 · Start here' : `Step 2 of 3 · Round 0${mine?.track_deadline ? ` · closes ${dayShort(mine.track_deadline)}, ${time(mine.track_deadline)}` : ''}`}</small>
+        <section className={`pc-go${!myTeam ? ' team' : ' track'}`} aria-label={!myTeam ? 'Get started' : 'Choose your track'}>
+          <div className="pc-go-main">
+            <small className="pc-go-k">{!myTeam ? 'Step 1 of 3 · Start here' : `Step 2 of 3 · Round 0${mine?.track_deadline ? ` · closes ${dayShort(mine.track_deadline)}, ${time(mine.track_deadline)}` : ''}`}</small>
             <h2>{!myTeam ? (tracks.length ? 'Team up, pick your track, compete' : 'Team up to compete') : `Pick your track, ${myTeam.name}`}</h2>
             <p>{!myTeam
               ? `You can't play or submit without a team. Create one and invite friends with your team code, or join a friend's team${hackathon.max_team_members ? ` (up to ${hackathon.max_team_members} people)` : ''}.${tracks.length ? ` Then your team picks one of ${tracks.length} tracks.` : ''}`
               : pickNow ? (canPick ? 'Your track decides your track game, your problem statements and your AI interview. Pick it before Round 1.' : leaderNote)
                 : `${mine?.locked_reason ?? 'Track picking is closed'}. Ask the organisers to place your team.`}</p>
             {tracks.length > 0 && (
-              <ol className="pc-cta-steps">
+              <ol className="pc-go-steps">
                 <li className={myTeam ? 'done' : 'on'}><i>{myTeam ? <PpIcon name="check" /> : 1}</i>Make or join a team</li>
                 <li className={myTeam ? 'on' : ''}><i>2</i>Pick a track</li>
                 <li><i>3</i>Play the games and build</li>
               </ol>
             )}
-            <div className="pc-cta-acts">
+            <div className="pc-go-acts">
               {!myTeam ? (
                 <>
                   <Link className="db-btn y" to={`/hackathons/${hackathon.id}/teams#register`}>Create a team <PpIcon name="right" /></Link>
@@ -732,7 +732,7 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
             </div>
           </div>
           {tracks.length > 0 && (
-            <div className="pc-cta-tracks">
+            <div className="pc-go-tracks">
               <small>{tracks.length} tracks · your team competes in one</small>
 
               <ul>
