@@ -29,7 +29,7 @@ export default function JudgeHackathons() {
               <p className="jd-empty" style={{ fontSize: 15, marginTop: 6 }}>{[c.partner_name, range(c.start_date, c.end_date)].filter(Boolean).join(' · ')}</p>
             </div>
           </div>
-          <div className="jc-grid">{c.tracks.map((t) => <HackathonCard key={`${t.hackathon_id}-${t.track_id}`} t={t} />)}</div>
+          <div className="jc-list">{c.tracks.map((t) => <HackathonCard key={`${t.hackathon_id}-${t.track_id}`} t={t} />)}</div>
         </section>
       )) : (
         <section className="jd-card">

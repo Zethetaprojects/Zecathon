@@ -57,7 +57,7 @@ export default function JudgeTeams() {
           </div>
           <div className="jd-bar" aria-hidden="true"><i style={{ width: `${data.teams.length ? (100 * scored) / data.teams.length : 0}%` }}></i></div>
           {data.teams.length ? (
-            <div className="jc-grid" style={{ marginTop: 20 }}>
+            <div className="jc-list" style={{ marginTop: 20 }}>
               {data.teams.map((t) => <TeamCard key={t.team_id} t={t} to={`/judge/hackathons/${hackathonId}/teams/${t.team_id}${tq}`} />)}
             </div>
           ) : <p className="jd-empty" style={{ marginTop: 14 }}>Your finalists will appear here.</p>}

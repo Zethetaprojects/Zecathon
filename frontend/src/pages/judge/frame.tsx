@@ -1,7 +1,8 @@
 import PageLayout from '../../components/PageLayout';
 import '../../styles/judge.css';
 
-export const GUIDE_URL = '/judges-guide.pdf';
+/** The Judges Guide page (no PDF). */
+export const GUIDE_URL = '/judge/guide';
 export const MEET_TEST = 'https://meet.google.com/landing';
 const TZ = 'Asia/Kolkata';
 

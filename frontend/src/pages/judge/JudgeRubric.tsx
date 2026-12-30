@@ -68,7 +68,7 @@ export default function JudgeRubric() {
         </section>
       )}
       <p className="jd-help">
-        How the day runs: <a href={GUIDE_URL} target="_blank" rel="noreferrer">Judges Guide</a>
+        How the day runs: <Link to={GUIDE_URL}>Judges Guide</Link>
         {data.hackathon && <> · <Link to={`/judge/hackathons/${data.hackathon.id}${data.track ? `?track=${data.track.id}` : ''}`}>Your teams</Link></>}
       </p>
     </JudgeFrame>

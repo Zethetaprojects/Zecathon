@@ -11,22 +11,26 @@ export function HackathonCard({ t }: { t: JudgeTrackCard }) {
     : t.reports_open ? { cls: 'now', text: `Teams open · ${t.scored} of ${t.teams} scored` }
       : { cls: 'ok', text: `Teams open ${t.reports_from ? dayMonth(t.reports_from) : 'on judging day'}` };
   return (
-    <article className="jc">
-      <p className="jc-kick">{t.hackathon_name}</p>
-      <h3>{t.track_name || 'Whole contest'}</h3>
-      <dl className="jc-facts">
+    <article className="jc jc-hack">
+      <div className="jc-name">
+        <p className="jc-kick">{t.hackathon_name}</p>
+        <h3>{t.track_name || 'Whole contest'}</h3>
+      </div>
+      <dl className="jc-facts three">
         <div><dt>Judging</dt><dd>{t.judging_at ? `${longDay(t.judging_at)}, ${clock(t.judging_at)}` : 'Date to be confirmed'}</dd></div>
         <div><dt>Teams</dt><dd>{t.teams ? plural(t.teams, 'finalist team') : 'To be announced'}</dd></div>
         <div><dt>Winners</dt><dd>Top {t.winners}</dd></div>
       </dl>
-      {t.reports_open && t.teams > 0 && (
-        <div className="jd-bar" aria-hidden="true"><i style={{ width: `${(100 * t.scored) / t.teams}%` }}></i></div>
-      )}
-      <div className="jc-foot">
+      <div className="jc-prog">
         <span className={`jd-st ${status.cls}`}><i></i>{status.text}</span>
+        {t.reports_open && t.teams > 0 && (
+          <div className="jd-bar" aria-hidden="true"><i style={{ width: `${(100 * t.scored) / t.teams}%` }}></i></div>
+        )}
+      </div>
+      <div className="jc-go">
         {t.ended
-          ? <Link className="jd-link" to={`/reports?contest=${t.hackathon_id}`}>Results</Link>
-          : <Link className="jd-btn s p" to={link}>{t.reports_open ? 'Go to scoring' : 'Open'}</Link>}
+          ? <Link className="jd-btn s" to={`/reports?contest=${t.hackathon_id}`}>Results</Link>
+          : <Link className={`jd-btn s${t.reports_open ? ' p' : ''}`} to={link}>{t.reports_open ? 'Go to scoring' : 'Open'}</Link>}
       </div>
     </article>
   );

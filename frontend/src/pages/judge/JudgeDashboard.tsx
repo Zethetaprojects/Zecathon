@@ -133,6 +133,14 @@ export default function JudgeDashboard() {
           <p className="jd-lead">
             {c.teams ? `${plural(c.teams, 'finalist team')}. The top ${c.winners} win.${c.reports_open ? ` ${c.scored} of ${c.teams} scored.` : ''}` : 'Your finalist teams are announced before judging day.'}
           </p>
+          {c.teams > 0 && (
+            <ul className="jd-stats">
+              <li><small>Finalist teams</small><b>{c.teams}</b></li>
+              <li><small>Scored by you</small><b>{c.scored} <em>/ {c.teams}</em></b><span className="jd-bar"><i style={{ width: `${(100 * c.scored) / c.teams}%` }}></i></span></li>
+              <li><small>Winners</small><b>Top {c.winners}</b></li>
+              <li><small>Contest</small><b className="t">{c.hackathon_name}</b></li>
+            </ul>
+          )}
           <div className="jd-acts">
             <Link className="jd-btn p" to={teamsLink}>Go to scoring</Link>
           </div>
@@ -147,18 +155,22 @@ export default function JudgeDashboard() {
               <b className="d1">{weekday(at)}</b>
               <b className="d2">{dayMonth(at)}</b>
               <b className="d3">{clock(at)} onwards</b>
-              {c.meet_url ? (
-                <>
-                  <a className="jd-meet" href={c.meet_url} target="_blank" rel="noreferrer">Join Google Meet</a>
-                  <p className="jd-meet-url">{c.meet_url.replace(/^https?:\/\//, '')}</p>
-                </>
-              ) : (
-                <p>Live on Google Meet. Your joining link will appear here.</p>
-              )}
-              <small>
-                <a target="_blank" rel="noreferrer" href={calendarLink(`Zeckathon judging: ${name}`, at,
-                  `${c.hackathon_name}${c.meet_url ? `\nGoogle Meet: ${c.meet_url}` : ''}\nJudges Guide: ${window.location.origin}${GUIDE_URL}`)}>Add to calendar</a>
-              </small>
+              <div className="jd-mt">
+                <div className="jd-mt-h">
+                  <span className="jd-mt-ic" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="13" height="12" rx="2.5" /><path d="M15.5 10.5 21 7v10l-5.5-3.5z" /></svg>
+                  </span>
+                  <div><b>Google Meet</b><small>{c.meet_url ? c.meet_url.replace(/^https?:\/\//, '') : 'Joining link shared before the session'}</small></div>
+                </div>
+                <div className="jd-mt-acts">
+                  {c.meet_url
+                    ? <a className="jd-btn s p" href={c.meet_url} target="_blank" rel="noreferrer">Join Google Meet</a>
+                    : <span className="jd-btn s jd-off" aria-disabled="true">Link coming soon</span>}
+                  <a className="jd-btn s" target="_blank" rel="noreferrer" href={calendarLink(`Zeckathon judging: ${name}`, at,
+                    `${c.hackathon_name}${c.meet_url ? `\nGoogle Meet: ${c.meet_url}` : ''}\nJudges Guide: ${window.location.origin}${GUIDE_URL}`)}>Add to calendar</a>
+                </div>
+                <a className="jd-mt-test" href={MEET_TEST} target="_blank" rel="noreferrer" onClick={() => tick('meet', true)}>Test your camera and mic</a>
+              </div>
             </>
           ) : (
             <>
