@@ -690,6 +690,7 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
             </div>
             <h1 className="pp-h1">{track?.name ?? hackathon.name}</h1>
             <p className="pc-by">{track ? host : hackathon.partner_name ? `by ${hackathon.partner_name}` : 'on Zeckathon'}</p>
+            {hackathon.headline && <p className="pc-headline"><PpIcon name="sparkle" /><span>{hackathon.headline}</span></p>}
             {noTrack && <p className="pc-by"><a className="jx-a" href="#tracks" onClick={openPicker}>{pickNow ? `No track yet · choose one of the ${tracks.length} tracks to begin` : 'No track yet · ask the organisers to place your team'}</a></p>}
           </div>
         </div>

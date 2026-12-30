@@ -70,6 +70,7 @@ MIGRATION_SPECS = {
         ("judge_brief", "JSON"),
         ("pinned_at", "TIMESTAMP"),
         ("prize_pool", "VARCHAR"),
+        ("headline", "VARCHAR"),
         ("prizes", "JSON"),
     ],
     "users": [

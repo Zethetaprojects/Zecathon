@@ -26,6 +26,7 @@ export default function EditHackathon() {
   const [form, setForm] = useState({
     name: '',
     description: '',
+    headline: '',
     startDate: '',
     durationHours: '',
     maxParticipants: '',
@@ -52,6 +53,7 @@ export default function EditHackathon() {
         setForm({
           name: h.name || '',
           description: h.description || '',
+          headline: h.headline || '',
           startDate: toDatetimeLocalValue(h.start_date),
           durationHours: h.duration_hours?.toString() || '',
           maxParticipants: h.max_participants?.toString() || '',
@@ -118,6 +120,7 @@ export default function EditHackathon() {
     if (original) {
       if (form.name.trim() !== (original.name || '')) changes.push(`Name → "${form.name.trim()}"`);
       if (form.description !== (original.description || '')) changes.push('Description updated');
+      if (form.headline.trim() !== (original.headline || '')) changes.push('Banner headline updated');
       if (form.startDate !== toDatetimeLocalValue(original.start_date)) {
         changes.push(`Start → ${form.startDate ? new Date(form.startDate).toLocaleString() : 'not set'}`);
       }
@@ -183,7 +186,7 @@ export default function EditHackathon() {
     }
 
     try {
-      const payload: any = { name: form.name.trim(), description: form.description };
+      const payload: any = { name: form.name.trim(), description: form.description, headline: form.headline.trim() || null };
       if (form.startDate) payload.start_date = new Date(form.startDate).toISOString();
       if (form.durationHours) payload.duration_hours = durationHours;
       // An empty limit field clears the limit (explicit null), instead of being ignored.
@@ -280,6 +283,19 @@ export default function EditHackathon() {
                 className="w-full rounded px-4 py-3 neon-input"
                 placeholder="What is this hackathon about?"
               />
+            </div>
+
+            <div>
+              <label className="block text-xs pixel-caps text-slate-300 mb-2">Banner headline</label>
+              <input
+                name="headline"
+                value={form.headline}
+                onChange={handleChange}
+                maxLength={160}
+                className="w-full rounded px-4 py-3 neon-input"
+                placeholder="e.g. Guaranteed internships for winners"
+              />
+              <p className="text-[11px] text-slate-500 mt-1">One line shown across the contest banner. Leave empty for none.</p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

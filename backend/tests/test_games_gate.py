@@ -37,3 +37,4 @@ def test_games_closed_until_the_event_except_testers(db, auth_client, admin_clie
     monkeypatch.setattr(settings, "games_open_at", "2000-01-01T00:00:00+05:30")
     assert participant_client.get("/api/games/access").json()["open"] is True
     assert db.query(User).filter(User.username == "participant").count() == 1
+

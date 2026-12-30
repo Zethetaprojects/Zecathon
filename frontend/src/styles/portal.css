@@ -1138,3 +1138,9 @@ button.db-btn:disabled,button.jx-b:disabled{opacity:.55;cursor:default}
 .pc-trk-a li{font-size:11.5px;padding:3px 9px;border-radius:999px;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);border:1px solid color-mix(in srgb,var(--c) 30%,transparent)}
 .pc-trk-j{display:flex;align-items:center;gap:6px;color:#8b8fa8;font-size:12px}
 .pc-trk-j .pg-ic{width:14px;height:14px}
+
+/* Contest banner headline (e.g. internships and stipends for winners). */
+.pc-headline{display:inline-flex;align-items:center;gap:10px;margin:14px 0 0;padding:10px 16px;border-radius:12px;border:1px solid rgba(255,210,31,.5);background:linear-gradient(90deg,rgba(255,210,31,.18),rgba(255,154,61,.08));box-shadow:0 10px 30px -18px rgba(255,210,31,.7);max-width:100%}
+.pc-headline .pg-ic{width:18px;height:18px;color:#ffd21f;flex:none}
+.pc-headline span{font-size:15.5px;font-weight:700;line-height:1.35;color:#fff3c4}
+@media (max-width:860px){.pc-headline{padding:9px 12px}.pc-headline span{font-size:14px}}

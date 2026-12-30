@@ -89,7 +89,7 @@ def _public_detail(db: Session, hackathon: Hackathon) -> HackathonPublicDetail:
                 "id", "name", "description", "start_date", "end_date", "duration_hours", "banner_path",
                 "submission_deadline", "partner_name", "partner_slug", "partner_number", "partner_logo_path",
                 "partner_website", "submission_guidelines", "one_statement_per_team", "max_team_members",
-                "prize_pool", "prizes", "game_scores_enabled", "game_slugs", "game_window_start", "game_window_end", "track_deadline",
+                "prize_pool", "prizes", "headline", "game_scores_enabled", "game_slugs", "game_window_start", "game_window_end", "track_deadline",
             )
         },
         **counts,
@@ -423,6 +423,8 @@ def update_hackathon(
         hackathon.prize_pool = payload.prize_pool
     if "prizes" in payload.model_fields_set:
         hackathon.prizes = payload.prizes
+    if "headline" in payload.model_fields_set:
+        hackathon.headline = payload.headline
 
     if "submission_guidelines" in payload.model_fields_set:
         hackathon.submission_guidelines = payload.submission_guidelines

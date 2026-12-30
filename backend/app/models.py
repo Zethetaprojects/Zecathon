@@ -229,6 +229,8 @@ class Hackathon(Base):
     # Shown to participants (contest page, hackathon list): e.g. "₹30 Lakhs" and the
     # per-team prizes in order, e.g. ["₹2.5L", "₹1.5L", "₹1L"]. Empty = not shown.
     prize_pool = Column(String, nullable=True)
+    # One line shown across the contest banner (e.g. internships and stipends on offer).
+    headline = Column(String, nullable=True)
     prizes = Column(JSON, nullable=True)
     # Organiser-only rules for picking winners (app/services/winners.py), e.g.
     # {"one_per_college_tracks": [1, 2, 3], "pedigree_tracks": [4]}. Never shown to participants.

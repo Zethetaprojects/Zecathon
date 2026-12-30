@@ -765,6 +765,9 @@ export default function HackathonDetail() {
                 )}
               </div>
               <h1 className="font-pixel text-xl sm:text-2xl text-white text-shadow-neon mb-2 leading-snug">{hackathon.name}</h1>
+              {hackathon.headline && (
+                <p className="inline-block mb-3 rounded-lg border border-yellow-300/50 bg-yellow-300/15 px-3 py-2 text-sm sm:text-base font-bold text-yellow-100">{hackathon.headline}</p>
+              )}
               {hackathon.description && (
                 <p className="text-slate-200 text-sm max-w-2xl whitespace-pre-line">{hackathon.description}</p>
               )}

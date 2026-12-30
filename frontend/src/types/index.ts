@@ -98,6 +98,8 @@ export interface Hackathon {
   private?: boolean; // only admins and invited users see it
   /** Shown to participants, e.g. "₹30 Lakhs", and the per-team prizes in order. */
   prize_pool?: string | null;
+  /** One line shown across the contest banner. */
+  headline?: string | null;
   prizes?: string[] | null;
 }
 

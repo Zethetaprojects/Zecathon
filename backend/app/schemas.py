@@ -211,6 +211,15 @@ class HackathonBase(BaseModel):
     partner_website: Optional[str] = None
     prize_pool: Optional[str] = None
     prizes: Optional[List[str]] = None
+    headline: Optional[str] = None
+
+    @field_validator("headline")
+    @classmethod
+    def validate_headline(cls, v: Optional[str]) -> Optional[str]:
+        v = " ".join((v or "").split())
+        if len(v) > 160:
+            raise ValueError("The banner headline can be at most 160 characters")
+        return v or None
 
     @field_validator("prize_pool")
     @classmethod
@@ -806,6 +815,7 @@ class HackathonPublicOut(BaseModel):
     pinned: bool = False
     prize_pool: Optional[str] = None
     prizes: Optional[List[str]] = None
+    headline: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 
