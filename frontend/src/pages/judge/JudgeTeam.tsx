@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { JudgeTeam as Data, judgesApi } from '../../api/judges';
 import { formatError } from '../../utils/formatError';
 import LoadingScreen from '../../components/LoadingScreen';
-import { JudgeFrame, dayMonth } from './frame';
+import { JudgeFrame } from './frame';
 
 /** What a team looks like on judging day, for "See how judging day will look". Nothing is saved. */
 const SAMPLE: Data = {
@@ -200,11 +200,9 @@ export default function JudgeTeam({ preview = false }: { preview?: boolean }) {
   const s = data.submission;
   const rep = data.report;
   const members = data.team.members;
-  const colleges = [...new Set(members.map((m) => m.college).filter(Boolean))] as string[];
   const work = data.work || [];
   const judged = work.find((w) => w.judged);
   const repo = s ? repoOf(s.github_url) || repoOf(s.submission_url) : null;
-  const leader = members.find((m) => m.leader);
   const questions = rep?.questions || [];
   const reportName = `${data.team.name.replace(/[^\w-]+/g, '_')}-report.pdf`;
 
@@ -220,9 +218,8 @@ export default function JudgeTeam({ preview = false }: { preview?: boolean }) {
           <p className="jt-kick">{data.hackathon.name}{data.track ? ` · ${data.track.name}` : ''}</p>
           <h1>{data.team.name}</h1>
           <ul className="jt-meta">
-            <li><i className="i-people" />{members.length} {members.length === 1 ? 'member' : 'members'}{leader ? ` · led by ${leader.name}` : ''}</li>
-            {colleges.length > 0 && <li><i className="i-cap" />{colleges.join(' · ')}</li>}
-            {s && <li><i className="i-doc" />{s.type === 'tech' ? 'Tech' : 'Non-tech'} submission · Round {s.round_number}{s.submitted_at ? ` · handed in ${dayMonth(s.submitted_at)}` : ''}</li>}
+            <li><i className="i-people" />{members.length} {members.length === 1 ? 'member' : 'members'}</li>
+            {s && <li><i className="i-doc" />{s.type === 'tech' ? 'Tech' : 'Non-tech'} submission</li>}
           </ul>
           <div className="jt-links">
             {repo && <a className="jd-link" href={repo.url} target="_blank" rel="noreferrer">Open GitHub ↗</a>}
@@ -262,30 +259,7 @@ export default function JudgeTeam({ preview = false }: { preview?: boolean }) {
         </ul>
       </section>
 
-      {/* What they handed in */}
-      <section className="jd-card jt-sec">
-        <p className="jt-label">Work handed in ({work.length})</p>
-        {work.length ? (
-          <div className="jt-chips">
-            {work.map((w) => (
-              <span key={w.id} className={w.judged ? 'on' : ''} title={w.judged ? 'The work you score' : 'An earlier round'}>
-                {w.title || `Round ${w.round_number}`}
-                {w.ai_score != null && <b>{pct(w.ai_score)}</b>}
-              </span>
-            ))}
-          </div>
-        ) : <p className="jd-empty" style={{ marginTop: 10 }}>This team has not submitted anything.</p>}
-      </section>
-
-      {judged && (
-        <p className="jt-line">
-          <b>{judged.title || `Round ${judged.round_number}`}</b>
-          <span>{judged.type === 'tech' ? 'Tech' : 'Non-tech'}</span>
-          <span>Round {judged.round_number}</span>
-          {judged.submitted_at && <span>Handed in {dayMonth(judged.submitted_at)}</span>}
-          {data.track && <span>{data.track.name}</span>}
-        </p>
-      )}
+      {judged?.title && <p className="jt-line"><b>{judged.title}</b></p>}
 
       {/* Their work beside the AI report */}
       <section className={`jd-card jt-work${full ? ' full' : ''}`}>
