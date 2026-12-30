@@ -131,7 +131,7 @@ class ProfileIn(BaseModel):
     @field_validator("grad_year")
     @classmethod
     def _year(cls, v):
-        if v is not None and not 1990 <= v <= 2040:
+        if v is not None and not 1970 <= v <= dt.date.today().year + 6:
             raise ValueError("Choose a year of graduation")
         return v
 

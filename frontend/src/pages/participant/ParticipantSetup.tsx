@@ -13,7 +13,8 @@ const STEPS = [
   ['About you', 'Name, college and course'],
   ['Skills & CV', "What you're good at"],
 ];
-const YEARS = Array.from({ length: 10 }, (_, i) => new Date().getFullYear() - 2 + i);
+// Graduates of any year as well as students: newest first, from six years ahead back to 1970.
+const YEARS = Array.from({ length: new Date().getFullYear() + 6 - 1970 + 1 }, (_, i) => new Date().getFullYear() + 6 - i);
 const CV_TYPES = '.pdf,.doc,.docx';
 const MAX_CV = 5 * 1024 * 1024; // the server's limit (routers/cv.py)
 
@@ -263,7 +264,7 @@ export default function ParticipantSetup() {
                     {field('mobile', 'Mobile / WhatsApp', 'phone', '+91  98xxx xxxxx', 25)}
                     {field('college', 'College / university', 'college', 'Start typing your college')}
                     {select('course', 'Course', 'book', profile.course_choices, 'e.g. B.Tech, BBA, B.Com, MBA')}
-                    {select('grad_year', 'Year of graduation', 'calendar', YEARS.map(String), 'Select')}
+                    {select('grad_year', 'Year of graduation (or expected)', 'calendar', YEARS.map(String), 'Select')}
                     {field('city', 'City', 'pin', 'e.g. Pune')}
                     <div className="jo-f">
                       <label>Login email<em>*</em></label>
