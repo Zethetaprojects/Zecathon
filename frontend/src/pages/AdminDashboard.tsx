@@ -5,8 +5,7 @@ import { Hackathon, User, UserRole } from '../types';
 import { formatError } from '../utils/formatError';
 import { isSuperAdmin } from '../utils/role';
 import { useAuth } from '../hooks/useAuth';
-import PageLayout from '../components/PageLayout';
-import BackButton from '../components/BackButton';
+import PortalMain from '../components/PortalMain';
 import LoadingScreen from '../components/LoadingScreen';
 import CopyButton from '../components/CopyButton';
 import TrackAnalytics from '../components/TrackAnalytics';
@@ -142,54 +141,24 @@ export default function AdminDashboard() {
   };
 
   return (
-    <PageLayout className="px-4 py-8 sm:px-6 lg:px-8">
-      <div className="max-w-5xl mx-auto">
-        <div className="mb-4">
-          <BackButton tone="yellow" to="/dashboard" label="Back to dashboard" />
+    <PortalMain
+      className="adm"
+      kicker={isSuper ? 'Superadmin' : 'Admin panel'}
+      title="Admin panel"
+      sub="Manage platform users, roles and passwords."
+      actions={
+        <div className="adm-acts">
+          <Link to="/admin/games">Games</Link>
+          <Link to="/admin/support">Support inbox</Link>
+          <Link to="/admin/duplicates">Duplicates</Link>
+          {isSuper && <Link to="/admin/settings">Settings</Link>}
+          {isSuper && <Link to="/api-docs">API docs</Link>}
+          <button type="button" onClick={() => setShowForm((s) => !s)} className="db-btn y sm">
+            {showForm ? 'Cancel' : 'Add user'}
+          </button>
         </div>
-        <div className="glass-panel p-6 mb-8">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-3 mb-2">
-                <h1 className="font-pixel text-lg text-white text-shadow-neon">ADMIN PANEL</h1>
-                {isSuper && (
-                  <span className="px-2 py-0.5 rounded text-[10px] font-semibold tracking-wider bg-neon-purple/20 text-neon-purple border border-neon-purple/40">
-                    SUPERADMIN
-                  </span>
-                )}
-              </div>
-              <p className="text-slate-400 text-sm">Manage platform users, roles, and passwords.</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <Link to="/admin/games" className="text-xs text-neon-yellow hover:text-white transition">Games</Link>
-              <Link to="/admin/support" className="text-xs text-neon-yellow hover:text-white transition">Support inbox</Link>
-              <Link to="/admin/duplicates" className="text-xs text-neon-yellow hover:text-white transition">Duplicates</Link>
-              {isSuper && (
-                <>
-                  <Link
-                    to="/admin/settings"
-                    className="hidden sm:inline-block text-xs text-neon-yellow hover:text-white transition"
-                  >
-                    Settings
-                  </Link>
-                  <Link
-                    to="/api-docs"
-                    className="hidden sm:inline-block text-xs text-neon-yellow hover:text-white transition"
-                  >
-                    API docs
-                  </Link>
-                </>
-              )}
-              <button
-                onClick={() => setShowForm((s) => !s)}
-                className="neon-btn neon-btn-primary px-4 py-2 text-sm whitespace-nowrap"
-              >
-                {showForm ? 'Cancel' : 'Add user'}
-              </button>
-            </div>
-          </div>
-        </div>
-
+      }
+    >
         {error && (
           <div className="mb-6 px-4 py-3 rounded bg-neon-pink/10 border border-neon-pink/30 text-neon-pink text-sm">
             {error}
@@ -231,8 +200,8 @@ export default function AdminDashboard() {
               { label: 'Admins', value: stats.users_by_role.admin + stats.users_by_role.superadmin },
             ].map((s) => (
               <div key={s.label} className="glass-panel p-4 text-center">
-                <div className="font-pixel text-xl text-neon-yellow">{s.value}</div>
-                <div className="text-[10px] pixel-caps text-slate-400 mt-1">{s.label}</div>
+                <div className="adm-n">{s.value}</div>
+                <div className="adm-l mt-1">{s.label}</div>
               </div>
             ))}
           </div>
@@ -240,7 +209,7 @@ export default function AdminDashboard() {
 
         {showForm && (
           <form onSubmit={handleCreate} className="glass-panel p-6 mb-6">
-            <h2 className="font-pixel text-xs text-neon-yellow mb-4">CREATE USER</h2>
+            <h2 className="adm-h mb-4">Create user</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
               <div>
                 <label className="block text-xs pixel-caps text-slate-300 mb-2">Username</label>
@@ -286,7 +255,7 @@ export default function AdminDashboard() {
             <button
               type="submit"
               disabled={creating}
-              className="neon-btn neon-btn-primary px-4 py-2 text-sm disabled:opacity-50"
+              className="db-btn y sm disabled:opacity-50"
             >
               {creating ? 'Creating...' : 'Create user'}
             </button>
@@ -317,7 +286,7 @@ export default function AdminDashboard() {
                 <tbody>
                   {users.map((u) => (
                     <tr key={u.id} className="border-b border-white/10 hover:bg-white/5 transition">
-                      <td className="py-4 px-4 font-pixel text-neon-yellow text-xs">#{u.id}</td>
+                      <td className="py-4 px-4 text-slate-400 text-xs tabular-nums">#{u.id}</td>
                       <td className="py-4 px-4 text-white font-semibold text-sm">
                         {u.username}
                         <Link to={`/admin/users/${u.id}/games`} className="block text-[11px] font-normal text-neon-yellow hover:underline">
@@ -360,7 +329,7 @@ export default function AdminDashboard() {
           <div className="fixed inset-0 z-50 flex items-center justify-center px-4">
             <div className="absolute inset-0 bg-black/80" onClick={() => setConfirm(null)} />
             <div className="relative glass-panel p-6 rounded-xl max-w-md w-full border border-white/10 shadow-2xl">
-              <h3 className="font-pixel text-sm text-white mb-3">{confirm.title}</h3>
+              <h3 className="adm-h mb-3">{confirm.title}</h3>
               <p className="text-sm text-slate-300 mb-6 leading-relaxed">{confirm.message}</p>
               <div className="flex justify-end gap-3">
                 <button
@@ -382,8 +351,7 @@ export default function AdminDashboard() {
             </div>
           </div>
         )}
-      </div>
-    </PageLayout>
+    </PortalMain>
   );
 }
 
@@ -412,7 +380,7 @@ function SignupsPanel() {
   return (
     <section className="glass-panel p-5 mb-6" aria-labelledby="signups-h">
       <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
-        <h2 id="signups-h" className="font-pixel text-xs text-neon-yellow">NEW SIGN-UPS</h2>
+        <h2 id="signups-h" className="adm-h">New sign-ups</h2>
         <span className="text-[11px] text-slate-500">
           India time · as of {istTime(data.as_of)} ·{' '}
           <button type="button" onClick={load} className="text-neon-yellow hover:text-white">Refresh</button>
@@ -427,8 +395,8 @@ function SignupsPanel() {
           ['All accounts', data.total, ''],
         ].map(([label, value, hint]) => (
           <div key={label as string} className="rounded-lg border border-white/10 bg-black/20 p-3 text-center">
-            <div className="font-pixel text-xl text-white">{value}</div>
-            <div className="text-[10px] pixel-caps text-slate-400 mt-1">{label}</div>
+            <div className="adm-n">{value}</div>
+            <div className="adm-l mt-1">{label}</div>
             {hint && <div className="text-[10px] text-slate-500 mt-0.5">{hint}</div>}
           </div>
         ))}
@@ -486,7 +454,7 @@ function TracksPanel() {
   return (
     <section className="mb-6" aria-labelledby="tracks-h">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <h2 id="tracks-h" className="font-pixel text-xs text-neon-yellow">TRACKS</h2>
+        <h2 id="tracks-h" className="adm-h">Tracks</h2>
         <label className="text-xs text-slate-400 flex items-center gap-2">
           Contest
           <select value={id} onChange={(e) => setId(Number(e.target.value))}

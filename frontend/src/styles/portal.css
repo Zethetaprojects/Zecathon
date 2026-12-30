@@ -1144,3 +1144,24 @@ button.db-btn:disabled,button.jx-b:disabled{opacity:.55;cursor:default}
 .pc-headline .pg-ic{width:18px;height:18px;color:#ffd21f;flex:none}
 .pc-headline span{font-size:15.5px;font-weight:700;line-height:1.35;color:#fff3c4}
 @media (max-width:860px){.pc-headline{padding:9px 12px}.pc-headline span{font-size:14px}}
+
+/* Admin panel: the same calm cards and type as the participants' and organisers' pages. */
+.adm .glass-panel{background:linear-gradient(160deg,rgba(255,255,255,.04),rgba(255,255,255,.015));border:1px solid rgba(255,255,255,.08);border-radius:16px;box-shadow:none}
+.adm .adm-h{display:flex;align-items:center;gap:9px;margin:0;font-size:16px;font-weight:600;color:#fff;letter-spacing:0;text-transform:none;font-family:inherit}
+.adm .adm-h:before{content:"";width:6px;height:6px;border-radius:2px;background:#cdb4f7}
+.adm .adm-n{font-size:24px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;line-height:1.2}
+.adm .adm-l{font-size:12px;color:#8b8fa8}
+.adm .pixel-caps{font-family:inherit;letter-spacing:.04em;font-size:11.5px;text-transform:uppercase;color:#8b8fa8}
+.adm .neon-input{background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.12);border-radius:10px;box-shadow:none;color:#eef0ff}
+.adm .neon-input:focus{border-color:rgba(255,210,31,.6);box-shadow:0 0 0 3px rgba(255,210,31,.12)}
+.adm table tbody tr{border-color:rgba(255,255,255,.06)}
+.adm-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}
+.adm-acts a{font-size:13.5px;font-weight:500;color:#c3c6d8;text-decoration:none}
+.adm-acts a:hover{color:#ffd21f}
+/* Staff pages use lilac as their accent (see the organiser dashboard), not the participants' yellow. */
+.adm{--ta-bar:#b48ff0}
+.adm .text-neon-yellow{color:#cdb4f7}
+.adm .border-neon-yellow{border-color:#b48ff0}
+.adm .bg-neon-yellow{background:#b48ff0}
+.adm .bg-neon-yellow\/40{background:rgba(180,143,240,.35)}
+.adm .adm-acts a:hover{color:#cdb4f7}

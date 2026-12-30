@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { TrackStatRow, TrackStats, tracksApi } from '../api/tracks';
 
-const BAR = '#ffd21f';
+// Bar colour; a page can set --ta-bar (the admin panel uses its lilac).
+const BAR = 'var(--ta-bar, #ffd21f)';
 const MUTED = '#64748b';
 
 /** Organisers: how teams split across the tracks (picked at registration) and picks per day. */
