@@ -8,9 +8,11 @@ The problem statement goes to WorkLens as a PDF link (the statement's own PDF if
 otherwise a PDF made from its text). Code projects go to the course endpoint with the GitHub
 repository; documents and presentations go to the document endpoint.
 
-When the report is done, it is copied to each team member's ZeTheta account through
-POST {issuer}/api/v1/reports/import (the team's score counts in each member's ZT²; employers
-see the PDF there, students see the score). Members who link ZeTheta later get it then.
+Once the report is done AND the round's results are published, it is copied to each team
+member's ZeTheta account through POST {issuer}/api/v1/reports/import (the team's score counts in
+each member's ZT²; employers see the PDF there, students see the score, and a pass earns a
+certificate by email). Until then nothing leaves Zeckathon. Members who link ZeTheta after the
+results are published get it then.
 """
 from __future__ import annotations
 
@@ -19,20 +21,24 @@ import hashlib
 import logging
 import os
 import threading
+import time
 from typing import Optional
 
 import httpx
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models import Hackathon, ProblemStatement, Submission, SubmissionType, Team, TeamMember, Track, User, WorklensReport
 
+from app.services.rounds import get_round, results_published
 from app.services.scoring.constants import get_rubric
 
 log = logging.getLogger(__name__)
 
 STALE = dt.timedelta(minutes=20)  # a "running" report older than this was cut off (restart)
 DOC_SUFFIXES = (".pdf", ".docx", ".doc", ".pptx", ".ppt", ".xlsx", ".xls", ".txt", ".md")
+EXPORT_RETRY_SECONDS = (30, 120, 600)  # when ZeTheta is down while a round is being sent
 _slots = threading.BoundedSemaphore(max(1, settings.worklens_concurrency))
 
 
@@ -276,11 +282,20 @@ def _report_body(db: Session, report: WorklensReport, user: User) -> dict:
     return {"sub": user.zetheta_sub, "report": body}
 
 
+def released(db: Session, sub: Submission) -> bool:
+    """Whether this submission's score may leave Zeckathon: its round's results are published."""
+    team = db.get(Team, sub.team_id)
+    return bool(team) and results_published(get_round(db, team.hackathon_id, sub.round_number or 1))
+
+
 def export(db: Session, report: WorklensReport) -> str:
-    """Copy a done report to each linked member's ZeTheta account: "sent", "partial" or "down"."""
+    """Copy a done report to each linked member's ZeTheta account: "sent", "partial" or "down",
+    or "held" while the round's results are not published."""
     if report.status != "done" or not report.report_url or not export_enabled():
         return "partial"
     sub = db.get(Submission, report.submission_id)
+    if not released(db, sub):
+        return "held"
     sent = set(report.zetheta_user_ids or [])
     url = f"{settings.zetheta_issuer.rstrip('/')}/api/v1/reports/import"
     outcome = "sent"
@@ -312,7 +327,7 @@ def export(db: Session, report: WorklensReport) -> str:
 
 
 def export_for_user(db: Session, user_id: int) -> None:
-    """After someone links ZeTheta: send them their teams' done reports."""
+    """After someone links ZeTheta: send them their teams' done reports of published rounds."""
     team_ids = [m.team_id for m in db.query(TeamMember).filter(TeamMember.user_id == user_id).all()]
     if not team_ids:
         return
@@ -321,6 +336,26 @@ def export_for_user(db: Session, user_id: int) -> None:
     for report in reports:
         if user_id not in (report.zetheta_user_ids or []) and export(db, report) == "down":
             return
+
+
+def export_round(db: Session, hackathon_id: int, number: int) -> str:
+    """After a round's results are published: send every done report of it that ZeTheta lacks.
+    Returns "sent", or "down" when ZeTheta stopped answering (calling again carries on)."""
+    ids = [i for (i,) in (
+        db.query(WorklensReport.id).join(Submission, WorklensReport.submission_id == Submission.id)
+        .join(Team, Submission.team_id == Team.id)
+        .filter(Team.hackathon_id == hackathon_id, func.coalesce(Submission.round_number, 1) == number,
+                WorklensReport.status == "done").order_by(WorklensReport.id))]
+    for report_id in ids:
+        report = db.get(WorklensReport, report_id)
+        if not report:
+            continue
+        outcome = export(db, report)
+        if outcome == "down":
+            return "down"
+        if outcome == "held":  # hidden again meanwhile
+            break
+    return "sent"
 
 
 # ---- background ----------------------------------------------------------------------------
@@ -390,3 +425,29 @@ def export_user_in_background(user_id: int) -> None:
         db.rollback()
     finally:
         db.close()
+
+
+def _export_round_worker(hackathon_id: int, number: int) -> None:
+    from app.database import SessionLocal
+
+    for wait in (*EXPORT_RETRY_SECONDS, None):
+        db = SessionLocal()
+        try:
+            if export_round(db, hackathon_id, number) != "down":
+                return
+        except Exception:  # noqa: BLE001
+            log.exception("WorkLens ZeTheta export of hackathon %s round %s failed", hackathon_id, number)
+            db.rollback()
+        finally:
+            db.close()
+        if wait is None:
+            log.error("ZeTheta did not take all scores of hackathon %s round %s; publish the results again to retry",
+                      hackathon_id, number)
+            return
+        time.sleep(wait)
+
+
+def export_round_in_background(hackathon_id: int, number: int) -> None:
+    """The round's results were published: copy its scores to ZeTheta without holding up the organiser."""
+    if export_enabled():
+        threading.Thread(target=_export_round_worker, args=(hackathon_id, number), daemon=True).start()

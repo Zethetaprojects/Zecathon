@@ -41,7 +41,80 @@ def setup(auth_client, participant_client, db, monkeypatch, tmp_path):
     return {"h": h, "ps": ps, "team": team, "sid": sid, "leader": leader}
 
 
-def test_run_scores_and_copies_to_zetheta(setup, db, monkeypatch, tmp_path):
+def publish(auth_client, h, on=True):
+    r = auth_client.put(f"/api/hackathons/{h}/rounds/1", json={"results_published": on})
+    assert r.status_code == 200, r.text
+
+
+@pytest.fixture
+def zt_calls(monkeypatch):
+    """WorkLens scores everything 61.5; ZeTheta takes every import. Returns ZeTheta's calls."""
+    calls = []
+
+    def fake_post(url, json=None, timeout=None, headers=None, auth=None):
+        if url.startswith("https://worklens.test"):
+            return FakeResponse(200, {"success": True, "report_pdf": "https://s3.test/r.pdf",
+                                      "analysis_summary": {"percentage": 61.5, "verdict": "GOOD"}})
+        calls.append(json)
+        return FakeResponse(201, {"report": {"id": "x"}})
+
+    monkeypatch.setattr(worklens.httpx, "post", fake_post)
+    return calls
+
+
+def test_scores_are_held_until_results_are_published(setup, auth_client, db, monkeypatch, zt_calls):
+    published = []
+    monkeypatch.setattr(worklens, "export_round_in_background", lambda h, n: published.append((h, n)))
+    report = worklens.run(db, setup["sid"])
+    assert report.status == "done" and zt_calls == []
+    assert worklens.export(db, report) == "held"
+    # neither linking ZeTheta nor "send again" gets round it
+    worklens.export_for_user(db, setup["leader"].id)
+    r = auth_client.post(f"/api/submissions/{setup['sid']}/worklens/zetheta")
+    assert r.status_code == 400 and "Publish" in r.json()["detail"]
+    assert zt_calls == []
+
+    # other changes to the round, and hiding, send nothing
+    auth_client.put(f"/api/hackathons/{setup['h']}/rounds/1", json={"name": "Final"})
+    publish(auth_client, setup["h"], False)
+    assert published == []
+
+    publish(auth_client, setup["h"])
+    assert published == [(setup["h"], 1)]
+    assert worklens.export_round(db, setup["h"], 2) == "sent" and zt_calls == []  # another round
+    assert worklens.export_round(db, setup["h"], 1) == "sent"
+    assert [c["sub"] for c in zt_calls] == [setup["leader"].zetheta_sub]
+    # sent once: publishing again has nothing left to send
+    assert worklens.export_round(db, setup["h"], 1) == "sent" and len(zt_calls) == 1
+
+
+def test_linking_after_publication_sends_the_report(setup, auth_client, db, monkeypatch, zt_calls):
+    monkeypatch.setattr(worklens, "export_round_in_background", lambda h, n: None)
+    sub, setup["leader"].zetheta_sub = setup["leader"].zetheta_sub, None
+    db.commit()
+    publish(auth_client, setup["h"])
+    worklens.run(db, setup["sid"])
+    assert zt_calls == []
+    setup["leader"].zetheta_sub = sub
+    db.commit()
+    worklens.export_for_user(db, setup["leader"].id)
+    assert len(zt_calls) == 1
+
+
+def test_a_round_sent_while_zetheta_is_down_carries_on_later(setup, auth_client, db, monkeypatch, zt_calls):
+    monkeypatch.setattr(worklens, "export_round_in_background", lambda h, n: None)
+    worklens.run(db, setup["sid"])
+    publish(auth_client, setup["h"])
+    working = worklens.httpx.post
+    monkeypatch.setattr(worklens.httpx, "post", lambda url, **kw: FakeResponse(503, {}))
+    assert worklens.export_round(db, setup["h"], 1) == "down" and zt_calls == []
+    monkeypatch.setattr(worklens.httpx, "post", working)
+    assert worklens.export_round(db, setup["h"], 1) == "sent" and len(zt_calls) == 1
+
+
+def test_run_scores_and_copies_to_zetheta(setup, auth_client, db, monkeypatch, tmp_path):
+    monkeypatch.setattr(worklens, "export_round_in_background", lambda h, n: None)
+    publish(auth_client, setup["h"])
     calls = []
 
     def fake_post(url, json=None, timeout=None, headers=None, auth=None):

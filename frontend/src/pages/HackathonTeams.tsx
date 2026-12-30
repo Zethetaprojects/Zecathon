@@ -1039,8 +1039,9 @@ export default function HackathonTeams() {
               <div>
                 <h2 className="font-pixel text-xs text-white mb-1">ZETHETA WORKLENS</h2>
                 <p className="text-xs text-slate-400">
-                  The official score and PDF report for each team submission. It counts in every member's ZT² score on ZeTheta,
-                  where employers can open the report; teams see the score once results are published.{' '}
+                  The official score and PDF report for each team submission. Once this round's results
+                  are published, teams see the score and it goes to every member's ZeTheta account, where it counts in their ZT² and
+                  employers can open the report.{' '}
                   {roundQueue.filter(({ sub }) => sub.worklens?.status === 'done').length} of {roundQueue.length} scored in this round.
                 </p>
               </div>

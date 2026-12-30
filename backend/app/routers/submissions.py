@@ -396,6 +396,8 @@ def resend_worklens(
         raise HTTPException(status_code=400, detail="This submission has no finished WorkLens report yet.")
     if not worklens.export_enabled():
         raise HTTPException(status_code=503, detail="ZeTheta is not set up on this server.")
+    if not worklens.released(db, sub):
+        raise HTTPException(status_code=400, detail="Publish this round's results first: scores go to ZeTheta only after that.")
     # again to everyone: ZeTheta updates the same report and sprint, so this also refreshes them
     sub.worklens.zetheta_user_ids = []
     outcome = worklens.export(db, sub.worklens)
