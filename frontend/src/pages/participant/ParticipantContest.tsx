@@ -665,10 +665,54 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
           <li><PpIcon name="calendar" /><div><small>Dates</small><b>{range(hackathon.start_date, hackathon.end_date) || 'To be announced'}</b></div></li>
           <li><PpIcon name="globe" /><div><small>Mode</small><b>Online</b></div></li>
           <li><PpIcon name="users" /><div><small>Team size</small><b>{hackathon.max_team_members ? `Up to ${hackathon.max_team_members}` : 'Any'}</b></div></li>
+          {tracks.length > 0 && <li><PpIcon name="sparkle" /><div><small>Tracks</small><b>{track ? track.name : `${tracks.length} to choose from`}</b></div></li>}
           <li><PpIcon name="bars" /><div><small>Rounds</small><b>{shownRounds.length || '-'}</b></div></li>
           {prizes[0] && <li><PpIcon name="sparkle" /><div><small>Top prize</small><b>{prizes[0]}</b></div></li>}
         </ul>
       </header>
+
+      {(!myTeam || noTrack) && (
+        <section className={`pc-cta${!myTeam ? ' team' : ' track'}`} aria-label={!myTeam ? 'Get started' : 'Choose your track'}>
+          <div className="pc-cta-main">
+            <small className="pc-cta-k">{!myTeam ? 'Step 1 of 3 · Start here' : `Step 2 of 3 · Round 0${mine?.track_deadline ? ` · closes ${dayShort(mine.track_deadline)}, ${time(mine.track_deadline)}` : ''}`}</small>
+            <h2>{!myTeam ? (tracks.length ? 'Team up, pick your track, compete' : 'Team up to compete') : `Pick your track, ${myTeam.name}`}</h2>
+            <p>{!myTeam
+              ? `You can't play or submit without a team. Create one and invite friends with your team code, or join a friend's team${hackathon.max_team_members ? ` (up to ${hackathon.max_team_members} people)` : ''}.${tracks.length ? ` Then your team picks one of ${tracks.length} tracks.` : ''}`
+              : pickNow ? (canPick ? 'Your track decides your track game, your problem statements and your AI interview. Pick it before Round 1.' : leaderNote)
+                : `${mine?.locked_reason ?? 'Track picking is closed'}. Ask the organisers to place your team.`}</p>
+            {tracks.length > 0 && (
+              <ol className="pc-cta-steps">
+                <li className={myTeam ? 'done' : 'on'}><i>{myTeam ? <PpIcon name="check" /> : 1}</i>Make or join a team</li>
+                <li className={myTeam ? 'on' : ''}><i>2</i>Pick a track</li>
+                <li><i>3</i>Play the games and build</li>
+              </ol>
+            )}
+            <div className="pc-cta-acts">
+              {!myTeam ? (
+                <>
+                  <Link className="db-btn y" to={`/hackathons/${hackathon.id}/teams#register`}>Create a team <PpIcon name="right" /></Link>
+                  <Link className="db-btn g" to={`/hackathons/${hackathon.id}/teams#register`}>Join with a team code</Link>
+                </>
+              ) : pickNow ? (
+                <a className="db-btn y" href="#tracks" onClick={openPicker}>{canPick || !mine ? 'Choose your track' : 'See the tracks'} <PpIcon name="right" /></a>
+              ) : <Link className="db-btn y" to="/support">Ask the organisers <PpIcon name="right" /></Link>}
+            </div>
+          </div>
+          {tracks.length > 0 && (
+            <div className="pc-cta-tracks">
+              <small>{tracks.length} tracks · your team competes in one</small>
+              <ul>
+                {tracks.map((t, i) => (
+                  <li key={t.id} style={{ '--c': trackLook(i).c } as React.CSSProperties}>
+                    <span className="pp-ic"><PpIcon name={trackLook(i).icon} /></span>
+                    <div><b>{t.name}</b>{t.label && <small>{t.label}</small>}</div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
 
       <nav className="pc-tabs" id="pc-tabs" aria-label="Contest sections">
         {tabs.map((t) => (

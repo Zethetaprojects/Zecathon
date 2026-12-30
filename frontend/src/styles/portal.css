@@ -1098,3 +1098,29 @@ button.db-btn:disabled,button.jx-b:disabled{opacity:.55;cursor:default}
 .pc-modal-tcs .pp-tc:disabled{cursor:default;opacity:.85}
 .pc-modal-acts{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
 @media (max-width:640px){.pc-modal{align-items:flex-end;padding:0}.pc-modal-box{padding:22px 18px 18px;border-radius:20px 20px 0 0;max-height:92dvh}.pc-modal-box h2{font-size:19px;padding-right:36px}.pc-modal-box .pp-p{font-size:13.5px}.pc-modal-tcs{grid-template-columns:1fr;gap:8px}.pc-modal-tcs .pp-tc{padding:10px 12px}.pc-modal-acts .db-btn.y{flex:1}}
+
+/* Get-started call to action under the contest hero: team first, then the track. */
+.pc-cta{position:relative;overflow:hidden;margin:16px 0 0;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:26px;padding:26px 28px;border-radius:18px;border:1px solid rgba(255,210,31,.45);background:radial-gradient(120% 140% at 0% 0%,rgba(255,210,31,.16),transparent 55%),radial-gradient(90% 120% at 100% 100%,rgba(52,227,181,.12),transparent 60%),rgba(14,15,24,.92);box-shadow:0 0 0 1px rgba(255,210,31,.08),0 18px 50px -24px rgba(255,210,31,.45)}
+.pc-cta.track{border-color:rgba(52,227,181,.5);background:radial-gradient(120% 140% at 0% 0%,rgba(52,227,181,.16),transparent 55%),rgba(14,15,24,.92);box-shadow:0 18px 50px -24px rgba(52,227,181,.45)}
+.pc-cta-k{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#ffd21f;margin-bottom:8px}
+.pc-cta.track .pc-cta-k{color:#34e3b5}
+.pc-cta h2{margin:0 0 8px;font-size:clamp(22px,2.6vw,30px);line-height:1.15;color:#fff;font-weight:800}
+.pc-cta p{margin:0;color:#c3c6d8;font-size:14.5px;line-height:1.55;max-width:560px}
+.pc-cta-steps{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px 18px}
+.pc-cta-steps li{display:flex;align-items:center;gap:8px;font-size:13px;color:#8b8fa8}
+.pc-cta-steps i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1px solid rgba(255,255,255,.2);font-style:normal;font-size:11.5px;font-weight:700}
+.pc-cta-steps i .pg-ic{width:12px;height:12px}
+.pc-cta-steps li.on{color:#fff;font-weight:600}
+.pc-cta-steps li.on i{background:#ffd21f;border-color:#ffd21f;color:#111}
+.pc-cta-steps li.done{color:#34e3b5}
+.pc-cta-steps li.done i{border-color:#34e3b5;color:#34e3b5}
+.pc-cta-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.pc-cta-tracks{align-self:center}
+.pc-cta-tracks>small{display:block;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:#8b8fa8;margin-bottom:10px}
+.pc-cta-tracks ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.pc-cta-tracks li{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:12px;border:1px solid color-mix(in srgb,var(--c) 35%,transparent);background:color-mix(in srgb,var(--c) 8%,rgba(0,0,0,.25))}
+.pc-cta-tracks .pp-ic{width:30px;height:30px;flex:none}
+.pc-cta-tracks b{display:block;font-size:13.5px;color:#fff;font-weight:600;line-height:1.2}
+.pc-cta-tracks li small{display:block;font-size:11.5px;color:#8b8fa8}
+@media (max-width:860px){.pc-cta{grid-template-columns:1fr;padding:20px 18px;gap:18px}}
+.pc-cta-acts .db-btn{width:auto;flex:0 0 auto;margin:0}
