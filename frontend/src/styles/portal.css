@@ -1124,3 +1124,17 @@ button.db-btn:disabled,button.jx-b:disabled{opacity:.55;cursor:default}
 .pc-cta-tracks li small{display:block;font-size:11.5px;color:#8b8fa8}
 @media (max-width:860px){.pc-cta{grid-template-columns:1fr;padding:20px 18px;gap:18px}}
 .pc-cta-acts .db-btn{width:auto;flex:0 0 auto;margin:0}
+
+/* Overview: every track with its format, what you do and its focus areas. */
+.pc-trk{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:14px}
+.pc-trk-c{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:14px;border:1px solid color-mix(in srgb,var(--c) 30%,rgba(255,255,255,.08));background:color-mix(in srgb,var(--c) 6%,rgba(0,0,0,.2))}
+.pc-trk-c.mine{border-color:var(--c);box-shadow:0 0 0 1px var(--c) inset}
+.pc-trk-c header{display:flex;align-items:center;gap:12px}
+.pc-trk-c header>div{flex:1;min-width:0}
+.pc-trk-c header b{display:block;color:#fff;font-size:15px;font-weight:700}
+.pc-trk-c header small{display:block;color:#8b8fa8;font-size:12px}
+.pc-trk-c p{margin:0;color:#c3c6d8;font-size:13.5px;line-height:1.5}
+.pc-trk-a{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.pc-trk-a li{font-size:11.5px;padding:3px 9px;border-radius:999px;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);border:1px solid color-mix(in srgb,var(--c) 30%,transparent)}
+.pc-trk-j{display:flex;align-items:center;gap:6px;color:#8b8fa8;font-size:12px}
+.pc-trk-j .pg-ic{width:14px;height:14px}

@@ -416,6 +416,36 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
     </>
   );
 
+  // What a track's format means, for tracks the organisers haven't described.
+  const formatOf = (label?: string | null) => {
+    const l = (label || '').toLowerCase();
+    if (l.includes('idea')) return { name: 'Ideathon', what: 'Develop, validate and pitch an idea for a real problem statement. No code needed: you submit your idea as a deck or document.' };
+    return { name: 'Hackathon', what: 'Build a working software solution to a real problem statement and submit your code repository.' };
+  };
+  const tracksSection = tracks.length > 0 && (
+    <section className="jx-card" id="all-tracks">
+      <div className="jx-sh"><h3>Tracks</h3><span>{tracks.length} tracks · each team competes in one</span></div>
+      <p className="pp-p">Your team's track decides your track game, the problem statements you work on and your AI interview. {myTeam ? (track ? `Your team is in ${track.name}.` : 'Your team leader picks it in Round 0.') : 'Make or join a team first, then your team leader picks the track.'}</p>
+      <div className="pc-trk">
+        {tracks.map((t, i) => {
+          const f = formatOf(t.label);
+          return (
+            <article key={t.id} className={`pc-trk-c${t.id === track?.id ? ' mine' : ''}`} style={{ '--c': trackLook(i).c } as React.CSSProperties}>
+              <header>
+                <span className="pp-ic"><PpIcon name={trackLook(i).icon} /></span>
+                <div><b>{t.name}</b><small>Track {String(i + 1).padStart(2, '0')} · {f.name}</small></div>
+                {t.id === track?.id && <span className="pp-dn">Your track</span>}
+              </header>
+              <p>{t.description || f.what}</p>
+              {(t.areas?.length ?? 0) > 0 && <ul className="pc-trk-a">{t.areas!.map((a) => <li key={a}>{a}</li>)}</ul>}
+              {t.judging_at && <small className="pc-trk-j"><PpIcon name="calendar" />Finalists present {dayShort(t.judging_at)}, {time(t.judging_at)}</small>}
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+
   /* ---------- tabs ---------- */
 
   const overview = (
@@ -454,6 +484,8 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
           </ol>
         </section>
       )}
+
+      {tracksSection}
 
       {hackathon.description && (
         <section className="jx-card">
@@ -701,11 +733,12 @@ export default function ParticipantContest({ hackathon, rounds, myTeam, submissi
           {tracks.length > 0 && (
             <div className="pc-cta-tracks">
               <small>{tracks.length} tracks · your team competes in one</small>
+
               <ul>
                 {tracks.map((t, i) => (
                   <li key={t.id} style={{ '--c': trackLook(i).c } as React.CSSProperties}>
                     <span className="pp-ic"><PpIcon name={trackLook(i).icon} /></span>
-                    <div><b>{t.name}</b>{t.label && <small>{t.label}</small>}</div>
+                    <div><b>{t.name}</b><small>{[formatOf(t.label).name, ...(t.areas ?? []).slice(0, 1)].join(' · ')}</small></div>
                   </li>
                 ))}
               </ul>
