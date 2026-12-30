@@ -4,11 +4,13 @@ interface BackButtonProps {
   to?: string;
   label?: string;
   onClick?: () => void;
+  /** Link colour; cyan by default. */
+  tone?: 'cyan' | 'yellow';
 }
 
-export default function BackButton({ to, label = 'Back', onClick }: BackButtonProps) {
+export default function BackButton({ to, label = 'Back', onClick, tone = 'cyan' }: BackButtonProps) {
   const className =
-    'inline-flex items-center gap-1 text-neon-cyan hover:text-white text-sm transition';
+    `inline-flex items-center gap-1 ${tone === 'yellow' ? 'text-neon-yellow' : 'text-neon-cyan'} hover:text-white text-sm transition`;
   const content = (
     <>
       <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

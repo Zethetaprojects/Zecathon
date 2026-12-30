@@ -145,7 +145,7 @@ export default function AdminDashboard() {
     <PageLayout className="px-4 py-8 sm:px-6 lg:px-8">
       <div className="max-w-5xl mx-auto">
         <div className="mb-4">
-          <BackButton to="/dashboard" label="Back to dashboard" />
+          <BackButton tone="yellow" to="/dashboard" label="Back to dashboard" />
         </div>
         <div className="glass-panel p-6 mb-8">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -161,20 +161,20 @@ export default function AdminDashboard() {
               <p className="text-slate-400 text-sm">Manage platform users, roles, and passwords.</p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <Link to="/admin/games" className="text-xs text-neon-cyan hover:text-white transition">Games</Link>
-              <Link to="/admin/support" className="text-xs text-neon-cyan hover:text-white transition">Support inbox</Link>
-              <Link to="/admin/duplicates" className="text-xs text-neon-cyan hover:text-white transition">Duplicates</Link>
+              <Link to="/admin/games" className="text-xs text-neon-yellow hover:text-white transition">Games</Link>
+              <Link to="/admin/support" className="text-xs text-neon-yellow hover:text-white transition">Support inbox</Link>
+              <Link to="/admin/duplicates" className="text-xs text-neon-yellow hover:text-white transition">Duplicates</Link>
               {isSuper && (
                 <>
                   <Link
                     to="/admin/settings"
-                    className="hidden sm:inline-block text-xs text-neon-cyan hover:text-white transition"
+                    className="hidden sm:inline-block text-xs text-neon-yellow hover:text-white transition"
                   >
                     Settings
                   </Link>
                   <Link
                     to="/api-docs"
-                    className="hidden sm:inline-block text-xs text-neon-cyan hover:text-white transition"
+                    className="hidden sm:inline-block text-xs text-neon-yellow hover:text-white transition"
                   >
                     API docs
                   </Link>
@@ -231,7 +231,7 @@ export default function AdminDashboard() {
               { label: 'Admins', value: stats.users_by_role.admin + stats.users_by_role.superadmin },
             ].map((s) => (
               <div key={s.label} className="glass-panel p-4 text-center">
-                <div className="font-pixel text-xl text-neon-cyan">{s.value}</div>
+                <div className="font-pixel text-xl text-neon-yellow">{s.value}</div>
                 <div className="text-[10px] pixel-caps text-slate-400 mt-1">{s.label}</div>
               </div>
             ))}
@@ -240,7 +240,7 @@ export default function AdminDashboard() {
 
         {showForm && (
           <form onSubmit={handleCreate} className="glass-panel p-6 mb-6">
-            <h2 className="font-pixel text-xs text-neon-cyan mb-4">CREATE USER</h2>
+            <h2 className="font-pixel text-xs text-neon-yellow mb-4">CREATE USER</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
               <div>
                 <label className="block text-xs pixel-caps text-slate-300 mb-2">Username</label>
@@ -317,10 +317,10 @@ export default function AdminDashboard() {
                 <tbody>
                   {users.map((u) => (
                     <tr key={u.id} className="border-b border-white/10 hover:bg-white/5 transition">
-                      <td className="py-4 px-4 font-pixel text-neon-cyan text-xs">#{u.id}</td>
+                      <td className="py-4 px-4 font-pixel text-neon-yellow text-xs">#{u.id}</td>
                       <td className="py-4 px-4 text-white font-semibold text-sm">
                         {u.username}
-                        <Link to={`/admin/users/${u.id}/games`} className="block text-[11px] font-normal text-neon-cyan hover:underline">
+                        <Link to={`/admin/users/${u.id}/games`} className="block text-[11px] font-normal text-neon-yellow hover:underline">
                           Game scores{u.zetheta_linked ? '' : ' · no ZeTheta'}
                         </Link>
                       </td>
@@ -343,7 +343,7 @@ export default function AdminDashboard() {
                         <button
                           onClick={() => handleResetPassword(u.id)}
                           disabled={resetting[u.id]}
-                          className="text-xs text-neon-cyan hover:text-white transition disabled:opacity-50"
+                          className="text-xs text-neon-yellow hover:text-white transition disabled:opacity-50"
                         >
                           {resetting[u.id] ? 'Resetting…' : 'Reset password'}
                         </button>
@@ -412,10 +412,10 @@ function SignupsPanel() {
   return (
     <section className="glass-panel p-5 mb-6" aria-labelledby="signups-h">
       <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
-        <h2 id="signups-h" className="font-pixel text-xs text-neon-cyan">NEW SIGN-UPS</h2>
+        <h2 id="signups-h" className="font-pixel text-xs text-neon-yellow">NEW SIGN-UPS</h2>
         <span className="text-[11px] text-slate-500">
           India time · as of {istTime(data.as_of)} ·{' '}
-          <button type="button" onClick={load} className="text-neon-cyan hover:text-white">Refresh</button>
+          <button type="button" onClick={load} className="text-neon-yellow hover:text-white">Refresh</button>
         </span>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-5">
@@ -438,7 +438,7 @@ function SignupsPanel() {
           <div key={d.date} className="flex-1 flex flex-col items-center justify-end h-full" title={`${dayLabel(d.date)}: ${d.count}`}>
             <span className="text-[10px] text-slate-400 mb-1">{d.count || ''}</span>
             <div
-              className={`w-full rounded-t ${i === data.daily.length - 1 ? 'bg-neon-cyan' : 'bg-neon-cyan/40'}`}
+              className={`w-full rounded-t ${i === data.daily.length - 1 ? 'bg-neon-yellow' : 'bg-neon-yellow/40'}`}
               style={{ height: `${(d.count / max) * 80}%`, minHeight: d.count ? 3 : 1 }}
             />
             <span className="text-[9px] text-slate-500 mt-1 whitespace-nowrap">{i % 2 === 1 || i === data.daily.length - 1 ? dayLabel(d.date) : ''}</span>
@@ -447,7 +447,7 @@ function SignupsPanel() {
       </div>
       {data.today_users.length > 0 && (
         <div className="mt-4">
-          <button type="button" onClick={() => setOpen(!open)} className="text-xs text-neon-cyan hover:text-white" aria-expanded={open}>
+          <button type="button" onClick={() => setOpen(!open)} className="text-xs text-neon-yellow hover:text-white" aria-expanded={open}>
             {open ? 'Hide' : 'Show'} today's {data.today_users.length} sign-up{data.today_users.length === 1 ? '' : 's'}
           </button>
           {open && (
@@ -486,7 +486,7 @@ function TracksPanel() {
   return (
     <section className="mb-6" aria-labelledby="tracks-h">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
-        <h2 id="tracks-h" className="font-pixel text-xs text-neon-cyan">TRACKS</h2>
+        <h2 id="tracks-h" className="font-pixel text-xs text-neon-yellow">TRACKS</h2>
         <label className="text-xs text-slate-400 flex items-center gap-2">
           Contest
           <select value={id} onChange={(e) => setId(Number(e.target.value))}
