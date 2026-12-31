@@ -86,7 +86,7 @@ export default function Leaderboard() {
       publish
         ? {
             title: `Publish the results of ${name}?`,
-            message: 'Teams and anyone with the share link will see every score and the ranking. You can hide them again later.',
+            message: 'Teams and anyone with the share link will see every score and the ranking. WorkLens scores are also sent to the members\' ZeTheta accounts, and those who pass get a certificate by email. You can hide the results here again later, but not take back what ZeTheta has received.',
             confirmLabel: 'Publish results',
           }
         : {

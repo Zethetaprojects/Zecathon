@@ -21,6 +21,7 @@ from app.schemas import EvaluationOut, JudgeScoreIn, JudgeScoreOut, ReviewIn, Ro
 from app.services.game_events import GameEventError, clean_settings, ensure_event, numeric_options
 from app.services.games import scoring_info
 from app.services.rounds import game_round_scores, game_status, game_window, get_round, last_round_number, round_name
+from app.services import worklens
 from app.services.tracks import all_round_slugs, open_to_everyone, round_track_ids, takes_part, team_slugs, track_games
 
 router = APIRouter()
@@ -326,6 +327,9 @@ def update_round(
     db.commit()
     db.refresh(row)
     logger.info("Round %s of hackathon id=%s updated by user id=%s (%s)", number, hackathon_id, current_user.id, sorted(fields))
+    if payload.results_published:
+        # scores reach ZeTheta only now; publishing again sends whatever it still lacks
+        worklens.export_round_in_background(hackathon_id, number)
     sync = _sync_game_events(db, hackathon, row)
     return _round_out(db, hackathon, number, row, current_user).model_copy(update={"game_sync": sync})
 
