@@ -57,6 +57,8 @@ const AdminGames = lazy(() => import('./pages/AdminGames'));
 const AdminSupport = lazy(() => import('./pages/AdminSupport'));
 const AdminDuplicates = lazy(() => import('./pages/AdminDuplicates'));
 const AdminUserGames = lazy(() => import('./pages/AdminUserGames'));
+const AdminSignupLinks = lazy(() => import('./pages/AdminSignupLinks'));
+const JoinLink = lazy(() => import('./pages/JoinLink'));
 const JudgeSetup = lazy(() => import('./pages/judge/JudgeSetup'));
 const JudgeDashboard = lazy(() => import('./pages/judge/JudgeDashboard'));
 const JudgeHackathons = lazy(() => import('./pages/judge/JudgeHackathons'));
@@ -123,6 +125,8 @@ function App() {
                 <Route path="/refund-policy" element={<RefundPolicyPage />} />
                 <Route path="/payment-terms" element={<PaymentTermsPage />} />
                 <Route path="/auth/zetheta/done" element={<ZethetaDone />} />
+                {/* Tracked sign-up links made in Admin → Sign-up links. */}
+                <Route path="/join/:slug" element={<JoinLink />} />
                 {/* Public: anyone can play as a guest; signed-in players can also save scores. */}
                 <Route path="/play/:slug" element={<PlayGame />} />
                 <Route element={<PrivateRoute />}>
@@ -158,6 +162,7 @@ function App() {
                     <Route path="games" element={<AdminGames />} />
                     <Route path="support" element={<AdminSupport />} />
                     <Route path="duplicates" element={<AdminDuplicates />} />
+                    <Route path="signup-links" element={<AdminSignupLinks />} />
                     <Route path="users/:id/games" element={<AdminUserGames />} />
                     <Route element={<SuperAdminRoute />}>
                       <Route path="settings" element={<SuperadminSettings />} />

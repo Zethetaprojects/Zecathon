@@ -94,6 +94,8 @@ MIGRATION_SPECS = {
         ("consent_at", "TIMESTAMP"),
         ("consent_marketing", "BOOLEAN"),
         ("consent_cookies", "BOOLEAN"),
+        ("signup_link_id", "INTEGER"),
+        ("signup_utm", "JSON"),
     ],
     "problem_statements": [
         ("worklens_guide", "JSON"),

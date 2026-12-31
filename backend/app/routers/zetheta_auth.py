@@ -24,6 +24,7 @@ from app.auth import RateLimiter, _client_ip, create_access_token, get_current_a
 from app.config import settings
 from app.database import get_db
 from app.models import LoginCode, User, UserRole
+from app.routers import signup_links
 from app.services import worklens, zetheta_consent, zetheta_export, zetheta_oidc
 from app.services.zetheta_oidc import ZethetaError
 
@@ -153,7 +154,7 @@ def _merged_message(db: Session, merged: User) -> str:
             f"{local[:2]}***@{domain} instead.")
 
 
-def _resolve_user(db: Session, claims: dict, link_user_id: int | None) -> User:
+def _resolve_user(db: Session, claims: dict, link_user_id: int | None, source: dict | None = None) -> User:
     sub = str(claims["sub"])
     linked = db.query(User).filter(User.zetheta_sub == sub).first()
 
@@ -217,6 +218,8 @@ def _resolve_user(db: Session, claims: dict, link_user_id: int | None) -> User:
         zetheta_sub=sub,
         display_name=claims.get("name"),
     )
+    # Came through a sign-up link (Admin → Sign-up links) in the last 30 days?
+    signup_links.tag_new_user(db, user, source)
     db.add(user)
     db.commit()
     db.refresh(user)
@@ -259,7 +262,8 @@ def callback(
         claims = zetheta_oidc.verify_id_token(
             tokens["id_token"], nonce=cookie["nonce"], access_token=tokens.get("access_token")
         )
-        user = _resolve_user(db, claims, cookie.get("link"))
+        source = None if cookie.get("link") else signup_links.read_source(request)
+        user = _resolve_user(db, claims, cookie.get("link"), source)
     except ZethetaError as exc:
         db.rollback()
         return _fail(cookie, str(exc))
@@ -281,6 +285,8 @@ def callback(
         query = urlencode({"code": login_code, "next": _safe_next(cookie.get("next"))})
         response = RedirectResponse(f"/auth/zetheta/done?{query}", 303)
     response.delete_cookie(STATE_COOKIE, path=COOKIE_PATH)
+    if source and user.signup_link_id == source.get("lid"):
+        signup_links.clear_source(response)  # counted once; a second account in this browser isn't
     return response
 
 

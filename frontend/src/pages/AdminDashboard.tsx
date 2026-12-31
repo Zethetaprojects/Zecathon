@@ -148,6 +148,7 @@ export default function AdminDashboard() {
       sub="Manage platform users, roles and passwords."
       actions={
         <div className="adm-acts">
+          <Link to="/admin/signup-links">Sign-up links</Link>
           <Link to="/admin/games">Games</Link>
           <Link to="/admin/support">Support inbox</Link>
           <Link to="/admin/duplicates">Duplicates</Link>

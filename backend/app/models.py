@@ -168,6 +168,9 @@ class User(Base):
     cv_uploaded_at = Column(DateTime, nullable=True)
     # "Log out of all devices": tokens issued before this moment stop working.
     tokens_valid_after = Column(DateTime, nullable=True)
+    # The sign-up link (Admin → Sign-up links) that brought this account in, and the UTM tags it carried.
+    signup_link_id = Column(Integer, nullable=True)
+    signup_utm = Column(JSON, nullable=True)
 
     @property
     def has_cv(self) -> bool:
@@ -967,3 +970,33 @@ class ConsentRecord(Base):
     ip = Column(String, nullable=True)
     user_agent = Column(String, nullable=True)
     created_at = Column(DateTime, default=dt.datetime.utcnow)
+
+
+class SignupLink(Base):
+    """A trackable sign-up link (zeckathon.com/join/<slug>), made in Admin → Sign-up links. A click
+    sets a 30-day cookie; an account created with ZeTheta while it is set is tagged with the link."""
+    __tablename__ = "signup_links"
+
+    id = Column(Integer, primary_key=True, index=True)
+    slug = Column(String, unique=True, index=True, nullable=False)
+    name = Column(String, nullable=False)
+    # Optional: the link opens this contest's page, and its report counts registrations for it.
+    hackathon_id = Column(Integer, ForeignKey("hackathons.id"), nullable=True)
+    utm_source = Column(String, nullable=True)
+    utm_medium = Column(String, nullable=True)
+    utm_campaign = Column(String, nullable=True)
+    valid_from = Column(DateTime, nullable=True)
+    valid_to = Column(DateTime, nullable=True)
+    is_active = Column(Boolean, nullable=False, default=True)
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime, default=dt.datetime.utcnow)
+
+
+class SignupLinkClick(Base):
+    """One visit to a sign-up link. No personal data: which link, when, and the referring site."""
+    __tablename__ = "signup_link_clicks"
+
+    id = Column(Integer, primary_key=True, index=True)
+    link_id = Column(Integer, ForeignKey("signup_links.id"), nullable=False, index=True)
+    referer = Column(String, nullable=True)
+    created_at = Column(DateTime, default=dt.datetime.utcnow, index=True)
