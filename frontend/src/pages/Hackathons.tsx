@@ -179,9 +179,52 @@ function ContestCard({ h, canPin, canDelete, pinning, deleting, togglePin, handl
   );
 }
 
-
 type Tab = 'live' | 'past' | 'all';
 const STATUS_CLASS = { open: 'ok', upcoming: 'wait', ended: 'off' } as const;
+
+/** Staff (admins, organisers, judges): a calm contest card with its numbers and actions. */
+function StaffCard({ h, canPin, canDelete, pinning, deleting, togglePin, handleDelete }: CardProps) {
+  const st = getHackathonStatus(h.start_date, h.end_date);
+  const { target, label } = getCountdownTarget(h.start_date, h.end_date);
+  const bannerUrl = resolveBannerUrl(h.banner_path);
+  const path = hackathonPath(h);
+  return (
+    <article className={`sc-card${h.pinned ? ' pinned' : ''}`}>
+      <Link to={path} className="sc-ban" tabIndex={-1} aria-hidden="true">
+        {bannerUrl ? <img src={bannerUrl} alt="" loading="lazy" /> : <span className="sc-mono">{h.name.trim().charAt(0).toUpperCase()}</span>}
+        <span className="sc-tags">
+          {h.pinned && <span className="px-pin">Pinned</span>}
+          {h.private && <span className="px-pin sc-priv" title="Only admins and invited users can see this contest">Private</span>}
+        </span>
+        <span className={`jx-st ${STATUS_CLASS[st.status]}`}><i></i>{st.label}</span>
+      </Link>
+      <div className="sc-body">
+        <h2><Link to={path}>{h.name}</Link></h2>
+        <p className="sc-meta">{[h.partner_name, formatHackathonDateRange(h.start_date, h.end_date)].filter(Boolean).join(' · ')}</p>
+        {st.status !== 'ended' && <Countdown targetDate={target} label={label} className="sc-cd" />}
+        <div className="sc-kv">
+          <span><b>{h.problem_statement_count ?? 0}</b>Problems</span>
+          <span><b>{h.team_count ?? 0}</b>Teams</span>
+          {h.participant_count != null && <span><b>{h.participant_count}</b>People</span>}
+        </div>
+      </div>
+      <footer className="sc-foot px-acts">
+        {canPin && (
+          <button type="button" className="pin" disabled={pinning === h.id} onClick={() => togglePin(h)}
+            title={h.pinned ? 'Unpin from the top of the list' : 'Pin to the top of the hackathon lists (here and on the home page)'}>
+            {h.pinned ? 'Unpin' : 'Pin'}
+          </button>
+        )}
+        {canDelete && (
+          <button type="button" className="del" disabled={deleting[h.id]} onClick={() => handleDelete(h.id)}>
+            {deleting[h.id] ? '…' : 'Delete'}
+          </button>
+        )}
+        <Link className="jx-a" to={path}>Open</Link>
+      </footer>
+    </article>
+  );
+}
 
 export default function Hackathons() {
   const [hackathons, setHackathons] = useState<Hackathon[]>([]);
@@ -293,39 +336,12 @@ export default function Hackathons() {
               ))}
             </div>
           ) : (
-            <section className="jx-card jx-sec show">
-              <ul className="jx-list px-rows">
-                {shown.map((h) => {
-                  const st = getHackathonStatus(h.start_date, h.end_date);
-                  return (
-                    <li key={h.id}>
-                      <div>
-                        <b><Link to={hackathonPath(h)} className="hover:text-[#cdb4f7]">{h.name}</Link>{h.pinned && <span className="px-pin">Pinned</span>}{h.private && <span className="px-pin" title="Only admins and invited users can see this contest">Private</span>}</b>
-                        <small>{[h.partner_name, formatHackathonDateRange(h.start_date, h.end_date)].filter(Boolean).join(' · ')}</small>
-                      </div>
-                      <span className="px-kv"><b>{h.problem_statement_count ?? 0}</b>Problems</span>
-                      <span className="px-kv"><b>{h.team_count ?? 0}</b>Teams</span>
-                      {h.participant_count != null && <span className="px-kv"><b>{h.participant_count}</b>People</span>}
-                      <span className={`jx-st ${STATUS_CLASS[st.status]}`}><i></i>{st.label}</span>
-                      <span className="px-acts">
-                        {canPin && (
-                          <button type="button" className="pin" disabled={pinning === h.id} onClick={() => togglePin(h)}
-                            title={h.pinned ? 'Unpin from the top of the list' : 'Pin to the top of the hackathon lists (here and on the home page)'}>
-                            {h.pinned ? 'Unpin' : 'Pin'}
-                          </button>
-                        )}
-                        {canDelete && (
-                          <button type="button" className="del" disabled={deleting[h.id]} onClick={() => handleDelete(h.id)}>
-                            {deleting[h.id] ? '…' : 'Delete'}
-                          </button>
-                        )}
-                        <Link className="jx-a" to={hackathonPath(h)}>Open</Link>
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
+            <div className="sc-grid">
+              {shown.map((h) => (
+                <StaffCard key={h.id} h={h} canPin={canPin} canDelete={canDelete} pinning={pinning} deleting={deleting}
+                  togglePin={togglePin} handleDelete={handleDelete} />
+              ))}
+            </div>
           )}
         </div>
       )}

@@ -1165,3 +1165,29 @@ button.db-btn:disabled,button.jx-b:disabled{opacity:.55;cursor:default}
 .adm .bg-neon-yellow{background:#b48ff0}
 .adm .bg-neon-yellow\/40{background:rgba(180,143,240,.35)}
 .adm .adm-acts a:hover{color:#cdb4f7}
+
+/* Staff hackathon list as cards (Hackathons page for admins, organisers and judges). */
+.sc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.sc-card{display:flex;flex-direction:column;min-width:0;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,.08);background:linear-gradient(160deg,rgba(255,255,255,.045),rgba(255,255,255,.015));transition:border-color .2s,transform .2s,box-shadow .2s}
+.sc-card:hover{border-color:rgba(205,180,247,.35);transform:translateY(-2px);box-shadow:0 18px 40px -24px rgba(180,143,240,.55)}
+.sc-card.pinned{border-color:rgba(243,223,149,.28)}
+.sc-ban{position:relative;display:flex;align-items:center;justify-content:center;height:118px;overflow:hidden;background:radial-gradient(120% 140% at 0% 0%,rgba(180,143,240,.32),transparent 60%),radial-gradient(120% 140% at 100% 100%,rgba(52,227,181,.16),transparent 55%),#0d0e18;text-decoration:none}
+.sc-ban img{width:100%;height:100%;object-fit:cover;opacity:.9;transition:transform .5s}
+.sc-card:hover .sc-ban img{transform:scale(1.04)}
+.sc-ban:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,6,11,.15),rgba(5,6,11,.55))}
+.sc-mono{font-size:44px;font-weight:800;color:rgba(205,180,247,.35);letter-spacing:-.02em}
+.sc-tags{position:absolute;z-index:1;top:12px;left:12px;display:flex;gap:6px}
+.sc-tags .px-pin{margin:0;backdrop-filter:blur(6px);background:rgba(20,18,10,.6)}
+.sc-tags .sc-priv{color:#cdb4f7;background:rgba(24,16,40,.65)}
+.sc-ban .jx-st{position:absolute;z-index:1;top:10px;right:12px;backdrop-filter:blur(6px);background:rgba(10,11,20,.65)}
+.sc-body{flex:1;padding:16px 18px 6px}
+.sc-body h2{margin:0;font-size:16px;font-weight:650;line-height:1.35;color:#fff}
+.sc-body h2 a{color:inherit;text-decoration:none}
+.sc-body h2 a:hover{color:#cdb4f7}
+.sc-meta{margin:4px 0 0;font-size:12.5px;color:#8b8fa8}
+.sc-cd{display:block;margin-top:8px;font-size:12px;color:#cdb4f7;font-variant-numeric:tabular-nums}
+.sc-kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.sc-kv span{display:flex;flex-direction:column;gap:2px;padding:9px 10px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.05);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#8b8fa8}
+.sc-kv b{font-size:17px;font-weight:700;letter-spacing:0;color:#fff;font-variant-numeric:tabular-nums}
+.sc-foot{display:flex;align-items:center;gap:16px;margin:10px 18px 0;padding:12px 0 14px;border-top:1px solid rgba(255,255,255,.06)}
+.sc-foot .jx-a{margin-left:auto}
