@@ -171,6 +171,8 @@ class User(Base):
     # The sign-up link (Admin → Sign-up links) that brought this account in, and the UTM tags it carried.
     signup_link_id = Column(Integer, nullable=True)
     signup_utm = Column(JSON, nullable=True)
+    # Clicked Unsubscribe in a reminder email (app/services/reminders.py): no more reminders.
+    reminders_unsubscribed_at = Column(DateTime, nullable=True)
 
     @property
     def has_cv(self) -> bool:
@@ -1000,3 +1002,30 @@ class SignupLinkClick(Base):
     link_id = Column(Integer, ForeignKey("signup_links.id"), nullable=False, index=True)
     referer = Column(String, nullable=True)
     created_at = Column(DateTime, default=dt.datetime.utcnow, index=True)
+
+
+class ReminderStep(Base):
+    """On/off switch for one email of the registration reminder series (app/services/reminders.py).
+    The emails themselves are defined in code; a missing row means off."""
+    __tablename__ = "reminder_steps"
+
+    key = Column(String, primary_key=True)
+    enabled = Column(Boolean, default=False, nullable=False)
+    changed_by = Column(Integer, ForeignKey("users.id"), nullable=True)
+    changed_at = Column(DateTime, nullable=True)
+
+
+class ReminderSend(Base):
+    """One reminder email to one person. The unique pair means nobody gets the same reminder
+    twice, even with several server processes sending."""
+    __tablename__ = "reminder_sends"
+    __table_args__ = (UniqueConstraint("step_key", "user_id", name="uq_reminder_step_user"),)
+
+    id = Column(Integer, primary_key=True)
+    step_key = Column(String, nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    segment = Column(String, nullable=True)  # no_team | no_track
+    status = Column(String, default="sending", nullable=False)  # sending | sent | failed
+    error = Column(String, nullable=True)
+    created_at = Column(DateTime, default=dt.datetime.utcnow)
+    sent_at = Column(DateTime, nullable=True)

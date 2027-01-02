@@ -50,6 +50,10 @@ class Settings(BaseSettings):
     mail_reply_to: str = ""
     # Seconds between emails in a bulk send (Gmail limits how fast and how many per day).
     mail_send_interval: float = 1.2
+    # Registration reminder emails (app/services/reminders.py): the contest they're about, and
+    # whether this server runs the sender (each email must still be switched on in the admin page).
+    reminders_hackathon_id: int = 37
+    reminders_sender: bool = True
     worklens_url: str = ""  # e.g. https://worklens.zetheta.online
     worklens_api_key: str = ""
     worklens_auto: bool = False  # run WorkLens on every new submission

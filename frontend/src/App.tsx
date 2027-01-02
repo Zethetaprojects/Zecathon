@@ -58,6 +58,7 @@ const AdminSupport = lazy(() => import('./pages/AdminSupport'));
 const AdminDuplicates = lazy(() => import('./pages/AdminDuplicates'));
 const AdminUserGames = lazy(() => import('./pages/AdminUserGames'));
 const AdminSignupLinks = lazy(() => import('./pages/AdminSignupLinks'));
+const AdminReminders = lazy(() => import('./pages/AdminReminders'));
 const JoinLink = lazy(() => import('./pages/JoinLink'));
 const JudgeSetup = lazy(() => import('./pages/judge/JudgeSetup'));
 const JudgeDashboard = lazy(() => import('./pages/judge/JudgeDashboard'));
@@ -163,6 +164,7 @@ function App() {
                     <Route path="support" element={<AdminSupport />} />
                     <Route path="duplicates" element={<AdminDuplicates />} />
                     <Route path="signup-links" element={<AdminSignupLinks />} />
+                    <Route path="reminders" element={<AdminReminders />} />
                     <Route path="users/:id/games" element={<AdminUserGames />} />
                     <Route element={<SuperAdminRoute />}>
                       <Route path="settings" element={<SuperadminSettings />} />

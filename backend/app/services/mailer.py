@@ -58,7 +58,7 @@ class Mailer:
         s.login(settings.smtp_user, settings.smtp_password)
         self.smtp = s
 
-    def send(self, to: str, subject: str, body: str) -> None:
+    def send(self, to: str, subject: str, body: str, headers: dict | None = None) -> None:
         text, page = render(body)
         msg = EmailMessage()
         msg["Subject"] = subject
@@ -67,6 +67,8 @@ class Mailer:
         if settings.mail_reply_to:
             msg["Reply-To"] = settings.mail_reply_to
         msg["Message-ID"] = make_msgid(domain=sender().split("@")[-1])
+        for name, value in (headers or {}).items():
+            msg[name] = value
         msg.set_content(text)
         msg.add_alternative(page, subtype="html")
         for attempt in range(2):

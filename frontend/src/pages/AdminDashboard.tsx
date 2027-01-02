@@ -149,6 +149,7 @@ export default function AdminDashboard() {
       actions={
         <div className="adm-acts">
           <Link to="/admin/signup-links">Sign-up links</Link>
+          <Link to="/admin/reminders">Reminder emails</Link>
           <Link to="/admin/games">Games</Link>
           <Link to="/admin/support">Support inbox</Link>
           <Link to="/admin/duplicates">Duplicates</Link>

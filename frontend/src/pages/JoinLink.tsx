@@ -28,7 +28,10 @@ export default function JoinLink() {
       .then(({ data }) => {
         if (gone) return;
         const q = new URLSearchParams(data.utm).toString();
-        const path = data.hackathon_id ? `/hackathons/${data.hackathon_id}` : user ? '/dashboard' : '/register';
+        // ?to=tracks (reminder emails): people who already have an account go to the track picker.
+        const contest = data.hackathon_id
+          ? `/hackathons/${data.hackathon_id}${params.get('to') === 'tracks' ? '/choose-track' : ''}` : null;
+        const path = contest || (user ? '/dashboard' : '/register');
         navigate(q ? `${path}?${q}` : path, { replace: true });
       })
       .catch(() => { if (!gone) navigate('/', { replace: true }); });
